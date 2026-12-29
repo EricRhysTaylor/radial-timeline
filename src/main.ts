@@ -18,6 +18,7 @@ import { ButtonComponent, Plugin, Notice, TAbstractFile, WorkspaceLeaf, addIcon 
 import { EditorView, type ViewUpdate } from '@codemirror/view';
 import { getEmbeddedAssetText } from './utils/embeddedAssets';
 import { hasDesktopFeatures } from './platform/nodeModules';
+import { isPhoneScreen, startOnPhone } from './platform/phone';
 import { TimelineService } from './services/TimelineService';
 import { PulsePassageStore } from './sceneAnalysis/PulsePassageStore';
 import { SceneDataService, type GetSceneDataOptions } from './services/SceneDataService';
@@ -121,7 +122,8 @@ import { warnIfCommunityNotConnectedHere } from './communityShare/connectionHere
 import { executeCommandById } from './utils/obsidianInternals';
 import { noticeFragment } from './utils/noticeFragment';
 import { changesAuthorSettings, isSameAsLastPersisted, persistedJson, replaceSettingsInPlace, sceneTimeSettingsKey, withViewStateOf } from './settings/externalSettingsChange';
-import { cleanOldSnapshots, listSnapshots, readSnapshot, restoredSettings, snapshotDay, takeDailySnapshot, takeSnapshot, takeSyncSnapshot, type SettingsSnapshot, type SnapshotFiles } from './settings/settingsSnapshots';
+import { sameProjectForRecovery } from './settings/recoveryFormat';
+import { restoreLiveFile, CURRENT_SETTINGS, refreshCurrentSettings, cleanOldSnapshots, listSnapshots, readSnapshot, restoredSettings, snapshotDay, takeDailySnapshot, takeSnapshot, takeSyncSnapshot, type SettingsSnapshot, type SnapshotFiles } from './settings/settingsSnapshots';
 import { useSystemTrash } from './utils/logVaultOps';
 import { DisposableRegistry } from './core/disposable';
 import { systemFolderPath } from './utils/systemFolder';
@@ -326,6 +328,7 @@ export default class RadialTimelinePlugin extends Plugin {
     /** The day this session took, or tried, today's daily copy of data.json (settings/settingsSnapshots.ts). */
     private settingsSnapshotDay: string | null = null;
     private settingsSnapshotFailureShown = false;
+    private currentCopyFailureShown = false;
     // Rate limiter for the centralized save-failure Notice. A burst of failing
     // saves (rapid toggling against a read-only vault or a full disk) must
     // produce one Notice, not one per attempt.
@@ -717,7 +720,15 @@ export default class RadialTimelinePlugin extends Plugin {
         this.releaseNotesService?.openReleaseNotesModal(this.app, this);
     }
 
+    /** Decided once, as the plugin loads: on a phone nothing else of it runs. */
+    private onPhone = false;
+
     async onload() {
+        this.onPhone = isPhoneScreen();
+        if (this.onPhone) {
+            startOnPhone(this);
+            return;
+        }
         // First, so everything drawn while the plugin loads gets its hover help.
         startHoverHelp();
         ensureButtonComponentCompatibility();
@@ -794,10 +805,7 @@ export default class RadialTimelinePlugin extends Plugin {
             registerSceneIdCopies(this);
             void this.cleanOldSettingsCopiesOnce();
             void (async () => {
-                const sceneIdsMigrated = await migrateSceneFrontmatterIds(this);
-                if (sceneIdsMigrated > 0) {
-                    new Notice(t('ui.main.sceneIdsAdded', { scenes: tCount('scene', sceneIdsMigrated) }));
-                }
+                await this.addMissingSceneIds();
                 // Fresh-vault beat adoption: load+activate beats already present in
                 // the manuscript. Safe here — metadata cache is populated at layout-ready.
                 if (this.maybeAutoAdoptBeatSystems()) {
@@ -1210,7 +1218,9 @@ export default class RadialTimelinePlugin extends Plugin {
             this.settingsHold = 'missing_from_used_vault';
             this.showMissingSettingsNotice(absent);
         }
-        const loadedSettings = read.kind === 'loaded' ? read.data : {};
+        const loadedSettings = read.kind === 'loaded' ? { ...read.data } : {};
+        // A clone's restore marker belongs to the disk record only.
+        delete loadedSettings.pendingTrackedRestore;
         this.settings = Object.assign({}, DEFAULT_SETTINGS, loadedSettings);
         if (!hasDesktopFeatures()) {
             this.desktopAiChoice = this.settings.enableAiSceneAnalysis;
@@ -1718,6 +1728,17 @@ export default class RadialTimelinePlugin extends Plugin {
             exists: path => adapter.exists(path),
             list: path => adapter.list(path),
             read: path => adapter.read(path),
+            create: async (path, text) => {
+                // The parent can be missing from the index during startup, or
+                // immediately after mkdir. Never retry over an arriving file.
+                if (await adapter.exists(path)) throw new Error(t('ui.main.settingsWriteNotConfirmed'));
+                if (app.vault.getFolderByPath(path.slice(0, path.lastIndexOf('/')))) {
+                    await app.vault.create(path, text);
+                } else {
+                    await adapter.write(path, text);
+                }
+            },
+            process: (path, change) => adapter.process(path, change),
             write: (path, data) => adapter.write(path, data),
             mkdir: path => adapter.mkdir(path),
             // An old daily copy goes where the author's Obsidian sends deleted files.
@@ -1798,7 +1819,14 @@ export default class RadialTimelinePlugin extends Plugin {
 
     /** The copies of data.json in the vault, newest first, for Restore settings. */
     async listSettingsSnapshots(): Promise<SettingsSnapshot[]> {
-        return listSnapshots(this.snapshotFiles());
+        const files = this.snapshotFiles();
+        const history = await listSnapshots(files);
+        if (await files.exists(CURRENT_SETTINGS)) history.unshift({ path: CURRENT_SETTINGS, kind: 'current', day: '', time: null });
+        return history;
+    }
+
+    async previewSettingsSnapshot(path: string) {
+        return readSnapshot(this.snapshotFiles(), path);
     }
 
     /** Back up settings: a copy of data.json as it is now. Returns the copy's path. */
@@ -1818,10 +1846,11 @@ export default class RadialTimelinePlugin extends Plugin {
      * Throws, with the settings as they were, when the copy can't be restored. `saved` is false when the copy is
      * loaded here but data.json couldn't be written (notifySaveFailure has said why); the next save writes it.
      */
-    async restoreSettingsSnapshot(path: string): Promise<{ before: string; saved: boolean }> {
+    async restoreSettingsSnapshot(path: string, preview?: Record<string, unknown>): Promise<{ before: string; saved: boolean }> {
         if (this.settingsHold !== null) throw new Error(t('ui.main.settingsSnapshotHeld'));
         const files = this.snapshotFiles();
         const snapshot = await readSnapshot(files, path);
+        if (preview && JSON.stringify(snapshot) !== JSON.stringify(preview)) throw new Error(t('ui.main.settingsCopyChanged'));
         // Another computer's file that Obsidian said nothing about is taken in first. Else the restore would write over
         // what that file brought.
         await this.onExternalSettingsChange();
@@ -1858,7 +1887,7 @@ export default class RadialTimelinePlugin extends Plugin {
                     if (applied) {
                         // Loading the copy can change these, and a restore that stops puts them back.
                         const waitingKeys = Object.fromEntries([...LEGACY_KEY_FIELDS, LOCAL_KEY_SERVER_FIELD].map(key => [key, held[key]]));
-                        const rollback = restoredSettings(held, { ...plainCopy(this.settings), ...waitingKeys });
+                        const rollback = restoreLiveFile(held, { ...plainCopy(this.settings), ...waitingKeys });
                         await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: rollback }, 'restore');
                         this.lastPersistedJson = persistedJson(read.data);
                     }
@@ -1880,7 +1909,10 @@ export default class RadialTimelinePlugin extends Plugin {
                 this.restoreUndecided = true;
                 // Kept as they are in memory, not in data.json: a running writing session saves its words only
                 // every 30 seconds.
-                await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: restoredSettings(snapshot, plainCopy(this.settings)) }, 'restore');
+                const live = plainCopy(this.settings);
+                // Tablets disable AI in memory only. Restore must preserve the desktop preference.
+                if (!hasDesktopFeatures() && this.desktopAiChoice !== undefined) live.enableAiSceneAnalysis = this.desktopAiChoice;
+                await this.loadSettingsFromAnotherComputer({ kind: 'loaded', data: restoredSettings(snapshot, live) }, 'restore');
                 await guard(true);
                 this.restoreUndecided = false;
                 loaded = true;
@@ -1924,6 +1956,7 @@ export default class RadialTimelinePlugin extends Plugin {
      * with them.
      */
     async onExternalSettingsChange(): Promise<void> {
+        if (this.onPhone) return;
         // One arriving file at a time: Sync can write data.json twice in quick succession.
         const previous = this.externalSettingsChange;
         const run = (async () => {
@@ -2040,7 +2073,7 @@ export default class RadialTimelinePlugin extends Plugin {
             // settings from before the day's first change. One changed while the copy is written needs a new copy.
             for (let copied: string | null = null; ;) {
                 const own = this.settingsChangedHere();
-                arriving = putBack ? restoredSettings(plainCopy(read.data), own) : mergeSettings(base, own, plainCopy(read.data));
+                arriving = putBack ? restoreLiveFile(plainCopy(read.data), own) : mergeSettings(base, own, plainCopy(read.data));
                 noticeable = changesAuthorSettings(persistedJson(own), arriving);
                 settled = !putBack && this.settingsSettled !== null && sameHeld(this.settingsSettled, own);
                 if (!noticeable || ownPersisted === null || (copied !== null && !changesAuthorSettings(copied, own))) break;
@@ -2278,6 +2311,13 @@ export default class RadialTimelinePlugin extends Plugin {
         // damaged file the same settings count too, or they would look like an earlier file someone put back.
         const textOver = (data: Record<string, unknown> | null): string => {
             const next = JSON.parse(own) as Record<string, unknown>; // SAFE: the settings object written just above
+            // This marker lives only in data.json. Keep it across restarts and
+            // local preferences, but never propagate it into a project copy.
+            delete next.pendingTrackedRestore;
+            if (protectTracked || (data?.pendingTrackedRestore === true && sameProjectForRecovery(data, next))) {
+                next.pendingTrackedRestore = true;
+            }
+            written = persistedJson(next);
             if (!data || !isSameAsLastPersisted(written, data)) {
                 const saved = savedByOf(next);
                 const computer = this.settingsComputer();
@@ -2293,6 +2333,10 @@ export default class RadialTimelinePlugin extends Plugin {
         const adapter = this.app.vault.adapter; // SAFE: only this plugin's own settings file, which the Vault API can't reach
         // `process` needs a file. Adding nothing to it makes one, and leaves a file Sync brings meanwhile as it is.
         const isNew = !(await adapter.exists(path));
+        // If the recovery folder cannot be checked, do not replace a possible
+        // tracked project and do not prevent the live settings from being saved.
+        const protectTracked = this.lastPersistedJson === null
+            && await adapter.exists(CURRENT_SETTINGS).catch(() => true);
         if (isNew) await adapter.append(path, '');
         const found = await writeOverKnownSettings(textOver, {
             process: change => adapter.process(path, change),
@@ -2318,6 +2362,23 @@ export default class RadialTimelinePlugin extends Plugin {
             if (!isSameAsLastPersisted(written, now.data)) return now.data;
             this.settingsFileHistory.holds(written);
             this.unconfirmedJson = null;
+            // Only the verified disk value can advance the recovery copy. A failed
+            // backup never turns a successful settings save into a failed one.
+            try {
+                const files = this.snapshotFiles();
+                // A clone may contain only the tracked recovery file. Creating
+                // data.json must leave it available for Restore settings.
+                if (now.data.pendingTrackedRestore !== true || !(await files.exists(CURRENT_SETTINGS))) {
+                    await refreshCurrentSettings(files, now.data, before);
+                }
+                this.currentCopyFailureShown = false;
+            } catch (error) {
+                console.warn('[Radial Timeline] Could not refresh the settings recovery copy.', error);
+                if (!this.currentCopyFailureShown) {
+                    this.currentCopyFailureShown = true;
+                    new Notice(t('ui.main.currentCopyFailed'), 0);
+                }
+            }
             this.saveFailureTold = false;
             return null;
         }
@@ -2352,6 +2413,21 @@ export default class RadialTimelinePlugin extends Plugin {
             this.settingsFileSeen = null;
             console.error('[Radial Timeline] Could not look at the settings file:', error);
         }
+    }
+
+    /**
+     * Give the active book's scenes without an ID one, as the plugin starts. A tablet leaves this to the vault's other
+     * device: a scene that hasn't synced yet would get a different ID on each. If the tablet is the only device, it
+     * adds them. While saving is held the settings are defaults, so whether another device exists is unknown.
+     */
+    private async addMissingSceneIds(): Promise<void> {
+        if (!hasDesktopFeatures()) {
+            if (this.settingsHold !== null) return;
+            const here = this.settingsComputer();
+            if (Object.keys(savedByOf({ savedBy: this.settings.savedBy })).some(device => device !== here)) return;
+        }
+        const added = await migrateSceneFrontmatterIds(this);
+        if (added > 0) new Notice(t('ui.main.sceneIdsAdded', { scenes: tCount('scene', added) }));
     }
 
     /** This computer's name in `savedBy`. */
@@ -2489,6 +2565,7 @@ export default class RadialTimelinePlugin extends Plugin {
     }
 
     onunload() {
+        if (this.onPhone) return;
         disposeAIClient(this);
         // Settings can own a live local-model generation even when Obsidian
         // reloads the plugin without first calling PluginSettingTab.hide().

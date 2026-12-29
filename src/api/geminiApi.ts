@@ -46,6 +46,7 @@ interface GeminiCandidate {
 }
 
 interface GeminiGenerateSuccess {
+  usageMetadata?: unknown;
   candidates?: GeminiCandidate[];
   promptFeedback?: { blockReason?: string };
 }
@@ -171,7 +172,15 @@ export function sanitizeGeminiSchema(schema: unknown): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(source)) {
     if (!GEMINI_SCHEMA_SUPPORTED_KEYS.has(key)) continue;
-    if (key === 'properties' && value && typeof value === 'object') {
+    // Gemini uses a single OpenAPI type with a separate nullable flag.
+    if (key === 'type' && Array.isArray(value) && value.length === 2 && value.includes('null')) {
+      out.type = value.find(type => type !== 'null');
+      out.nullable = true;
+    } else if (key === 'enum' && Array.isArray(value) && value.includes('')) {
+      // Date audit needs "" for a clean scene. Google rejects that enum value.
+      // Keep the allowed values in the prompt and validate them in the parser.
+      continue;
+    } else if (key === 'properties' && value && typeof value === 'object') {
       const props: Record<string, unknown> = {};
       for (const [propKey, propValue] of Object.entries(value as Record<string, unknown>)) {
         props[propKey] = sanitizeGeminiSchema(propValue);
@@ -205,7 +214,8 @@ export async function callGeminiApi(
   // prompt to its implicit cache. Only for models that accept the field
   // (ModelInfo.constraints.supportsCacheWriteOptOut); others reject it.
   // The adapter decides when (modelCacheSwitchedOff).
-  disableCacheWrite?: boolean
+  disableCacheWrite?: boolean,
+  reasoningEffort?: 'high'
 ): Promise<GeminiApiResponse> {
   warnLegacyAccess('geminiApi.callGeminiApi', internalAdapterAccess);
   if (!apiKey) {
@@ -237,7 +247,7 @@ export async function callGeminiApi(
       maxOutputTokens?: number;
       responseMimeType?: string;
       responseSchema?: Record<string, unknown>;
-      thinkingConfig?: { mode: string };
+      thinkingConfig?: { thinkingLevel: 'HIGH' };
     };
     systemInstruction?: { parts: { text: string }[] };
     cachedContent?: string;
@@ -284,6 +294,8 @@ export async function callGeminiApi(
   if (typeof topP === 'number' && modelSupportsRequestTopP('google', cleanModelId)) {
     body.generationConfig.topP = topP;
   }
+  if (reasoningEffort === 'high') body.generationConfig.thinkingConfig = { thinkingLevel: 'HIGH' };
+
   // Enable JSON mode if schema provided
   if (jsonSchema) {
     body.generationConfig.responseMimeType = 'application/json';
@@ -325,6 +337,13 @@ export async function callGeminiApi(
     // Check for finish reasons that indicate incomplete response
     const candidate = success?.candidates?.[0];
     if (candidate?.finishReason) {
+      // A continuation is another billable request. Discard partial JSON and
+      // keep usage for the receipt. Do not enter JSON repair or chunk recovery.
+      if (candidate.finishReason === 'CONTINUATION') {
+        const receipt = { candidates: [{ finishReason: candidate.finishReason }], usageMetadata: success.usageMetadata };
+        return { success: false, content: null, responseData: receipt, ...transport, requestPayload: body,
+          error: 'Gemini stopped before finishing the answer. No follow-up was sent. Try a different model.' };
+      }
       if (candidate.finishReason === 'MAX_TOKENS') {
         return { 
           success: false, 

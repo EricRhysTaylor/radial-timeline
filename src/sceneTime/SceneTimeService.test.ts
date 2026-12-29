@@ -25,6 +25,8 @@ function fixture(initial?: string) {
     return { service: new SceneTimeService(plugin), plugin, file, adapter, files, source: () => source, setSource: (value: string) => { source = value; } };
 }
 
+const testScene = 'Scenes/Test.md';
+
 describe('scene time decision persistence', () => {
     it('protects the scene, existing marks and edits by another device when changing place', async () => {
         const f = fixture();
@@ -151,6 +153,147 @@ describe('scene time decision persistence', () => {
         await f.service.removeSavedPlace(fresh);
         expect(f.service.hasSavedPlaces).toBe(false);
     });
+    it.each([false, true])('renames a scene to a deleted scene\'s name once its last place is removed (empty record saved by 9.5.0: %s)', async savedEmpty => {
+        const storePath = 'Radial Timeline/Scene Time/decisions.json';
+        const key = zoneKey('She lands.');
+        const zone = { action: 'zone', minutes: 0, name: 'London', zone: 'Europe/London' };
+        const marks = { Bell: { action: 'add', minutes: 5 } };
+        const f = fixture(JSON.stringify(savedEmpty
+            ? { schemaVersion: 3, scenes: { 'Scenes/Gone.md': {}, [testScene]: marks } }
+            : { schemaVersion: 5, scenes: { 'Scenes/Gone.md': { [key]: zone }, [testScene]: marks } }));
+        const renames: ((file: TFile, oldPath: string) => void)[] = [];
+        Object.assign(f.plugin.app.vault, {
+            getAbstractFileByPath: (path: string) => path === f.file.path ? f.file : null,
+            on: (name: string, run: (file: TFile, oldPath: string) => void) => { if (name === 'rename') renames.push(run); return {}; },
+        });
+        Object.assign(f.plugin.app.workspace, { on: () => ({}) });
+        Object.assign(f.plugin.app.metadataCache, { on: () => ({}) });
+        await f.service.initialize();
+        if (!savedEmpty) {
+            await f.service.removeSavedPlace(f.service.savedPlaces()[0]);
+            expect(parseTimeStore(f.files.get(storePath)!).scenes).toEqual({ [testScene]: marks });
+        }
+        f.service.onload();
+        f.file.path = 'Scenes/Gone.md';
+        renames[0](f.file, testScene);
+        await vi.waitFor(() => expect(parseTimeStore(f.files.get(storePath)!).scenes).toEqual({ 'Scenes/Gone.md': marks }));
+        // A record that still holds marks is never overwritten.
+        await f.service.addStoryMarks('Scenes/Other', { 'Scenes/Other/Kept.md': { Bell: { action: 'add', minutes: 9 } } });
+        const before = f.files.get(storePath);
+        f.file.path = 'Scenes/Other/Kept.md';
+        renames[0](f.file, 'Scenes/Gone.md');
+        await new Promise(resolve => setTimeout(resolve, 20));
+        expect(f.files.get(storePath)).toBe(before);
+        f.service.unload();
+    });
+
+    it('keeps both records when another device has marked the new name since, and accepts a rename synced from there', async () => {
+        const storePath = 'Radial Timeline/Scene Time/decisions.json';
+        const marks = { Bell: { action: 'add', minutes: 5 } };
+        const file = (scenes: object) => JSON.stringify({ schemaVersion: 3, scenes });
+        const f = fixture(file({ [testScene]: { ...marks, Tea: { action: 'add', minutes: 3 } }, 'Scenes/Gone.md': {} }));
+        const renames: ((file: TFile, oldPath: string) => void)[] = [];
+        Object.assign(f.plugin.app.vault, { on: (name: string, run: (file: TFile, oldPath: string) => void) => { if (name === 'rename') renames.push(run); return {}; } });
+        Object.assign(f.plugin.app.workspace, { on: () => ({}) });
+        Object.assign(f.plugin.app.metadataCache, { on: () => ({}) });
+        await f.service.initialize();
+        f.service.onload();
+        const both = file({ [testScene]: marks, 'Scenes/Gone.md': { Bell: { action: 'add', minutes: 9 } } });
+        f.files.set(storePath, both);
+        f.adapter.write.mockClear();
+        f.file.path = 'Scenes/Gone.md';
+        renames[0](f.file, testScene);
+        await new Promise(resolve => setTimeout(resolve, 20));
+        expect(f.files.get(storePath)).toBe(both);
+        expect(f.adapter.write).not.toHaveBeenCalled();
+        // The other device renamed the scene itself, then changed one mark and removed another: its newer marks win.
+        const newer = file({ 'Scenes/Gone.md': { Bell: { action: 'add', minutes: 7 } } });
+        f.files.set(storePath, newer);
+        renames[0](f.file, testScene);
+        await new Promise(resolve => setTimeout(resolve, 20));
+        expect(f.files.get(storePath)).toBe(newer);
+        // It renamed the scene, then removed every mark: they do not come back.
+        f.service.unload();
+        f.files.set(storePath, file({ [testScene]: marks }));
+        const second = new SceneTimeService(f.plugin);
+        await second.initialize();
+        second.onload();
+        f.files.set(storePath, file({}));
+        renames[1](f.file, testScene);
+        await new Promise(resolve => setTimeout(resolve, 20));
+        expect(parseTimeStore(f.files.get(storePath)!).scenes).toEqual({});
+        second.unload();
+        // It only edited the marks: the rename here moves them as they are now.
+        f.files.set(storePath, file({ [testScene]: marks }));
+        const third = new SceneTimeService(f.plugin);
+        await third.initialize();
+        third.onload();
+        f.files.set(storePath, file({ [testScene]: { Bell: { action: 'add', minutes: 9 }, Tea: marks.Bell } }));
+        renames[2](f.file, testScene);
+        await vi.waitFor(() => expect(parseTimeStore(f.files.get(storePath)!).scenes)
+            .toEqual({ 'Scenes/Gone.md': { Bell: { action: 'add', minutes: 9 }, Tea: marks.Bell } }));
+        third.unload();
+        // The next save here starts from what that device wrote.
+        f.files.set(storePath, newer);
+        await f.service.addStoryMarks('Scenes/Other', { 'Scenes/Other/Kept.md': marks });
+        expect(parseTimeStore(f.files.get(storePath)!).scenes).toEqual({
+            'Scenes/Gone.md': { Bell: { action: 'add', minutes: 7 } }, 'Scenes/Other/Kept.md': marks });
+        f.service.unload();
+    });
+
+    /** A service that is running, with its file, and a way to rename a note. */
+    async function running(scenes: object) {
+        const storePath = 'Radial Timeline/Scene Time/decisions.json';
+        const text = (saved: object) => JSON.stringify({ schemaVersion: 3, scenes: saved });
+        const f = fixture(text(scenes));
+        let renamed: ((file: TFile, oldPath: string) => void) | undefined;
+        Object.assign(f.plugin.app.vault, { on: (name: string, run: (file: TFile, oldPath: string) => void) => { if (name === 'rename') renamed = run; return {}; } });
+        Object.assign(f.plugin.app.workspace, { on: () => ({}) });
+        Object.assign(f.plugin.app.metadataCache, { on: () => ({}) });
+        await f.service.initialize();
+        f.service.onload();
+        const rename = (from: string, to: string) => renamed!(Object.assign(Object.create(TFile.prototype), { path: to }) as TFile, from);
+        return { ...f, rename, sync: (saved: object) => { f.files.set(storePath, text(saved)); }, saved: () => parseTimeStore(f.files.get(storePath)!).scenes };
+    }
+    const bell = (minutes: number) => ({ Bell: { action: 'add', minutes } });
+
+    it('moves the first marks another device saved, and follows two quick renames', async () => {
+        const f = await running({});
+        f.sync({ [testScene]: bell(5) });
+        f.rename(testScene, 'Scenes/B.md');
+        await vi.waitFor(() => expect(f.saved()).toEqual({ 'Scenes/B.md': bell(5) }));
+        f.rename('Scenes/B.md', 'Scenes/C.md');
+        f.rename('Scenes/C.md', 'Scenes/D.md');
+        await vi.waitFor(() => expect(f.saved()).toEqual({ 'Scenes/D.md': bell(5) }));
+        // A note without marks, and a file that isn't a note, change nothing.
+        f.adapter.process.mockClear();
+        f.adapter.read.mockClear();
+        f.rename('Notes/Map.png', 'Notes/Atlas.png');
+        f.rename('Notes/Old.md', 'Notes/New.md');
+        await new Promise(resolve => setTimeout(resolve, 20));
+        expect(f.adapter.read).toHaveBeenCalledTimes(1);
+        expect(f.adapter.process).not.toHaveBeenCalled();
+        f.service.unload();
+    });
+
+    it.each([
+        ['changed the mark', { [testScene]: bell(9) }, { 'Scenes/B.md': bell(9) }],
+        ['removed every mark', {}, {}],
+        ['marked the new name', { [testScene]: bell(5), 'Scenes/B.md': bell(9) }, { [testScene]: bell(5), 'Scenes/B.md': bell(9) }],
+    ])('keeps what another device saved while a rename was being written: it %s', async (_what, theirs, expected) => {
+        const f = await running({ [testScene]: bell(5) });
+        // The other device's file arrives after this device read it and before it replaces it.
+        f.adapter.exists.mockImplementation(async path => {
+            if (path === 'Radial Timeline/Scene Time') f.sync(theirs);
+            return true;
+        });
+        f.rename(testScene, 'Scenes/B.md');
+        await vi.waitFor(() => expect(f.adapter.exists).toHaveBeenCalledWith('Radial Timeline/Scene Time'));
+        await new Promise(resolve => setTimeout(resolve, 20));
+        expect(f.saved()).toEqual(expected);
+        f.service.unload();
+    });
+
     it('never writes a malformed paragraph key to the shared store', async () => {
         const f = fixture();
         const quote = 'Left.\rArrived.';

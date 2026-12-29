@@ -8,6 +8,7 @@
  * Place; never fabricate When/Duration; flag guesses for review).
  */
 
+import { sanitizeFileName } from './paths';
 import { clampActNumber } from '../utils/acts';
 import type { Stage } from '../utils/constants';
 import { getSynopsisContentProblem } from '../utils/synopsisContent';
@@ -162,6 +163,8 @@ export function parseEntityEnrichment(raw: string | null | undefined): ParseResu
 export interface SplitProposal {
   /** 1-based paragraph numbers where each scene begins, in reading order. */
   starts: number[];
+  /** A subset of starts, empty for responses from the earlier schema. */
+  timeJumps: number[];
   /** Per-scene labels, aligned to `starts`. */
   labels: string[];
 }
@@ -174,6 +177,7 @@ export function parseSplitProposal(raw: string | null | undefined): ParseResult<
     return { ok: false, error: 'Split response was not an object with a scenes array.' };
   }
   const starts: number[] = [];
+  const timeJumps: number[] = [];
   const labels: string[] = [];
   for (const entry of obj.scenes) {
     if (typeof entry !== 'object' || entry === null) continue;
@@ -181,12 +185,17 @@ export function parseSplitProposal(raw: string | null | undefined): ParseResult<
     const start = typeof record.startParagraph === 'number' ? Math.floor(record.startParagraph) : NaN;
     if (!Number.isFinite(start)) continue;
     starts.push(start);
+    if (record.timeJump === true && start > 1) timeJumps.push(start);
     labels.push(typeof record.label === 'string' ? record.label.replace(/\s+/g, ' ').trim() : '');
   }
-  return { ok: true, value: { starts, labels } };
+  return { ok: true, value: { starts, timeJumps, labels } };
 }
 
-/** Split a carried list cell ("Mara; Ines, Oduya") into trimmed, non-empty names. */
+function splitCharacters(value: string): string[] {
+  // Only a complete wikilink protects commas. A lone bracket is part of the name.
+  return value.split(/(\[\[[^[\]\n]+\]\])/g).flatMap((part, i) => i % 2 ? [part] : splitList(part));
+}
+
 function splitList(value: string | undefined): string[] {
   return (value ?? '') // SAFE: an absent source column yields no names, and the filter drops the empty split result
     .split(/[;,\n]/)
@@ -209,7 +218,8 @@ export function deterministicExtraction(source: {
     title: '',
     synopsis: (source.knownSynopsis ?? source.knownMetadata['Synopsis'] ?? '').trim(), // SAFE: a scene the source gave no synopsis keeps an empty one for the author
     subplot: splitList(source.knownMetadata['Subplot']).map(sanitizeName),
-    character: splitList(source.knownMetadata['Character']),
+    // Keep a carried wikilink intact even if the name contains a comma.
+    character: splitCharacters(source.knownMetadata['Character'] ?? ''), // SAFE: an unmapped column has no carried names.
     place: splitList(source.knownMetadata['Place']),
     when: null, // a mapped When arrives via carriedMetadata gap-fill
     duration: null,
@@ -287,7 +297,7 @@ export function buildSceneFrontmatter(
     Subplot: options.subplotVocabulary
       ? enforceSubplotVocabulary(extraction.subplot, options.subplotVocabulary)
       : authoredSubplots(extraction.subplot),
-    Character: dedupe(extraction.character.map(toWikiLink)).slice(0, MAX_CHARACTERS),
+    Character: characterLinks(extraction),
     Place: dedupe(extraction.place.map(toWikiLink)).slice(0, MAX_PLACES),
     Status: 'Complete',
     'Publish Stage': options.publishStage ?? 'Zero', // SAFE: newly imported scenes start at the Zero stage
@@ -301,9 +311,32 @@ export function buildSceneFrontmatter(
   return fm;
 }
 
+/** A plain character name as its link has it: the note's name, and the name to show. Null when no note can carry it. */
+export function characterLinkParts(name: string): { target: string; display: string } | null {
+  const display = sanitizeName(name).replace(/[[\]|]/g, ' ').replace(/\s+/g, ' ').trim();
+  const target = sanitizeFileName(display);
+  return target ? { target, display } : null;
+}
+
+// Already linked names can come from a mapped Character column. Preserve the
+// exact path and display spelling. Never invent a new local bio for a path.
+function characterLinks(extraction: SceneExtraction): string[] {
+  return dedupe(extraction.character.map(value => {
+    const name = value.trim();
+    if (/^\[\[[^[\]\n]+\]\]$/.test(name)) return name;
+    const link = characterLinkParts(name);
+    if (!link) return '';
+    const { target, display } = link;
+    return target === display ? toWikiLink(target) : '[[' + target + '|' + display + ']]';
+  })).slice(0, MAX_CHARACTERS);
+}
+
 /** Bare character names needing a stub note (deduped, sanitized, capped to match what was written). */
 export function linkedCharacters(extraction: SceneExtraction): string[] {
-  return dedupe(extraction.character.map(sanitizeName)).slice(0, MAX_CHARACTERS);
+  return dedupe(characterLinks(extraction).flatMap(link => {
+    const target = /^\[\[([^\]|/#]+)(?:\|[^\]]+)?\]\]$/.exec(link)?.[1];
+    return target ? [target] : [];
+  }));
 }
 
 /** Bare place names needing a stub note (deduped, sanitized, capped to match what was written). */

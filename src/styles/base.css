@@ -609,6 +609,14 @@
   background-color: var(--background-primary);
 }
 
+/* On an iPad in a half-screen Split View Obsidian uses its phone layout. The timeline header takes
+   its own space there, so the pane drops the room Obsidian keeps for a floating header, and it
+   ends above the floating bar. */
+.is-phone .mod-root .workspace-leaf-content .view-content.radial-timeline-view {
+  margin-block: 0 var(--view-bottom-spacing);
+  padding-bottom: 0;
+}
+
 /* Timeline Container Wrapper */
 .radial-timeline-container {
   /* Character lane colors (Narrative), shared by the lanes and the ring key.

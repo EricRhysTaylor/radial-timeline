@@ -4,6 +4,9 @@ vi.mock('obsidian', () => ({
     requestUrl: vi.fn()
 }));
 
+import { inquiryFailure } from '../ai/certification/inquiryFailure';
+import { computeCaps } from '../ai/caps/computeCaps';
+import { BUILTIN_MODELS } from '../ai/registry/builtinModels';
 import * as obsidian from 'obsidian';
 
 vi.mock('./providerTransport', async () => ({
@@ -33,6 +36,40 @@ describe('a Gemini cache request the provider turns away', () => {
             await expect(result).rejects.toBeInstanceOf(ProviderTransportError);
             await expect(result).rejects.toMatchObject({ status, message });
         });
+    });
+});
+
+describe('Carbon Inquiry', () => {
+    it('stops on CONTINUATION without accepting partial JSON or buying another reply', async () => {
+        mockedRequestUrl.mockClear();
+        const json = {
+            candidates: [{ finishReason: 'CONTINUATION', content: { parts: [{ text: '{"partial":true}' }] } }],
+            continuationToken: 'private-token', usageMetadata: { promptTokenCount: 14722, candidatesTokenCount: 32768 }
+        };
+        mockedRequestUrl.mockResolvedValueOnce({ status: 200, text: '', json } as never);
+        const result = await callGeminiApi('fixture-key', 'gemini-4-carbon', null, 'fixture', 51200);
+        expect(result).toMatchObject({ success: false, content: null });
+        expect(result.responseData).toEqual({ candidates: [{ finishReason: 'CONTINUATION' }], usageMetadata: json.usageMetadata });
+        expect(result.error).toContain('No follow-up');
+        expect(mockedRequestUrl).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends the full ceiling with HIGH and reports the actual stop reason separately from usage', async () => {
+        const model = BUILTIN_MODELS.find(entry => entry.id === 'gemini-4-carbon')!;
+        const caps = computeCaps({ provider: 'google', model, feature: 'InquiryMode',
+            overrides: { forceMaxOutputCeiling: true, reasoningDepth: 'deep' } });
+        mockedRequestUrl.mockResolvedValueOnce({ status: 200, text: '', json: {
+            candidates: [{ finishReason: 'MAX_TOKENS' }], usageMetadata: { thoughtsTokenCount: 32768 }
+        } } as never);
+        const reply = await callGeminiApi('fixture-key', model.id, null, 'Private manuscript', caps.maxOutputTokens,
+            undefined, { type: 'object' }, undefined, undefined, false, true, undefined, false, caps.reasoningEffort);
+        expect(reply.requestPayload).toMatchObject({ generationConfig: {
+            maxOutputTokens: 65536, thinkingConfig: { thinkingLevel: 'HIGH' }
+        } });
+        expect(inquiryFailure({ requestPayload: reply.requestPayload, response: {
+            content: null, responseData: reply.responseData, error: 'Private detail'
+        } }, '')).toBe('provider error, MAX_TOKENS, requested output limit 65536');
+        expect(inquiryFailure({ response: null })).toBe('no validated findings');
     });
 });
 

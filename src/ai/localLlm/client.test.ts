@@ -20,9 +20,17 @@ vi.mock('../credentials/credentials', () => ({
     getCredential
 }));
 
-vi.mock('./transport', () => ({
-    type: undefined
-}));
+it('excludes stopped requests but keeps completed local replies', async () => {
+    const { LOCAL_LLM_CANCELLED, shouldRecordCompletion } = await import('./transport');
+    const request = { baseUrl: 'http://localhost', timeoutMs: 1000 };
+    const stopped = { ...request, signal: AbortSignal.abort() };
+    expect(shouldRecordCompletion(stopped, { success: false })).toBe(false);
+    expect(shouldRecordCompletion(request, { success: false, error: LOCAL_LLM_CANCELLED })).toBe(false);
+    expect(shouldRecordCompletion(stopped, { success: true })).toBe(true);
+    const control = { assertActive: () => { throw new Error('replaced'); }, timeoutMs: 1000,
+        retryPolicy: { maxAttempts: 1, baseDelayMs: 0 } };
+    expect(() => shouldRecordCompletion({ ...request, requestControl: control }, { success: false })).toThrow('replaced');
+});
 
 vi.mock('./settings', () => ({
     LOCAL_LLM_BACKEND_LABELS: {
@@ -129,6 +137,20 @@ describe('LocalLlmClient answer cut off at the Answer limit', () => {
             maxRetries: 1,
             jsonMode: 'response_format'
         });
+    });
+
+    it('records the actual response once per local completion without probing the server', async () => {
+        const { beginTokenReport, previewTokenReport } = await import('./tokenReport');
+        const { LocalLlmClient } = await import('./client');
+        const plugin = { settings: {} } as any; // SAFE: stand-in for a plugin with mocked settings
+        const client = new LocalLlmClient(plugin);
+        const recordLocalTokens = beginTokenReport(plugin, 32000, 57, 12000, 400);
+        complete.mockClear().mockResolvedValue({ success: true, content: 'private output', responseData: { usage: { prompt_tokens: 71 } } });
+        await client.generateText({ modelId: 'private', userPrompt: 'private input', maxOutputTokens: 400,
+            requestControl: { recordLocalTokens, assertActive: () => {}, timeoutMs: 1000, retryPolicy: { maxAttempts: 1, baseDelayMs: 0 } } });
+        expect(complete).toHaveBeenCalledTimes(1);
+        expect(previewTokenReport(plugin)).not.toContain('private');
+        expect(JSON.parse(previewTokenReport(plugin)!)).toMatchObject({ estimatedInput: 57, attempts: [{ reportedInput: 71, reportedOutput: null }] });
     });
 
     it('says the model used its whole Answer limit, not that the JSON was wrong', async () => {

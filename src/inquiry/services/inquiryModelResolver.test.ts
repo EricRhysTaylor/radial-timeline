@@ -54,6 +54,29 @@ describe('resolveInquiryEngine', () => {
         expect(resolved.modelAlias).toBe('claude-opus-5-5');
     });
 
+    it('names an unavailable pin even when another eligible model exists', () => {
+        const plugin = {
+            settings: {
+                aiSettings: {
+                    ...buildDefaultAiSettings(),
+                    provider: 'anthropic',
+                    modelPolicy: { type: 'pinned', pinnedAlias: 'missing-model' },
+                    credentials: {
+                        ...buildDefaultAiSettings().credentials,
+                        anthropicSecretId: 'rt.anthropic.test'
+                    }
+                }
+            },
+            credentialPresence: { anthropic: true }
+        } as any; // SAFE: minimal plugin fixture for the resolver
+
+        const resolved = resolveInquiryEngine(plugin, BUILTIN_MODELS);
+
+        expect(resolved.blocked).toBe(true);
+        expect(resolved.modelLabel).toBe('missing-model');
+        expect(resolved.blockReason).toContain('missing-model');
+    });
+
     it('runs Inquiry on a pinned Haiku 5.5, which passed Inquiry certification, never on Opus', () => {
         const plugin = {
             settings: {

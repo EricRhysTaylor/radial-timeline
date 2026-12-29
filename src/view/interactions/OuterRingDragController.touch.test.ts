@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OuterRingDragController, isTouchPressActive, wasRecentlyHandledByDrag } from './OuterRingDragController';
+import { OuterRingDragController, isTouchPressActive } from './OuterRingDragController';
 
 type Press = { pointerType: string; clientX: number; clientY: number; button?: number };
 type Handler = (evt: unknown) => void;
@@ -58,17 +58,16 @@ describe('outer-ring drag with a finger', () => {
         vi.unstubAllGlobals();
     });
 
-    it('a finger swipe before the hold moves nothing and opens nothing', () => {
+    it('a finger that moves at once lifts the scene, as in the other modes', () => {
         const c = makeController();
         c.press({ pointerType: 'touch', clientX: 100, clientY: 100 });
         expect(isTouchPressActive()).toBe(true);
+        c.move({ pointerType: 'touch', clientX: 104, clientY: 100 });
+        expect(c.dragging()).toBe(false);
         c.move({ pointerType: 'touch', clientX: 130, clientY: 100 });
-        expect(c.dragging()).toBe(false);
+        expect(c.dragging()).toBe(true);
+        c.release();
         expect(isTouchPressActive()).toBe(false);
-        expect(wasRecentlyHandledByDrag()).toBe(true);
-        // The hold that would have lifted the scene is gone with the press.
-        vi.advanceTimersByTime(600);
-        expect(c.dragging()).toBe(false);
     });
 
     it('a finger held still lifts the scene, which then follows the finger', () => {

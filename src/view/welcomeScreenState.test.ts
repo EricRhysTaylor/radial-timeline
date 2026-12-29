@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { shouldShowWelcomeScreen } from './welcomeScreenState';
+import { shouldShowWelcomeScreen, welcomeBookKey } from './welcomeScreenState';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { hasSceneNotes } from '../utils/sceneHelpers';
 
@@ -32,5 +32,18 @@ describe('shouldShowWelcomeScreen', () => {
     it('shows whenever asked for (Welcome link or the Welcome screen command), scenes or not', () => {
         expect(shouldShowWelcomeScreen({ ...base, requested: true, closed: true })).toBe(true);
         expect(shouldShowWelcomeScreen({ requested: true, hasScenes: true, closed: true, hasSourceFolder: true })).toBe(true);
+    });
+});
+
+describe('welcomeBookKey', () => {
+    it('changes when another book opens, or when a first import fills the blank book', () => {
+        const blank = { id: 'a', sourceFolder: '' };
+        expect(welcomeBookKey({ id: 'b', sourceFolder: 'Odyssey' })).not.toBe(welcomeBookKey(blank));
+        expect(welcomeBookKey({ id: 'a', sourceFolder: 'Odyssey' })).not.toBe(welcomeBookKey(blank));
+        expect(welcomeBookKey(undefined)).not.toBe(welcomeBookKey(blank));
+    });
+
+    it('stays the same while the author only looks around, so Welcome stays open', () => {
+        expect(welcomeBookKey({ id: 'a', sourceFolder: 'Odyssey' })).toBe(welcomeBookKey({ id: 'a', sourceFolder: ' Odyssey ' }));
     });
 });

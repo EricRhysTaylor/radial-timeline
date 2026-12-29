@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeElement, FakeModal, notices, resetFakeDom } from '../../tests/mocks/fakeDom';
 import type RadialTimelinePlugin from '../main';
+import { previewTokenReport } from '../ai/localLlm/tokenReport';
 import { aiDialog } from './aiReview';
+import { StudioReview } from './StudioReview';
 import { estimateUsageCost, formatExactUsdCost } from '../ai/cost/estimateCorpusCost';
 import { wordDialog } from './wordReview';
 import { replyKey, type Reply } from './readerNotes';
@@ -60,7 +62,7 @@ function fixture() {
         vault: { getFileByPath: () => ({}), read: async () => '---\nid: scn_1234abcd\n---\nA pause.' },
     } } as unknown as RadialTimelinePlugin;
     const guard = { current: () => true, sameBook: () => true, latestPass: vi.fn().mockResolvedValue(pass),
-        unchanged: vi.fn().mockResolvedValue(true), record: vi.fn(), refresh: vi.fn() };
+        unchanged: vi.fn().mockResolvedValue(true), accept: vi.fn().mockResolvedValue(true), record: vi.fn(), refresh: vi.fn() };
     const start = () => {
         aiDialog(plugin, book, pass, marks, 'Book', guard);
         expect(button('aiPreview').disabled).toBe(true);
@@ -77,6 +79,20 @@ beforeEach(() => {
 });
 
 describe('Studio feedback dialogs', () => {
+    it('reports the local size refusal without sending the private question', async () => {
+        const { plugin, start } = fixture();
+        mocks.prepareRunEstimate.mockResolvedValueOnce({ ok: true, estimate: {
+            provider: 'ollama', model: { id: 'private', contextWindow: 2048 }, tokenEstimateInput: 1800,
+            effectiveInputCeiling: 1400, maxOutputTokens: 512, userPrompt: 'private'
+        } });
+        start();
+        await press('aiPreview');
+        expect(mocks.run).not.toHaveBeenCalled();
+        const report = previewTokenReport(plugin)!;
+        expect(report).not.toContain('private');
+        expect(JSON.parse(report)).toMatchObject({ blockedBeforeSend: true, estimatedInput: 1800, attempts: [] });
+    });
+
     it.each([
         ['google', 'gemini-4-hydrogen', 'may charge more than this estimate'],
         ['google', 'unknown-custom-model', 'may still charge'],
@@ -142,6 +158,37 @@ describe('Studio feedback dialogs', () => {
         await press('aiSend');
         expect(mocks.run).not.toHaveBeenCalled();
     });
+    it.each([
+        ['another note', (latest: ReviewMark[]) => { latest[1].note = 'Edited elsewhere'; }, true],
+        ['the chosen note', (latest: ReviewMark[]) => { latest[0].note = 'Edited elsewhere'; }, false],
+        ['the chosen note, now decided', (latest: ReviewMark[]) => { latest[0].decision = 'accepted'; }, false],
+    ])('previews again after another window changes %s', async (_what, change, allowed) => {
+        const { plugin } = fixture();
+        const store = { id: 'book', pass, book: { passes: [pass] }, reloadIfChanged: async () => false,
+            unchanged: async (seen: unknown) => store.pass === seen };
+        Object.assign(plugin, { getActiveBook: () => ({ id: 'book' }) });
+        const host = { plugin, book: () => book, folder: () => 'Book', enabled: () => true };
+        const review = Object.assign(Object.create(StudioReview.prototype) as object, { store, host, sending: false }) as unknown as {
+            ask(from: typeof pass, notes: ReviewMark[]): void;
+        }; // SAFE: the real guard with only the store and host it reads
+        review.ask(pass, marks);
+        select();
+        await press('aiPreview');
+        // The store rereads the file: the same pass comes back as a new object.
+        const latest = structuredClone(pass);
+        change(latest.marks);
+        store.pass = latest;
+        store.book = { passes: [latest] };
+        await press('aiSend');
+        expect(mocks.run).not.toHaveBeenCalled();
+        await press('aiBack');
+        await press('aiPreview');
+        expect(mocks.prepareRunEstimate).toHaveBeenCalledTimes(allowed ? 2 : 1);
+        if (!allowed) { expect(notices).toContain(label('conflict')); return; }
+        mocks.run.mockResolvedValue({ aiStatus: 'success', content: JSON.stringify({ replies: [{ id: 'N1', answer: 'A reply' }] }) });
+        await press('aiSend');
+        expect(mocks.run).toHaveBeenCalledOnce();
+    });
     it('keeps the opening between two rules in full-scene previews and omits private metadata', async () => {
         const { plugin, start } = fixture();
         vi.spyOn(plugin.app.vault, 'read').mockResolvedValue(
@@ -189,6 +236,43 @@ describe('Studio feedback dialogs', () => {
         await press('aiSend');
         expect(job.end).toHaveBeenCalledWith('stopped');
         expect(guard.record).not.toHaveBeenCalled();
+    });
+    it('stays open until the paid reply comes when Escape or the X closes it, and closes after that', async () => {
+        const { start } = fixture();
+        start();
+        await press('aiPreview');
+        let finish!: (result: object) => void;
+        mocks.run.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+        await press('aiSend');
+        const modal = FakeModal.opened.at(-1)!;
+        modal.close(); // Escape, the X and a click outside all call this.
+        expect(modal.isOpen).toBe(true);
+        expect(mocks.run.mock.calls[0][0].shouldAbort()).toBe(false);
+        finish({ aiStatus: 'success', content: JSON.stringify({ replies: [{ id: 'N1', answer: 'A paid reply' }] }) });
+        await tick();
+        expect(current().all().some(el => el.text === 'A paid reply')).toBe(true);
+        modal.close();
+        expect(modal.isOpen).toBe(false);
+    });
+    it('can be closed again after a request that failed, and at once with Stop', async () => {
+        const { start } = fixture();
+        start();
+        await press('aiPreview');
+        mocks.run.mockResolvedValueOnce({ aiStatus: 'error', error: 'No connection' });
+        await press('aiSend');
+        await press('aiBack');
+        await press('aiPreview');
+        mocks.run.mockImplementation(() => new Promise(() => undefined));
+        await press('aiSend');
+        await press('aiStop');
+        expect(FakeModal.opened.at(-1)!.isOpen).toBe(false);
+        start();
+        await press('aiPreview');
+        mocks.run.mockResolvedValueOnce({ aiStatus: 'error', error: 'No connection' });
+        await press('aiSend');
+        const modal = FakeModal.opened.at(-1)!;
+        modal.close();
+        expect(modal.isOpen).toBe(false);
     });
     it('marks a pending job as stopping and rejects a late reply', async () => {
         const { job, start, bridge } = fixture();

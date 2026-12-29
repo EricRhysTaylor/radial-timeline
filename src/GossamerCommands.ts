@@ -1,6 +1,7 @@
 /*
  * Gossamer Commands and State - Manual Score Entry
  */
+import { recordPreview } from './ai/cost/recordPreview';
 import type RadialTimelinePlugin from './main';
 import type { RadialTimelineView } from './view/TimeLineView';
 import {
@@ -29,7 +30,7 @@ import { buildGossamerCacheWindow, getGossamerCacheContext, recordGossamerCacheW
 import { validateAiSettings } from './ai/settings/validateAiSettings';
 import { buildDefaultAiSettings } from './ai/settings/aiSettings';
 import { unwrapStructuredEnvelope } from './ai/structuredResponseUnwrap';
-import { AiRunStoppedAfterPaidCallError, getAIClient } from './ai/runtime/aiClient';
+import { AiRunStoppedAfterPaidCallError, compileRequestPrompt, getAIClient } from './ai/runtime/aiClient';
 import { featureRequiredCapabilities } from './ai/runtime/featureCapabilities';
 import { buildGossamerLogFailureNotes } from './gossamer/logFailureNotes';
 import {
@@ -58,6 +59,7 @@ import { assertSceneSourcesUnchanged } from './sceneAnalysis/data';
 import { logCountingForensics } from './ai/diagnostics/countingForensics';
 import { toBeatModelMatchKey } from './utils/beatsInputNormalize';
 import { getActiveFrontmatterMappings, asBeatFrontmatter, readBeatPurpose } from './utils/frontmatter';
+import { gossamerPlan } from './ai/cost/runPreview';
 import { estimateTokensFromChars } from './ai/estimates';
 import { estimateGossamerRunMs } from './gossamer/runTiming';
 import type { RunDurationEstimate } from './utils/simulatedProgress';
@@ -1194,6 +1196,7 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
       throw new Error(t('gossamer.notices.validationFailed', { count: validation.failures.length }));
     }
 
+    recordPreview(plugin, 'Gossamer', result, beats.length);
     const overall = (responseForValidation as { overallAssessment?: AiAnalysisResponse['overallAssessment'] }).overallAssessment;
     const rawAnalysis: AiAnalysisResponse = {
       beats: validation.beats,
@@ -1396,6 +1399,10 @@ export async function runGossamerAiAnalysis(plugin: RadialTimelinePlugin): Promi
       signal: confirmSignal,
       manuscriptText: evidenceDocument.text
     });
+    const { systemPrompt, userPrompt } = compileRequestPrompt(plugin, confirmRequest);
+    manuscriptInfo.previewPlan = gossamerPlan({
+      systemPrompt, userPrompt, jsonSchema: confirmRequest.responseSchema
+    }, beats.length);
     const priorReadingAt = findPriorGossamerReading(plugin, confirmSignal, confirmRequest);
     modal.setCacheWindow(resolveGossamerCacheWindow(
       plugin.gossamerCacheWindows, getGossamerCacheContext(plugin.settings), Date.now(), confirmRequest

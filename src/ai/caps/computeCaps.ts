@@ -1,3 +1,4 @@
+import { featurePurpose } from '../router/featureModels';
 import { PROVIDER_CAPS } from './providerCaps';
 import { LOCAL_ANSWER_LIMIT_MIN } from '../settings/aiSettings';
 import type { AIProviderId, AIOverrides, ModelInfo } from '../types';
@@ -31,6 +32,7 @@ export interface ComputedCaps {
     retryPolicy: RetryPolicy;
     requestPerMinute: number;
     thinkingBudgetTokens?: number;
+    reasoningEffort?: 'high';
     citationsEnabled?: boolean;
 }
 
@@ -56,19 +58,6 @@ function resolveFeatureMultiplier(feature: string): number {
     if (normalized.includes('apr')) return 0.5;
     if (normalized.includes('runtime')) return 0.4;
     return 0.7;
-}
-
-/** Extended thinking budget resolver.
- *  First ship: Anthropic + Inquiry + deep only. Returns undefined when disabled. */
-function resolveThinkingBudget(
-    provider: AIProviderId,
-    feature: string,
-    reasoningDepth?: 'standard' | 'deep'
-): number | undefined {
-    if (provider !== 'anthropic') return undefined;
-    if (reasoningDepth !== 'deep') return undefined;
-    if (!feature.toLowerCase().includes('inquiry')) return undefined;
-    return 4096;
 }
 
 /** Citations resolver.
@@ -199,9 +188,13 @@ export function computeCaps(input: ComputeCapsInput): ComputedCaps {
         retryMalformedJson: true
     };
 
-    const thinkingBudgetTokens = resolveThinkingBudget(
-        input.provider, input.feature, input.overrides?.reasoningDepth
-    );
+    // The editor requests deep reasoning. Passage lookup also uses PulseAnalysis,
+    // but requests standard depth. Leave forced-tool Claude requests alone.
+    const editorial = featurePurpose(input.feature) === 'editorial' && input.overrides?.reasoningDepth === 'deep';
+    const reasoningEffort = editorial && input.model.constraints?.supportsReasoningEffort ? 'high' : undefined;
+    // Anthropic's adaptive adapter maps budgets above 4096 to high effort.
+    const thinkingBudgetTokens = editorial && input.provider === 'anthropic' && input.model.constraints?.thinkingAlwaysOn
+        ? 8192 : undefined;
 
     // When extended thinking is enabled, Anthropic requires temperature=1.
     const temperature = thinkingBudgetTokens
@@ -220,6 +213,7 @@ export function computeCaps(input: ComputeCapsInput): ComputedCaps {
         retryPolicy,
         requestPerMinute: requestCaps.requestPerMinute,
         thinkingBudgetTokens,
+        reasoningEffort,
         citationsEnabled
     };
 }

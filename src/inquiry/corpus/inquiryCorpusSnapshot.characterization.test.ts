@@ -148,12 +148,11 @@ describe('characterization: refreshCorpus callers', () => {
         // once conditionally after if scope did not change. Behavior
         // depends on the side-effects between calls; extraction must
         // not collapse the second call.
-        const omnibusFn = INQUIRY_VIEW_SRC.match(
-            /this\.refreshCorpus\(\);[\s\S]{0,3000}?this\.refreshCorpus\(\);/
-        );
-        expect(omnibusFn).toBeTruthy();
-        // The second call is gated on scope-unchanged.
-        expect(omnibusFn?.[0]).toContain('plan.scope !== this.state.scope');
+        const body = INQUIRY_VIEW_SRC.match(/public async runOmnibusPass\(\)[\s\S]*?\n    \}/)?.[0] ?? '';
+        const parts = body.split('this.refreshCorpus();');
+        expect(parts).toHaveLength(3);
+        expect(parts[1]).toMatch(/await this\.promptOmnibusPlan\([\s\S]*plan\.scope !== this\.state\.scope[\s\S]*else \{/);
+        expect(parts[2]).toMatch(/const nextProviderPlan = [\s\S]*nextProviderPlan\.choice\.modelId[\s\S]*this\.clearOmnibusProgress\(\)/);
     });
 });
 

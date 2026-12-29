@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TimelineItem } from '../../types';
 import {
+    characterLaneCast,
     characterLaneBandWidth,
     characterLaneRadii,
     characterLanesActive,
@@ -21,6 +22,42 @@ const narratedBy = (mode?: 'first' | 'third' | 'omni') => ({
 });
 
 describe('readSceneCharacters', () => {
+    it('uses note identity for paths and aliases, and distinguishes two notes named Darcy', () => {
+        const linked = (link: string, label: string, path: string) => ({
+            Character: [label], rawFrontmatter: { Character: [link] }, path
+        } as TimelineItem);
+        const a = linked('[[Characters/Darcy|D]]', 'D', 'Book/a.md');
+        const b = linked('[[Darcy]]', 'Darcy', 'Book/b.md');
+        const c = linked('[[Darcy]]', 'Darcy', 'Other/c.md');
+        const resolve = (_: string, source: string) => source.startsWith('Other/') ? 'Other/Darcy.md' : 'Characters/Darcy.md';
+        expect(readSceneCharacters(a, narratedBy()).present).toEqual(['Darcy']);
+        const plain = linked('Darcy', 'Darcy', 'Book/c.md');
+        const same = characterLaneCast([a, b, plain], narratedBy(), resolve);
+        expect(chooseLaneCharacters([...same.values()])).toEqual(['Darcy']);
+        expect([...same.get(a)!.pov]).toEqual(['Darcy']);
+        const split = characterLaneCast([a, b, c], narratedBy(), resolve);
+        expect(chooseLaneCharacters([...split.values()])).toEqual(['Characters/Darcy', 'Other/Darcy']);
+    });
+
+    it('keeps an unresolved slash in a plain name separate from a linked surname', () => {
+        const plain = { Character: ['Jekyll/Hyde'], rawFrontmatter: { Character: 'Jekyll/Hyde' } } as TimelineItem;
+        const linked = { Character: ['Hyde'], rawFrontmatter: { Character: '[[People/Hyde#Story|Hyde]]' } } as TimelineItem;
+        expect(readSceneCharacters(plain, narratedBy()).present).toEqual(['Jekyll/Hyde']);
+        const cast = characterLaneCast([plain, linked], narratedBy(), () => undefined);
+        expect(cast.get(plain)!.present).toEqual(['Jekyll/Hyde']);
+        expect(cast.get(linked)!.present).toEqual(['Hyde']);
+    });
+
+    it('tracks one lane for a saved alias and its target without trusting stale labels', () => {
+        const read = readSceneCharacters({
+            Character: ['Lizzy', 'Elizabeth', 'Jane'],
+            rawFrontmatter: { Character: ['[[Elizabeth|Lizzy]]', '[[Elizabeth]]', '[[Other|Kate]]'] }
+        }, narratedBy());
+        expect(read.present).toEqual(['Elizabeth', 'Jane']);
+        expect([...read.pov]).toEqual(['Elizabeth']);
+    });
+
+
     it('makes the first character POV by default and keeps the list order', () => {
         const read = readSceneCharacters({ Character: ['Elizabeth', 'Darcy'] }, narratedBy());
         expect(read.present).toEqual(['Elizabeth', 'Darcy']);

@@ -1,6 +1,6 @@
 # Privacy and Security
 
-Radial Timeline is a **desktop-only** Obsidian plugin. It is not intended for Obsidian Mobile.
+Radial Timeline runs in Obsidian on computers and tablets. AI and PDF or Word manuscripts need a computer. Markdown export and the Word copy of your Writing Studio notes also work on a tablet.
 
 ## Core posture
 

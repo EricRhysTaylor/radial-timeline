@@ -271,6 +271,9 @@ export function validateAiSettings(input?: AiSettingsV1 | null): AiSettingsValid
             warnings.push(`Pinned model "${pinnedAlias}" has retired; switched to its successor, ${successor.label}.`);
             value.modelPolicy = { ...value.modelPolicy, pinnedAlias: successor.alias };
             retiredPinSwap = { from: pinnedAlias, to: successor.alias, toLabel: successor.label };
+        } else if (pinnedAlias && !hasAlias(pinnedAlias) && value.provider !== 'ollama' && value.provider !== 'none') {
+            // Preserve a missing cloud pin until the author chooses a replacement.
+            warnings.push(`Pinned alias "${pinnedAlias}" is unavailable. Choose a model in AI settings.`);
         } else if (!hasAlias(pinnedAlias)) {
             warnings.push(`Pinned alias "${value.modelPolicy.pinnedAlias || 'unknown'}" was not found; switching to latestStable.`);
             value.modelPolicy = { type: 'latestStable' };

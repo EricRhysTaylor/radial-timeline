@@ -1,0 +1,326 @@
+# Daily Control Tower
+
+- Version: 9.5.0
+- Branch: codex/2026-12-28-release-960
+- Upstream: (none)
+- Baseline: origin/main merge-base (dd2b13d7)
+- Risk Level: Low
+
+## Files Changed
+- README.md
+- docs/audits/feature-certification/claude-haiku-5-5.json
+- docs/audits/feature-certification/claude-haiku-5-5.md
+- docs/engineering/standards/ai-model-curation.md
+- docs/engineering/tablet.md
+- docs/privacy-and-security.md
+- manifest.json
+- scripts/audit/css-producers.mjs
+- scripts/check-obsidian-review-readiness.mjs
+- scripts/sync-feature-certification.mjs
+- src/GossamerCommands.ts
+- src/RuntimeCommands.stop.test.ts
+- src/RuntimeCommands.ts
+- src/SceneAnalysisCommands.resume.test.ts
+- src/SceneAnalysisCommands.ts
+- src/ai/caps/computeCaps.ts
+- src/ai/certification/certifiedFeatures.generated.ts
+- src/ai/certification/certifiedFeatures.test.ts
+- src/ai/certification/certifiedFeatures.ts
+- src/ai/certification/featureCertification.test.ts
+- src/ai/certification/inquiryChecks.ts
+- src/ai/certification/inquiryFailure.ts
+- src/ai/certification/modelChecks.ts
+- src/ai/cost/costComparison.test.ts
+- src/ai/cost/costComparison.ts
+- src/ai/cost/estimateCorpusCost.ts
+- src/ai/cost/outputProfile.ts
+- src/ai/cost/previewProfile.test.ts
+- src/ai/cost/previewProfile.ts
+- src/ai/cost/recordPreview.ts
+- src/ai/cost/runPreview.test.ts
+- src/ai/cost/runPreview.ts
+- src/ai/localLlm/client.test.ts
+- src/ai/localLlm/client.ts
+- src/ai/localLlm/tokenReport.test.ts
+- src/ai/localLlm/tokenReport.ts
+- src/ai/localLlm/transport.ts
+- src/ai/prompts/onboarding.test.ts
+- src/ai/prompts/onboarding.ts
+- src/ai/prompts/synopsis.ts
+- src/ai/providers/googleProvider.ts
+- src/ai/providers/openaiProvider.test.ts
+- src/ai/providers/openaiProvider.ts
+- src/ai/registry/builtinModels.ts
+- src/ai/router/featureModels.ts
+- src/ai/router/selectModel.test.ts
+- src/ai/router/selectModel.ts
+- src/ai/runtime/aiClient.localOpenDoors.test.ts
+- src/ai/runtime/aiClient.modelCannotRun.test.ts
+- src/ai/runtime/aiClient.ts
+- src/ai/runtime/featureCapabilities.ts
+- src/ai/runtime/runtimeSelection.ts
+- src/ai/settings/validateAiSettings.ts
+- src/ai/types.ts
+- src/api/geminiApi.test.ts
+- src/api/geminiApi.ts
+- src/api/geminiFeatureSchemas.test.ts
+- src/api/openaiApi.ts
+- src/api/providerCapabilities.ts
+- src/cast/auditCast.ts
+- src/cast/castReview.test.ts
+- src/cast/castReview.ts
+- src/cast/castReviewUI.test.ts
+- src/communityShare/sceneReleaseText.test.ts
+- src/communityShare/sceneReleaseText.ts
+- src/demoVaults/demoImportPlan.ts
+- src/i18n/locales/de.ts
+- src/i18n/locales/en.ts
+- src/i18n/locales/es.ts
+- src/i18n/locales/fr.ts
+- src/i18n/locales/ja.ts
+- src/i18n/locales/ko.ts
+- src/i18n/locales/th.ts
+- src/i18n/locales/vi.ts
+- src/i18n/locales/zh.ts
+- src/inquiry/InquiryView.access.test.ts
+- src/inquiry/InquiryView.guidedAutoPopulate.test.ts
+- src/inquiry/InquiryView.redraw.test.ts
+- src/inquiry/InquiryView.ts
+- src/inquiry/briefing/InquiryBriefingArticle.ts
+- src/inquiry/corpus/inquiryCorpusSnapshot.characterization.test.ts
+- src/inquiry/guided/guidedRunPanel.test.ts
+- src/inquiry/guided/guidedRunPanel.ts
+- src/inquiry/modals/InquiryViewModals.ts
+- src/inquiry/runner/InquiryRunnerService.executionPolicy.test.ts
+- src/inquiry/runner/InquiryRunnerService.ts
+- src/inquiry/services/inquiryAdvisory.test.ts
+- src/inquiry/services/inquiryAdvisory.ts
+- src/inquiry/services/inquiryModelResolver.test.ts
+- src/inquiry/services/inquiryModelResolver.ts
+- src/inquiry/types/inquiryViewTypes.ts
+- src/main.settingsFile.test.ts
+- src/main.settingsSaveRace.test.ts
+- src/main.settingsSnapshots.test.ts
+- src/main.ts
+- src/manifest.json
+- src/migrations/sceneIds.ts
+- src/modals/AuthorProgressModal.test.ts
+- src/modals/AuthorProgressModal.ts
+- src/modals/BookDesignerModal.ts
+- src/modals/CastAuditModal.ts
+- src/modals/DemoLibraryModal.ts
+- src/modals/DragConfirmModal.ts
+- src/modals/ErtConfirmModal.ts
+- src/modals/GossamerProcessingModal.ts
+- src/modals/ManuscriptOptionsModal.presets.test.ts
+- src/modals/ManuscriptOptionsModal.ts
+- src/modals/OnboardingModal.test.ts
+- src/modals/OnboardingModal.ts
+- src/modals/RuntimeProcessingModal.ts
+- src/modals/SceneAnalysisProcessingModal.passages.test.ts
+- src/modals/SceneAnalysisProcessingModal.ts
+- src/modals/SceneAnalysisProcessingModal.usage.test.ts
+- src/modals/TimelineAuditModal.ts
+- src/modes/ModeInteractionController.ts
+- src/onboarding/OnboardingService.stop.test.ts
+- src/onboarding/OnboardingService.ts
+- src/onboarding/addBookOverlap.test.ts
+- src/onboarding/costForecast.test.ts
+- src/onboarding/costForecast.ts
+- src/onboarding/extraction.test.ts
+- src/onboarding/extraction.ts
+- src/onboarding/sceneSplitting.test.ts
+- src/onboarding/sceneSplitting.ts
+- src/platform/nodeModules.ts
+- src/platform/phone.test.ts
+- src/platform/phone.ts
+- src/publishing/exportDelivery.ts
+- src/publishing/openExportedFile.test.ts
+- src/publishing/openExportedFile.ts
+- src/quickTour/QuickTour.ts
+- src/quickTour/quickTour.test.ts
+- src/quickTour/tourLayout.ts
+- src/quickTour/tourSteps.ts
+- src/renderer/ChangeDetection.test.ts
+- src/renderer/ChangeDetection.ts
+- src/renderer/TimelineRenderer.ts
+- src/renderer/apr/aprHelpers.ts
+- src/renderer/utils/CharacterLanes.test.ts
+- src/renderer/utils/CharacterLanes.ts
+- src/renderer/utils/Precompute.ts
+- src/sceneAnalysis/PassageLinkModal.ts
+- src/sceneAnalysis/SynopsisCommands.ts
+- src/sceneAnalysis/aiProvider.ts
+- src/sceneAnalysis/data.ts
+- src/sceneAnalysis/locatePassages.ts
+- src/sceneAnalysis/passageLookup.ts
+- src/sceneAnalysis/passagePicker.ts
+- src/sceneAnalysis/summaryRefresh.test.ts
+- src/sceneAnalysis/summaryRefresh.ts
+- src/services/CommandRegistrar.export.test.ts
+- src/services/CommandRegistrar.palette.test.ts
+- src/services/CommandRegistrar.ts
+- src/services/ConceptSearchService.ts
+- src/services/SceneAnalysisService.ts
+- src/services/SearchService.concept.test.ts
+- src/services/SubplotMembership.test.ts
+- src/services/SubplotMembership.ts
+- src/services/authorProgress/AuthorProgressRenderService.ts
+- src/settings/SettingsTab.ts
+- src/settings/bonusVaults.test.ts
+- src/settings/bonusVaults.ts
+- src/settings/externalSettingsChange.test.ts
+- src/settings/externalSettingsChange.ts
+- src/settings/recoveryFormat.ts
+- src/settings/sections/AiLocalModelRecommendations.test.ts
+- src/settings/sections/AiLocalModelRecommendations.ts
+- src/settings/sections/AiSection.privacyDisclosure.test.ts
+- src/settings/sections/AiSection.test.ts
+- src/settings/sections/AiSection.ts
+- src/settings/sections/AuthorProgressSection.ts
+- src/settings/sections/CampaignManagerSection.ts
+- src/settings/sections/ConfigurationSection.test.ts
+- src/settings/sections/ConfigurationSection.ts
+- src/settings/sections/LocalTokenReportModal.ts
+- src/settings/sections/SocialWorkbench.test.ts
+- src/settings/sections/modelTestResults.ts
+- src/settings/settingsSnapshots.test.ts
+- src/settings/settingsSnapshots.ts
+- src/styles/base.css
+- src/styles/drag.css
+- src/styles/drag.css.test.ts
+- src/styles/features/ai-settings.css
+- src/styles/features/onboarding.css
+- src/styles/instrumentPanel.css.test.ts
+- src/styles/modal.css
+- src/styles/pulse.css
+- src/styles/quick-tour.css
+- src/styles/rt-ui.css
+- src/styles/timetable.css
+- src/synopsis/SceneDetailsPanel.ts
+- src/timelineAudit/AuditPipeline.ts
+- src/timetable/sceneCardReader.ts
+- src/types/settings.ts
+- src/utils/exportTitle.ts
+- src/utils/hoverHelp.test.ts
+- src/utils/manuscript.ts
+- src/utils/manuscriptSanitize.test.ts
+- src/utils/manuscriptSanitize.ts
+- src/utils/manuscriptWordCounts.test.ts
+- src/utils/markdownToWord.test.ts
+- src/utils/markdownToWord.ts
+- src/utils/numberSquareHelpers.test.ts
+- src/utils/numberSquareHelpers.ts
+- src/utils/obsidianInternals.ts
+- src/utils/pressListeners.ts
+- src/utils/sceneHelpers.ts
+- src/view/TimeLineView.ts
+- src/view/WelcomeScreen.ts
+- src/view/interactions/ChronologueDragController.test.ts
+- src/view/interactions/ChronologueDragController.ts
+- src/view/interactions/OuterRingDragController.touch.test.ts
+- src/view/interactions/OuterRingDragController.ts
+- src/view/interactions/SceneContextMenu.ts
+- src/view/interactions/SceneInteractionManager.ts
+- src/view/interactions/SubplotRingDragController.test.ts
+- src/view/interactions/SubplotRingDragController.ts
+- src/view/interactions/WheelDensity.test.ts
+- src/view/interactions/WheelDensity.ts
+- src/view/interactions/dragGeometry.ts
+- src/view/interactions/sceneHold.test.ts
+- src/view/interactions/sceneHold.ts
+- src/view/interactions/touchTap.test.ts
+- src/view/interactions/touchTap.ts
+- src/view/modes/AllScenesMode.ts
+- src/view/modes/ChronologueMode.ts
+- src/view/modes/GossamerMode.test.ts
+- src/view/modes/GossamerMode.ts
+- src/view/modes/MainPlotMode.ts
+- src/view/modes/dragBeginHover.test.ts
+- src/view/modes/hoverBetweenTimelines.test.ts
+- src/view/welcomeScreenState.test.ts
+- src/view/welcomeScreenState.ts
+- src/writingStudio/StudioReview.ts
+- src/writingStudio/aiReview.ts
+- src/writingStudio/reviewDialogs.test.ts
+- src/writingStudio/reviewSource.ts
+- src/writingStudio/wordNotes.ts
+- src/writingStudio/wordReview.test.ts
+- src/writingStudio/wordReview.ts
+- tests/fixtures/model-onboarding/README.md
+- tests/fixtures/model-onboarding/answer-key.json
+- tests/inquiry-model-checks.test.ts
+- tests/mocks/obsidian.ts
+- wiki/AI-Pulse-Analysis.md
+- wiki/Backups.md
+- wiki/Chronologue-Mode.md
+- wiki/Commands.md
+- wiki/How-to.md
+- wiki/Inquiry.md
+- wiki/Manuscript-Export.md
+- wiki/Onboard-Existing-Manuscript.md
+- wiki/Radial-Timeline-View.md
+- wiki/Settings-AI.md
+- wiki/Settings-Advanced.md
+- wiki/Writing-On-Several-Computers.md
+- wiki/Writing-Studio.md
+- wiki/_Sidebar.md
+- wiki/iPad-And-Tablets.md
+- docs/engineering/audits/reports/2026-12-28-daily-control-tower.md
+- docs/releases/draft-for-release-9.6.0.md
+- Major systems touched: src(230), wiki(15), docs(7), tests(4), scripts(3), root(2)
+
+## Recent Commits
+- 3dd679d90 2026-12-28 Merge commit '3294ba5e8' into codex/2026-12-28-release-960
+- 3294ba5e8 2026-12-28 Treat a blank live settings file like a missing one on the first save
+- 1ffc857a6 2026-12-28 Merge commit '27f620302' into codex/2026-12-28-release-960
+- 27f620302 2026-12-28 Keep the clone marker on disk and handle duplicates already removed by sync
+- a457b2d51 2026-12-28 Merge commit '86a686158' into codex/2026-12-28-release-960
+- 86a686158 2026-12-28 Resume recovery updates if an open vault recreates its settings file
+- b343266d2 2026-12-28 Merge commit 'e0ec69c96' into codex/2026-12-28-release-960
+- e0ec69c96 2026-12-28 Protect only fresh clones while retrying stale recovery copies in existing vaults
+
+## Validation Gates
+- CSS duplicates: Pass (881ms)
+- Production build: Pass (61.6s)
+  > tsc --noEmit -p tsconfig.scripts.json
+  Build copied to: build
+  Production build complete!
+- Code quality: Pass (797ms)
+  ✅ Code quality check passed!
+  📖 See docs/engineering/standards/code-standards.md for full guidelines.
+- Obsidian review: Pass (937ms)
+  - Runtime network/platform/filesystem checks passed.
+  - No eslint-disable directives in shipped source.
+  - Release eyeball checklist is present.
+- Obsidian lint baseline: Pass (21.3s)
+    - obsidianmd/prefer-active-doc: 0 (baseline 0, delta 0)
+    - obsidianmd/no-tfile-tfolder-cast: 0 (baseline 0, delta 0)
+  [obsidian-lint-enforced] PASS: selected Obsidian lint debt did not increase.
+- Obsidian lint (report-only): Pass (38.4s)
+  Obsidian lint (report-only): 28 problems total, 10 from obsidianmd rules — top: no-nodejs-modules(9), settings-tab/prefer-setting-definitions(1). See .gate-logs/eslint-obsidian.json.
+- Unit tests: Pass (58.0s)
+        Tests  12544 passed | 2 expected fail | 56 skipped (12602)
+     Start at  13:00:46
+     Duration  57.25s (transform 25.45s, setup 5.40s, import 300.79s, tests 131.90s, environment 95ms)
+
+## Changed-Code Scope
+- 261 changed file(s) across: src(230), wiki(15), docs(7), tests(4), scripts(3), root(2).
+- Scope only. This audit does not perform automated changed-code defect analysis; see Validation Gates above for pass/fail.
+
+## Critical Risks
+- None.
+
+## Notices
+- None.
+
+- Overall Repository Health: Excellent
+- Ship Readiness: Ship
+
+## Recommended Actions
+### Do Now
+- None.
+### Schedule Later
+- Obsidian lint (report-only): 28 problems total, 10 from obsidianmd rules — top: no-nodejs-modules(9), settings-tab/prefer-setting-definitions(1). See .gate-logs/eslint-obsidian.json.
+### Ignore
+- None.

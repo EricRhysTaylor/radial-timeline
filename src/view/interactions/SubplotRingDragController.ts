@@ -1,7 +1,7 @@
-import { TFile } from 'obsidian';
+import { Notice, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import type { TimelineItem } from '../../types';
-import { DragConfirmModal } from '../../modals/DragConfirmModal';
+import { DragConfirmModal, type DragConfirmChoices } from '../../modals/DragConfirmModal';
 import {
     applySubplotMembershipChange,
     describeSubplotMembershipChange,
@@ -9,24 +9,28 @@ import {
     planSubplotMembership,
     readSubplotMemberships,
     subplotLosingLastScene,
+    SubplotsChangedError,
     type SubplotMembershipChange,
 } from '../../services/SubplotMembership';
 import { getActiveFrontmatterMappings } from '../../utils/frontmatter';
 import { sleep } from '../../utils/sleep';
-import { formatNumber } from '../../utils/svg';
+import { DragLabel, RingOutline } from './dragGeometry';
 import { membershipOfRing } from './subplotRings';
+import { getMainPlotName } from '../../utils/mainPlot';
 import { t } from '../../i18n';
 import { listenOnOwnerWindow } from '../../utils/pressListeners';
+import { isHoldingStill, keepSwipeOffScene } from './sceneHold';
 import { clearHoverForDrag } from './pressHold';
 
 /**
  * Drag a scene from one subplot ring to another to change its subplots
  * (docs/engineering/plans/welcome-scrivener-and-subplot-ring-drag-plan.md,
  * Phase 3). The grabbed ring is the source membership: a drag moves it to the
- * destination ring, Shift at the drop adds the destination instead. Only the
- * scene's Subplot field changes — no renames, reorder, Act or When.
+ * destination ring, Shift at the drop adds the destination instead, and the
+ * confirmation offers both, so a finger can add too. Only the scene's Subplot
+ * field changes — no renames, reorder, Act or When.
  *
- * Only rings that stand for a subplot take part (see subplotRings). The outer
+ * Only rings that stand for a subplot are destinations here. The outer
  * ring does in Progress mode, where it is Main Plot; in Narrative and
  * Chronologue it lists every scene and keeps its own drag (reorder, re-date).
  */
@@ -65,16 +69,6 @@ type MembershipDrop = Exclude<SubplotMembershipChange, { kind: 'remove' }>;
 
 const HOLD_MS = 500;
 const MOVE_THRESHOLD_PX = 7;
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
-/** A whole ring between two radii: both circles, each drawn as two half arcs. */
-export function ringOutlinePath(innerR: number, outerR: number): string {
-    const circle = (r: number): string => {
-        const x = formatNumber(r);
-        return `M ${x} 0 A ${x} ${x} 0 1 1 ${formatNumber(-r)} 0 A ${x} ${x} 0 1 1 ${x} 0 Z`;
-    };
-    return `${circle(outerR)} ${circle(innerR)}`;
-}
 
 /** "14 Scene" → "Scene 14"; "3 The Wreck" → "Scene 3 The Wreck". */
 export function describeSceneFile(basename: string): string {
@@ -97,12 +91,13 @@ export class SubplotRingDragController {
     private startX = 0;
     private startY = 0;
     private shiftHeld = false;
+    /** A finger or Pencil has no Shift key: its label says where the choice is made. */
+    private byTouch = false;
     private lastPointer: { x: number; y: number } | null = null;
     private target: RingTarget | null = null;
-    private outline: SVGGElement | null = null;
-    private outlinedRing: number | null = null;
+    private readonly outline: RingOutline;
+    private readonly label: DragLabel;
     private ringColors = new Map<number, string | undefined>();
-    private preview: { root: HTMLElement; action: HTMLElement; detail: HTMLElement } | null = null;
     /** Stops the current press's listeners on its own window (see listenOnOwnerWindow). */
     private endPress: (() => void) | null = null;
 
@@ -110,21 +105,34 @@ export class SubplotRingDragController {
         private readonly view: SubplotRingViewAdapter,
         private readonly svg: SVGSVGElement,
         private readonly options: SubplotRingDragOptions
-    ) {}
+    ) {
+        this.outline = new RingOutline(svg);
+        this.label = new DragLabel(svg);
+    }
 
+    // Ring labels and order are fixed for this render.
+    private readonly names = new Map<number, string | null>();
     private membershipOf(ring: number): string | null {
-        return membershipOfRing(this.svg, ring, this.options.mode);
+        if (!this.names.has(ring)) this.names.set(ring, membershipOfRing(this.svg, ring, this.options.mode));
+        return this.names.get(ring) ?? null;
     }
 
     private ringOf(el: Element): number {
         return Number(el.getAttribute('data-ring') ?? -1);
     }
 
-    attach(): void {
+    // In Narrative and Chronologue one controller follows the pointer for
+    // both gestures. The outer copy supplies order/time, the pressed copy
+    // identifies the membership. Progress owns its presses directly.
+    hasDestinations(): boolean {
+        return Array.from(this.svg.querySelectorAll('.rt-subplot-ring-label-text[data-ring]'))
+            .some(label => this.membershipOf(this.ringOf(label)) !== null);
+    }
+
+    attach(route?: (event: PointerEvent, group: SVGGElement) => void): void {
         const labelled = Array.from(this.svg.querySelectorAll('.rt-subplot-ring-label-text[data-ring]'))
             .filter(label => this.membershipOf(this.ringOf(label)) !== null);
-        // A drop needs somewhere to go: at least two subplot rings.
-        if (labelled.length < 2) return;
+        if (labelled.length < (route ? 1 : 2)) return;
 
         const groups = Array.from(this.svg.querySelectorAll<SVGGElement>('.rt-scene-group[data-item-type="Scene"]'))
             .filter(group => this.membershipOf(this.ringOf(group)) !== null);
@@ -134,16 +142,66 @@ export class SubplotRingDragController {
             if (this.holdTimer !== null) window.clearTimeout(this.holdTimer);
             this.holdTimer = null;
             this.stopPressListeners();
-            this.hidePreview();
+            this.label.hide();
             subplotDragActive = false;
         });
         for (const group of groups) {
             group.setAttribute('data-subplot-draggable', 'true');
+            keepSwipeOffScene(group);
             const path = group.querySelector('.rt-scene-path');
             if (path) {
-                this.view.renderScope.registerDomEvent(path as unknown as HTMLElement, 'pointerdown', (evt: PointerEvent) => this.startDrag(evt, group));
+                this.view.renderScope.registerDomEvent(path as unknown as HTMLElement, 'pointerdown', (evt: PointerEvent) => {
+                    if (route) route(evt, group);
+                    else this.startDrag(evt, group);
+                });
             }
         }
+    }
+
+    /** Pair inner copies by vault path, never by title, scene number or angle. */
+    connect(outer: SVGGElement[], start: (event: PointerEvent, all: SVGGElement, source: SVGGElement) => void): void {
+        const copies = new Map(outer.filter(g => g.getAttribute('data-item-type') === 'Scene')
+            .map(g => [g.getAttribute('data-path'), g]));
+        this.attach((event, source) => {
+            const all = copies.get(source.getAttribute('data-path'));
+            if (all) start(event, all, source);
+        });
+    }
+
+    prepare(source: SVGGElement, path: string, evt: PointerEvent): void {
+        this.sourceGroup = source;
+        this.sourcePath = path;
+        this.sourceRing = this.ringOf(source);
+        this.sourceSubplot = this.membershipOf(this.sourceRing);
+        this.byTouch = evt.pointerType === 'touch' || evt.pointerType === 'pen';
+        subplotDragActive = true;
+    }
+
+    preview(evt: PointerEvent): boolean {
+        if (!this.sourceGroup) return false;
+        this.lastPointer = { x: evt.clientX, y: evt.clientY };
+        this.shiftHeld = this.options.mode !== 'chronologue' && evt.shiftKey;
+        this.target = this.findTarget(evt);
+        this.svg.classList.toggle('rt-dragging-subplot', !!this.target);
+        this.sourceGroup.classList.toggle('ert-subplot-source', !!this.target);
+        this.updateFeedback();
+        return !!this.target;
+    }
+
+    showPlacement(event: PointerEvent): void {
+        if (!this.sourceGroup) return;
+        const date = this.options.mode === 'chronologue';
+        this.label.show(t(date ? 'ui.quickTour.dateDrop' : 'ui.quickTour.orderDrop'), '',
+            { x: event.clientX, y: event.clientY });
+    }
+
+    drop(shift: boolean): Promise<void> {
+        lastSubplotDragTime = Date.now();
+        return this.finishDrop(this.options.mode !== 'chronologue' && shift);
+    }
+
+    clear(): void {
+        if (this.sourceGroup && !this.confirming) this.reset();
     }
 
     private stopPressListeners(): void {
@@ -158,7 +216,8 @@ export class SubplotRingDragController {
     }
 
     private startDrag(evt: PointerEvent, group: SVGGElement): void {
-        if (evt.button !== 0 || this.confirming) return;
+        if (evt.button !== 0 || evt.isPrimary === false || this.confirming) return;
+        if (this.endPress) this.reset();
         const encodedPath = group.getAttribute('data-path');
         const ring = this.ringOf(group);
         const subplot = this.membershipOf(ring);
@@ -171,6 +230,7 @@ export class SubplotRingDragController {
         this.sourceSubplot = subplot;
         this.startX = evt.clientX;
         this.startY = evt.clientY;
+        this.byTouch = evt.pointerType === 'touch' || evt.pointerType === 'pen';
         subplotDragActive = true;
         if (this.holdTimer !== null) window.clearTimeout(this.holdTimer);
         this.holdTimer = window.setTimeout(() => {
@@ -181,9 +241,10 @@ export class SubplotRingDragController {
         // Follow the press on the timeline's own window, a popout's included.
         this.stopPressListeners();
         this.endPress = listenOnOwnerWindow(group, {
-            pointermove: (e) => this.onPointerMove(e),
-            pointerup: (e) => { void this.onPointerUp(e); },
-            pointercancel: () => { if (!this.confirming) this.reset(); },
+            pointermove: (e) => { if (e.pointerId === evt.pointerId) this.onPointerMove(e); },
+            pointerup: (e) => { if (e.pointerId === evt.pointerId) void this.onPointerUp(e); },
+            pointercancel: (e) => { if (e.pointerId === evt.pointerId && !this.confirming) this.reset(); },
+            blur: () => this.clear(),
             keydown: (e) => this.onKey(e),
             keyup: (e) => this.onKey(e),
         });
@@ -209,7 +270,8 @@ export class SubplotRingDragController {
             this.holdTimer = null;
             this.beginDrag();
         }
-        if (!this.dragging) return;
+        // A finger that only drifts where it pressed is not over a drop target yet.
+        if (!this.dragging || isHoldingStill()) return;
         this.target = this.findTarget(evt);
         this.updateFeedback();
     }
@@ -220,6 +282,13 @@ export class SubplotRingDragController {
         this.holdTimer = null;
         // The press is over: a release on the confirmation that may follow is not part of it.
         this.stopPressListeners();
+        // A finger can cross the ring boundary between the last move and
+        // lift. Resolve the actual drop, including lifting off the timeline.
+        if (this.byTouch) {
+            const moved = Math.hypot(evt.clientX - this.startX, evt.clientY - this.startY) >= MOVE_THRESHOLD_PX;
+            if (moved && !this.dragging) this.beginDrag();
+            this.target = moved ? this.findTarget(evt) : null;
+        }
         if (this.dragging) {
             lastSubplotDragTime = Date.now();
             // Shift is read at the drop: releasing it first makes the drop a move.
@@ -239,17 +308,21 @@ export class SubplotRingDragController {
             this.reset();
             return;
         }
-        if (evt.key === 'Shift') {
-            this.shiftHeld = evt.type === 'keydown';
-            if (this.dragging) this.updateFeedback();
-        }
+        if (evt.key === 'Shift') this.updateShift(evt.type === 'keydown');
+    }
+
+    /** A stationary pointer won't produce a move when the modifier changes. */
+    updateShift(held: boolean): void {
+        if (this.confirming || !this.sourceGroup || !this.target || this.shiftHeld === held) return;
+        this.shiftHeld = held;
+        this.updateFeedback();
     }
 
     /** Another subplot ring under the pointer: a scene on it or one of its empty cells. */
     private findTarget(evt: PointerEvent): RingTarget | null {
         const el = this.svg.ownerDocument.elementFromPoint(evt.clientX, evt.clientY);
         const hit = el?.closest('.rt-void-cell[data-ring], .rt-scene-group[data-item-type="Scene"]');
-        if (!hit) return null;
+        if (!hit || !this.svg.contains(hit)) return null;
         const ring = this.ringOf(hit);
         if (ring === this.sourceRing || this.membershipOf(ring) === null) return null;
         return { ring, element: hit };
@@ -263,14 +336,14 @@ export class SubplotRingDragController {
 
     private updateFeedback(): void {
         const target = this.target;
-        const change = target ? this.changeFor(target.ring, this.shiftHeld) : null;
-        const current = change ? this.readCurrent() : null;
+        const current = target ? this.readCurrent() : null;
+        const change = target && current ? this.changeFor(target.ring, this.shiftHeld, current.before) : null;
         const after = change && current ? planSubplotMembership(current.before, change) : null;
         const destination = target && after ? target.ring : null;
-        this.showRingOutline(destination);
-        this.setSourceFill(this.ringColor(destination !== null && change?.kind === 'move' ? destination : this.sourceRing));
+        this.outline.show(destination, destination === null ? undefined : this.ringColor(destination));
+        this.setSourceFill(destination !== null && change?.kind === 'move' ? this.ringColor(destination) : this.sourceSubplot ? this.ringColor(this.sourceRing) : undefined);
         // No preview when the scene's note cannot be read.
-        this.updatePreview(current ? change : null, after);
+        this.updatePreview(current ? change : null, after, current?.before ?? []);
     }
 
     /** The colour a subplot ring is painted in, as its label carries it. */
@@ -288,52 +361,13 @@ export class SubplotRingDragController {
         else this.sourceGroup.style.removeProperty('--rt-membership-color');
     }
 
-    private ringElements(ring: number): Element[] {
-        return Array.from(this.svg.querySelectorAll(`.rt-scene-group[data-ring="${ring}"], .rt-void-cell[data-ring="${ring}"]`));
-    }
-
-    /**
-     * One outline around the whole ring, laid over the rings and act spokes
-     * (under the number squares), so neighbouring rings cannot cover any edge.
-     */
-    private showRingOutline(ring: number | null): void {
-        if (ring === this.outlinedRing) return;
-        this.removeRingOutline();
-        if (ring === null) return;
-        const cells = this.ringElements(ring);
-        const innerR = Math.min(...cells.map(el => Number(el.getAttribute('data-inner-r'))));
-        const outerR = Math.max(...cells.map(el => Number(el.getAttribute('data-outer-r'))));
-        if (!Number.isFinite(innerR) || !Number.isFinite(outerR)) return;
-
-        const doc = this.svg.ownerDocument;
-        const outline = doc.createElementNS(SVG_NS, 'g');
-        outline.classList.add('rt-membership-ring-outline');
-        const color = this.ringColor(ring);
-        if (color) outline.style.setProperty('--rt-membership-color', color);
-        const geometry = ringOutlinePath(innerR, outerR);
-        for (const cls of ['rt-membership-ring-halo', 'rt-membership-ring-line']) {
-            const path = doc.createElementNS(SVG_NS, 'path');
-            path.classList.add(cls);
-            path.setAttribute('d', geometry);
-            outline.appendChild(path);
-        }
-        const squares = this.svg.querySelector('.rt-number-squares');
-        if (squares) squares.before(outline);
-        else this.svg.appendChild(outline);
-        this.outline = outline;
-        this.outlinedRing = ring;
-    }
-
-    private removeRingOutline(): void {
-        this.outline?.remove();
-        this.outline = null;
-        this.outlinedRing = null;
-    }
-
-    private changeFor(ring: number, shift: boolean): MembershipDrop | null {
+    private changeFor(ring: number, shift: boolean, before: string[]): MembershipDrop | null {
         const to = this.membershipOf(ring);
-        if (!to || !this.sourceSubplot) return null;
-        return shift ? { kind: 'add', to } : { kind: 'move', from: this.sourceSubplot, to };
+        if (!to) return null;
+        // All Scenes never identifies a membership to discard. With multiple
+        // memberships, or an existing destination, prefer a non-destructive add.
+        if (shift || (!this.sourceSubplot && (before.length > 1 || before.includes(to)))) return { kind: 'add', to };
+        return { kind: 'move', from: this.sourceSubplot ?? before[0] ?? getMainPlotName(), to };
     }
 
     private readCurrent(): { file: TFile; before: string[] } | null {
@@ -342,83 +376,65 @@ export class SubplotRingDragController {
         return { file, before: readSubplotMemberships(this.view.plugin.app, file, getActiveFrontmatterMappings(this.view.plugin.settings)) };
     }
 
-    private updatePreview(change: MembershipDrop | null, after: string[] | null): void {
-        const body = this.svg.ownerDocument?.body;
-        if (!change || !body) {
-            this.hidePreview();
+    private updatePreview(change: MembershipDrop | null, after: string[] | null, before: string[]): void {
+        if (!change) {
+            this.label.hide();
             return;
         }
         const action = after ? describeSubplotMembershipChange(change) : t('ui.subplotRingDragController.alreadyIn', { subplot: change.to });
-        const detail = after
-            ? (this.shiftHeld
-                ? t('ui.subplotRingDragController.detailReleaseToMove', { subplots: formatMemberships(after) })
-                : t('ui.subplotRingDragController.detailHoldToAdd', { subplots: formatMemberships(after) }))
-            : t('ui.subplotRingDragController.noChange');
-        if (!this.preview) {
-            const root = body.createDiv({ cls: 'ert-drag-membership-preview' });
-            this.preview = {
-                root,
-                action: root.createDiv({ cls: 'ert-drag-membership-preview-action' }),
-                detail: root.createDiv({ cls: 'ert-drag-membership-preview-detail' }),
-            };
-        }
-        const { root, action: actionEl, detail: detailEl } = this.preview;
-        if (actionEl.textContent !== action) actionEl.setText(action);
-        if (detailEl.textContent !== detail) detailEl.setText(detail);
-        if (this.lastPointer) {
-            root.style.setProperty('--rt-drag-preview-x', `${this.lastPointer.x + 16}px`);
-            root.style.setProperty('--rt-drag-preview-y', `${this.lastPointer.y + 16}px`);
-        }
+        const detail = after ? this.previewDetail(change, after, before) : t('ui.subplotRingDragController.noChange');
+        this.label.show(action, detail, this.lastPointer);
     }
 
-    private hidePreview(): void {
-        this.preview?.root.remove();
-        this.preview = null;
+    private previewDetail(change: MembershipDrop, after: string[], before: string[]): string {
+        const subplots = formatMemberships(after);
+        if (change.kind === 'add' && !this.sourceSubplot && before.length > 1) return t('ui.subplotRingDragController.chooseReplacement');
+        if (this.shiftHeld) return t('ui.subplotRingDragController.detailReleaseToMove', { subplots });
+        // Already in the destination: there is nothing to add.
+        if (!planSubplotMembership(before, { kind: 'add', to: change.to })) return t('ui.subplotRingDragController.detailSubplots', { subplots });
+        return this.byTouch || this.options.mode === 'chronologue'
+            ? t('ui.subplotRingDragController.detailLetGo')
+            : t('ui.subplotRingDragController.detailHoldToAdd', { subplots });
     }
 
-    private async finishDrop(shift: boolean): Promise<void> {
+    private async finishDrop(shift: boolean, actual?: string[]): Promise<void> {
         const target = this.target;
-        const change = target ? this.changeFor(target.ring, shift) : null;
-        const current = change ? this.readCurrent() : null;
-        const after = change && current ? planSubplotMembership(current.before, change) : null;
-        if (!target || !change || !current || !after) {
+        const current = target ? this.readCurrent() : null;
+        const before = actual ?? current?.before ?? [];
+        const asked = target ? this.changeFor(target.ring, shift, before) : null;
+        if (!target || !asked || !current || !planSubplotMembership(before, asked)) {
+            if (actual) new Notice(t('ui.subplotRingDragController.changedMeanwhile'));
             this.reset();
             return;
         }
-        const { file, before } = current;
+        const { file } = current;
         const itemLabel = describeSceneFile(file.basename);
-        // The dialog wears the destination's colour: that is where the scene is going.
         const accent = this.ringColor(target.ring);
-        this.hidePreview();
+        this.label.hide();
 
-        // A subplot is its scenes: moving the last one out ends the subplot and
-        // its ring, so the confirmation says so before Begin. Read from the
-        // scenes these rings were drawn from.
-        const emptied = subplotLosingLastScene(this.view.sceneData, file.path, before, change);
+        const fromNames = this.sourceSubplot ? [this.sourceSubplot] : before.length ? before : [getMainPlotName()];
+        const moves = fromNames.map((from): MembershipDrop => ({ kind: 'move', from, to: asked.to }));
+        const add: MembershipDrop = { kind: 'add', to: asked.to };
+        const options = fromNames.length > 1 ? [add, ...moves] : [...moves, add];
+        const drops = options.flatMap(change => {
+            const after = planSubplotMembership(before, change);
+            return after ? [this.describeDrop(file, itemLabel, before, change, after)] : [];
+        });
+        let picked = Math.max(0, drops.findIndex(drop => drop.change.kind === asked.kind));
+        const choices: DragConfirmChoices | undefined = drops.length > 1
+            ? { label: t('ui.subplotRingDragController.confirmTitle'), options: drops, chosen: picked, onChoose: index => { picked = index; } }
+            : undefined;
         this.confirming = true;
-        const modal = new DragConfirmModal(
-            this.view.plugin.app,
-            {
-                actionSummary: `${itemLabel}: ${describeSubplotMembershipChange(change)}`,
-                renameCount: 0,
-                showRenameImpact: false,
-                contextLabel: t('ui.subplotRingDragController.contextLabel'),
-                contextChange: `${formatMemberships(before)} → ${formatMemberships(after)}`,
-                badge: change.kind === 'add' ? t('ui.subplotRingDragController.badgeAdd') : t('ui.subplotRingDragController.badgeMove'),
-                title: t('ui.subplotRingDragController.confirmTitle'),
-                warning: emptied ? t('ui.subplotMembership.lastSceneWarning', { subplot: emptied }) : undefined,
-            },
-            [],
-            undefined,
-            accent,
-            'scene'
-        );
+        let askAgain: string[] | undefined;
+        const modal = new DragConfirmModal(this.view.plugin.app, drops[picked].move, [], undefined, accent, 'scene', choices);
         try {
             if (!(await modal.waitForBegin())) return;
+            const { change, emptied } = drops[picked];
             this.log('apply', { path: file.path, change });
             await applySubplotMembershipChange(this.view.plugin.app, file, change, {
                 mappings: getActiveFrontmatterMappings(this.view.plugin.settings),
                 itemLabel,
+                expected: before,
                 note: emptied ? t('ui.subplotMembership.lastSceneNote', { subplot: emptied }) : undefined,
                 onChanged: () => {
                     // Let the metadata cache catch up before the timeline redraws.
@@ -428,23 +444,62 @@ export class SubplotRingDragController {
             // The Undo notice carries the result; no Dismiss step for a subplot change.
             modal.close();
         } catch (error) {
-            console.error('Subplot membership change failed:', error);
-            await modal.finishWithDismiss(t('ui.subplotRingDragController.changeFailed'), true);
+            if (error instanceof SubplotsChangedError) {
+                modal.close();
+                // Use the live values read inside processFrontMatter. Sync may
+                // be ahead of the metadata cache for an arbitrary length of time.
+                askAgain = error.actual;
+            } else {
+                console.error('Subplot membership change failed:', error);
+                await modal.finishWithDismiss(t('ui.subplotRingDragController.changeFailed'), true);
+            }
         } finally {
             this.confirming = false;
-            this.reset();
+            if (!askAgain) this.reset();
         }
+        // The same drop, worked out from the subplots the scene has now.
+        if (askAgain) await this.finishDrop(drops[picked].change.kind === 'add', askAgain);
+    }
+
+    /** One thing a drop can do: its card and the summary the confirmation shows for it. */
+    private describeDrop(file: TFile, itemLabel: string, before: string[], change: MembershipDrop, after: string[]) {
+        // A subplot is its scenes: moving the last one out ends the subplot and
+        // its ring, so the confirmation says so before Begin. Read from the
+        // scenes these rings were drawn from.
+        const emptied = subplotLosingLastScene(this.view.sceneData, file.path, before, change);
+        const from = change.kind === 'move' ? change.from : formatMemberships(before);
+        const adds = change.kind === 'add';
+        return {
+            change,
+            emptied,
+            title: adds ? t('ui.subplotRingDragController.addChoice')
+                : !this.sourceSubplot && before.length > 1 ? t('ui.subplotRingDragController.replaceChoice', { from })
+                    : t('ui.subplotRingDragController.moveChoice'),
+            detail: adds
+                ? t('ui.subplotRingDragController.addChoiceDetail', { from, to: change.to })
+                : t('ui.subplotRingDragController.moveChoiceDetail', { from, to: change.to }),
+            move: {
+                actionSummary: `${itemLabel}: ${describeSubplotMembershipChange(change)}`,
+                renameCount: 0,
+                showRenameImpact: false,
+                contextLabel: t('ui.subplotRingDragController.contextLabel'),
+                contextChange: `${formatMemberships(before)} → ${formatMemberships(after)}`,
+                badge: adds ? t('ui.subplotRingDragController.badgeAdd') : t('ui.subplotRingDragController.badgeMove'),
+                title: t('ui.subplotRingDragController.confirmTitle'),
+                warning: emptied ? t('ui.subplotMembership.lastSceneWarning', { subplot: emptied }) : undefined,
+            },
+        };
     }
 
     private reset(): void {
         if (this.holdTimer !== null) window.clearTimeout(this.holdTimer);
         this.holdTimer = null;
         this.stopPressListeners();
-        this.hidePreview();
-        this.removeRingOutline();
+        this.label.hide();
+        this.outline.clear();
         this.svg.classList.remove('rt-dragging-subplot');
         if (this.sourceGroup) {
-            this.sourceGroup.classList.remove('rt-drag-source');
+            this.sourceGroup.classList.remove('rt-drag-source', 'ert-subplot-source');
             this.sourceGroup.style.removeProperty('--rt-membership-color');
         }
         this.sourceGroup = null;
@@ -455,6 +510,7 @@ export class SubplotRingDragController {
         this.ringColors.clear();
         this.dragging = false;
         this.shiftHeld = false;
+        this.byTouch = false;
         this.lastPointer = null;
         subplotDragActive = false;
     }
@@ -464,18 +520,18 @@ export class SubplotRingDragController {
  * Subplot drag for the modes that show subplot rings: Narrative, Chronologue
  * and Progress. Saga scope spans books and is left out, as for the other drags.
  */
-export function setupSubplotRingDrag(
+export function createSubplotRingDrag(
     view: SubplotRingViewAdapter & {
         currentMode: string;
         refreshTimeline: () => void;
         plugin: { settings: { timelineScope?: string; enableHoverDebugLogging?: boolean } };
     },
     svg: SVGSVGElement
-): void {
+): SubplotRingDragController | undefined {
     if (view.plugin.settings.timelineScope === 'saga') return;
-    new SubplotRingDragController(view, svg, {
+    return new SubplotRingDragController(view, svg, {
         mode: view.currentMode,
         onRefresh: () => view.refreshTimeline(),
         enableDebug: view.plugin.settings.enableHoverDebugLogging,
-    }).attach();
+    });
 }

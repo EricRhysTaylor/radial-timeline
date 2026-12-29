@@ -5,7 +5,7 @@ import { createModalBar } from '../ui/modalBar';
 
 export interface ErtConfirmOptions {
     title: string;
-    message: string;
+    message: string | ((parent: HTMLElement) => void);
     confirmText?: string;
     cancelText?: string;
     badge?: { text: string; icon?: string };
@@ -38,7 +38,11 @@ class ErtConfirmModal extends ErtModal {
         }
 
         header.createDiv({ cls: 'ert-modal-title', text: this.options.title });
-        this.contentEl.createDiv({ cls: 'ert-modal-subtitle', text: this.options.message });
+        if (typeof this.options.message === 'string') {
+            this.contentEl.createDiv({ cls: 'ert-modal-subtitle', text: this.options.message });
+        } else {
+            this.options.message(this.contentEl);
+        }
 
         const actions = this.mountActions();
 

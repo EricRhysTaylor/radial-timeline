@@ -6,10 +6,11 @@ import { contentsDepth } from '../publishing/documentContents';
  */
 import { openSettingsTab } from '../utils/obsidianInternals';
 import { App, ButtonComponent, DropdownComponent, FileSystemAdapter, FuzzySuggestModal, Modal, Notice, Platform, setIcon, TAbstractFile, TFile, TFolder, ToggleComponent, getFrontMatterInfo, normalizePath } from 'obsidian';
-import { nodeCrypto, nodePath } from '../platform/nodeModules';
+import { hasDesktopFeatures, nodePath } from '../platform/nodeModules';
 import type RadialTimelinePlugin from '../main';
 import { getSceneFilesByOrder, extractCountableBodyText, ManuscriptOrder, TocMode, type ManuscriptSceneHeadingMode } from '../utils/manuscript';
 import { t, tCount } from '../i18n';
+import { exportTitle } from '../utils/exportTitle';
 import { getManuscriptSourceFiles, getReviewedManuscriptSelection, type ManuscriptSource } from '../utils/exportContext';
 import { countWords } from '../utils/text';
 import { extractPrefixToken } from '../utils/prefixOrder';
@@ -331,7 +332,25 @@ export class ManuscriptOptionsModal extends Modal {
     private manuscriptPreset: ManuscriptPreset = 'novel';
     private outlinePreset: OutlinePreset = 'beat-sheet';
     private outputFormat: ExportFormat = 'markdown';
-    private updateWordCounts: boolean = true;
+    // On tablets a saved desktop profile must not turn an export into a vault edit.
+    // Closing an unconfigured book saves this desktop preference even on a tablet.
+    private updateWordCounts = true;
+    private tabletWordCounts = false;
+
+    private refreshTabletWordCountHelp(): void {
+        this.tabletWordCountHelp?.setText(this.updateWordCounts
+            ? t('manuscriptModal.tabletCountsComputerOn')
+            : t('manuscriptModal.tabletCountsComputerOff'));
+    }
+
+    private get exportWordCounts(): boolean {
+        return this.desktop ? this.updateWordCounts : this.tabletWordCounts;
+    }
+
+    private set exportWordCounts(value: boolean) {
+        if (this.desktop) this.updateWordCounts = value;
+        else this.tabletWordCounts = value;
+    }
     private includeMatter: boolean = true;
     private saveMarkdownArtifact: boolean = true;
     private lineBreaksAsParagraphs: boolean = false;
@@ -396,6 +415,7 @@ export class ManuscriptOptionsModal extends Modal {
     private manuscriptOptionsCard?: HTMLElement;
     private outlineOptionsCard?: HTMLElement;
     private wordCountCard?: HTMLElement;
+    private tabletWordCountHelp?: HTMLElement;
     private scopeCard?: HTMLElement;
     private orderingCard?: HTMLElement;
     private filterCard?: HTMLElement;
@@ -449,6 +469,8 @@ export class ManuscriptOptionsModal extends Modal {
     private lastUsedPresetId: string | null = null;
     private purposeCard?: HTMLElement;
     private purposeNoteEl?: HTMLElement;
+    /** False on a tablet, which exports Markdown only: Pandoc makes the Word and PDF files. */
+    private readonly desktop = hasDesktopFeatures();
     private purposePills: { el: HTMLElement; purpose: ExportPurpose }[] = [];
     private readbackEl?: HTMLElement;
     /** Per-scene comment counts and SceneId presence for the export summary, by path. */
@@ -498,8 +520,8 @@ export class ManuscriptOptionsModal extends Modal {
             isPdfManuscript,
             isDocxManuscript,
             isMarkdownManuscript,
-            showFormatPills: isManuscript,
-            showFormatStatic: isOutline,
+            showFormatPills: isManuscript && this.desktop,
+            showFormatStatic: isOutline || !this.desktop,
             showManuscriptPreset: isManuscript,
             showOutlinePreset: isOutline,
             showToc: isManuscript,
@@ -880,7 +902,7 @@ export class ManuscriptOptionsModal extends Modal {
             getReviewedManuscriptSelection(this.app, source);
             const name = this.savedSourceName.trim();
             if (!name) throw new Error(t('ui.manuscriptOptionsModal.enterSavedName'));
-            const id = !asNew && this.savedSourceId ? this.savedSourceId : nodeCrypto().randomUUID();
+            const id = !asNew && this.savedSourceId ? this.savedSourceId : crypto.randomUUID();
             const record: SavedManuscriptSource = { schemaVersion: 1, id, name, source: structuredClone(source), candidatePaths: [...this.sourceCandidates] };
             const records = saveManuscriptRecord(readSavedManuscripts(previousRecords), record, !asNew && !!this.savedSourceId);
             this.plugin.settings.savedManuscriptSources = records;
@@ -1155,7 +1177,7 @@ export class ManuscriptOptionsModal extends Modal {
 
         hero.createDiv({
             cls: 'ert-modal-title',
-            text: t('ui.manuscriptOptionsModal.modalTitle')
+            text: this.desktop ? t('ui.manuscriptOptionsModal.modalTitle') : exportTitle()
         });
         const description = container.createDiv({ cls: 'ert-modal-subtitle ert-manuscript-modal-description' });
         description.createEl('p', { text: t('ui.manuscriptOptionsModal.subtitle') });
@@ -1201,7 +1223,7 @@ export class ManuscriptOptionsModal extends Modal {
         // Built-in starting points, one per purpose (manuscripts only).
         this.purposeCard = presetStrip.createDiv({ cls: 'ert-export-save-row__purposes' });
         const purposeRow = this.purposeCard.createDiv({ cls: 'ert-manuscript-pill-row ert-manuscript-pill-row--single' });
-        for (const purpose of EXPORT_PURPOSES) {
+        for (const purpose of this.offeredPurposes()) {
             const pill = purposeRow.createEl('button', { text: purpose.label, attr: { 'data-ert-toggle': '' } });
             pill.onClickEvent(() => {
                 void this.applyTemplateById(builtInPresetId(purpose.id));
@@ -1279,7 +1301,8 @@ export class ManuscriptOptionsModal extends Modal {
         this.createOutputFormatPill(this.formatPillRowEl, t('manuscriptModal.formatMarkdown'), 'markdown', false, 'both');
         this.createOutputFormatPill(this.formatPillRowEl, t('manuscriptModal.formatPdf'), 'pdf', false, 'manuscript');
         this.createOutputFormatPill(this.formatPillRowEl, t('manuscriptModal.formatDocx'), 'docx', false, 'manuscript');
-        this.formatStaticEl = formatCol.createDiv({ cls: 'ert-sub-card-note ert-hidden', text: t('ui.manuscriptOptionsModal.formatMarkdownStatic') });
+        this.formatStaticEl = formatCol.createDiv({ cls: 'ert-sub-card-note ert-hidden', text: this.desktop ? t('ui.manuscriptOptionsModal.formatMarkdownStatic') : t('manuscriptModal.formatMarkdown') });
+        if (!this.desktop) formatCol.createDiv({ cls: 'ert-sub-card-note', text: t('ui.manuscriptOptionsModal.tabletFormatNote') });
         this.documentTypeDescEl = outputGrid.createDiv({ cls: 'ert-sub-card-note ert-manuscript-output-desc' });
 
         // B) PRESETS
@@ -1582,11 +1605,16 @@ export class ManuscriptOptionsModal extends Modal {
         const wordCountLabel = wordCountRow.createSpan({ cls: 'ert-manuscript-toggle-label' });
         this.appendInlineCodeText(wordCountLabel, t('manuscriptModal.wordCountToggle'));
         this.updateWordCountsToggle = new ToggleComponent(wordCountRow)
-            .setValue(this.updateWordCounts)
+            .setValue(this.exportWordCounts)
             .onChange((value) => {
-                this.updateWordCounts = value;
+                this.exportWordCounts = value;
                 this.updateTemplateActionButtonState();
             });
+
+        if (!this.desktop) {
+            this.tabletWordCountHelp = this.wordCountCard.createDiv({ cls: 'ert-sub-card-note' });
+            this.refreshTabletWordCountHelp();
+        }
 
         const sceneIdCard = publishingBody.createDiv({ cls: 'ert-manuscript-rule-block ert-manuscript-rule-block--separated' });
         this.sceneIdCard = sceneIdCard;
@@ -1944,8 +1972,38 @@ export class ManuscriptOptionsModal extends Modal {
         return isKnown ? trimmed : null;
     }
 
+    /** Whether this device can make what a preset asks for. */
+    private isOffered(profile: Pick<ExportProfile, 'exportType' | 'outputFormat'>): boolean {
+        return this.desktop || profile.exportType === 'outline' || profile.outputFormat === 'markdown';
+    }
+
+    private offeredPurposes(): ExportPurpose[] {
+        const live = this.buildLiveProfile(undefined, 'Current settings', false);
+        return EXPORT_PURPOSES.filter(purpose => this.isOffered(buildPurposeProfile(purpose, live)));
+    }
+
+    /**
+     * True on a tablet when the choice last used everywhere was for a Word or PDF file.
+     * Settings sync, so it stays as it is: the computer opens on it again.
+     */
+    private lastUsedBelongsToComputer(): boolean {
+        const profile = this.findTemplateById(this.plugin.settings.lastUsedExportProfileId);
+        return !!profile && !this.isOffered(profile);
+    }
+
+    /** The same for this book's own choices, which come before the one used everywhere. */
+    private bookLastUsedBelongsToComputer(): boolean {
+        const preferences = this.getActiveBookPublishingPreferences();
+        if (!preferences) return this.lastUsedBelongsToComputer();
+        const lastUsed = [preferences.lastUsedExportProfileSnapshot, this.findTemplateById(preferences.lastUsedExportProfileId)];
+        // Without prior use, a tablet snapshot would outrank the book's desktop default.
+        if (!lastUsed.some(Boolean)) lastUsed.push(this.findTemplateById(preferences.defaultExportProfileId));
+        return lastUsed.some(profile => !!profile && !this.isOffered(profile));
+    }
+
     private async rememberLastUsedTemplate(templateId: string | null): Promise<void> {
-        this.plugin.settings.lastUsedExportProfileId = templateId || undefined;
+        if (this.bookLastUsedBelongsToComputer()) return;
+        if (!this.lastUsedBelongsToComputer()) this.plugin.settings.lastUsedExportProfileId = templateId || undefined;
         const activeBook = this.getSourceBook();
         if (activeBook) {
             const preferences = Array.isArray(this.plugin.settings.bookPublishingPreferences)
@@ -1997,8 +2055,8 @@ export class ManuscriptOptionsModal extends Modal {
             });
             this.exportTemplateDropdown?.appendChild(group);
         };
-        addGroup(t('ui.manuscriptOptionsModal.builtIn'), EXPORT_PURPOSES.map(purpose => ({ id: builtInPresetId(purpose.id), name: purpose.label })));
-        addGroup(t('ui.manuscriptOptionsModal.yourPresets'), templates);
+        addGroup(t('ui.manuscriptOptionsModal.builtIn'), this.offeredPurposes().map(purpose => ({ id: builtInPresetId(purpose.id), name: purpose.label })));
+        addGroup(t('ui.manuscriptOptionsModal.yourPresets'), templates.filter(template => this.isOffered(template)));
 
         const hasActiveTemplate = !!this.selectedExportProfileId
             && (!!getExportPurposeForPresetId(this.selectedExportProfileId)
@@ -2079,7 +2137,8 @@ export class ManuscriptOptionsModal extends Modal {
             includeSceneIdInHeading: this.includeSceneId,
             includeMatter: mode.showIncludeMatter ? this.includeMatterUserChoice : false,
             includeSynopsis: mode.isOutline ? this.includeSynopsisUserChoice : false,
-            updateWordCounts: mode.showWordCount ? this.updateWordCounts : false,
+            // Save the computer preference. The tablet toggle is only for this export.
+            updateWordCounts: mode.showWordCount && this.updateWordCounts,
             saveMarkdownArtifact: mode.showSavePrecompile ? this.saveMarkdownArtifact : false,
             lineBreaksAsParagraphs: mode.showLineBreaksAsParagraphs ? this.lineBreaksAsParagraphs : false,
             cleanup: mode.isManuscript
@@ -2304,6 +2363,17 @@ export class ManuscriptOptionsModal extends Modal {
         template: ModalExportProfile,
         options?: { showNotice?: boolean }
     ): Promise<void> {
+        // Keep the computer preference even when the tablet cannot load the format.
+        this.updateWordCounts = !!template.updateWordCounts;
+        this.tabletWordCounts = false;
+        this.refreshTabletWordCountHelp();
+        this.updateWordCountsToggle?.setValue(this.exportWordCounts);
+        // Last used on the computer for a Word or PDF file: start here as a new Markdown export.
+        if (!this.isOffered(template)) {
+            this.refreshTemplateDropdown();
+            this.updateExportProfileSummary();
+            return;
+        }
         const showNotice = options?.showNotice ?? true;
 
         this.exportType = template.exportType;
@@ -2317,7 +2387,6 @@ export class ManuscriptOptionsModal extends Modal {
         this.sceneIdToggle?.setValue(this.includeSceneId);
         this.order = template.order;
         this.subplot = template.subplot || 'All Subplots';
-        this.updateWordCounts = !!template.updateWordCounts;
         this.includeSynopsisUserChoice = !!template.includeSynopsis;
         this.includeMatterUserChoice = !!template.includeMatter;
         this.includeMatter = this.includeMatterUserChoice;
@@ -2340,7 +2409,6 @@ export class ManuscriptOptionsModal extends Modal {
         this.manuscriptPresetDropdown?.setValue(this.manuscriptPreset);
         this.outlinePresetDropdown?.setValue(this.outlinePreset);
         this.synopsisToggle?.setValue(this.includeSynopsisUserChoice);
-        this.updateWordCountsToggle?.setValue(this.updateWordCounts);
         this.syncExportTypePills();
 
         const requestedOpenScenes = this.subplot === OPEN_SCENES_FILTER;
@@ -2423,7 +2491,7 @@ export class ManuscriptOptionsModal extends Modal {
     }
 
     private async persistCurrentSnapshot(): Promise<void> {
-        if (this.publishStart && !this.exportCompleted) return;
+        if ((this.publishStart && !this.exportCompleted) || this.bookLastUsedBelongsToComputer()) return;
         const activeBook = this.getSourceBook();
         if (!activeBook) return;
         const snapshot = this.buildCurrentSnapshot();
@@ -2650,7 +2718,7 @@ export class ManuscriptOptionsModal extends Modal {
             this.exportType = 'manuscript';
             this.includeMatter = false;
             this.includeMatterUserChoice = false;
-            this.updateWordCounts = false;
+            this.exportWordCounts = false;
             this.includeSceneId = false;
             if (this.tocMode !== 'document') this.tocMode = 'none';
             this.order = 'narrative';
@@ -3550,6 +3618,8 @@ export class ManuscriptOptionsModal extends Modal {
     }
 
     private getOpenFolderButtonLabel(): string {
+        // An iPad reports macOS too, but there the button shows Obsidian's own file list.
+        if (!this.desktop) return t('ui.manuscriptOptionsModal.openFolder');
         if (Platform?.isMacOS) return t('ui.manuscriptOptionsModal.revealInFinder');
         if (Platform?.isWin) return t('ui.manuscriptOptionsModal.openInExplorer');
         return t('ui.manuscriptOptionsModal.openFolder');
@@ -3716,16 +3786,21 @@ export class ManuscriptOptionsModal extends Modal {
         return path.slice(0, idx);
     }
 
-    private revealInFileExplorer(target: TAbstractFile): boolean {
-        const explorerLeaf = this.app.workspace.getLeavesOfType('file-explorer')[0];
+    private async revealInFileExplorer(target: TAbstractFile): Promise<boolean> {
+        const workspace = this.app.workspace;
+        const explorerLeaf = workspace.getLeavesOfType('file-explorer')[0];
         if (!explorerLeaf) return false;
 
-        const explorerView = explorerLeaf.view as unknown as { revealInFolder?: (node: TAbstractFile) => void };
-        if (!explorerView.revealInFolder) return false;
-
-        explorerView.revealInFolder(target);
-        void this.app.workspace.revealLeaf(explorerLeaf);
-        return true;
+        try {
+            // On a tablet the explorer may still be a placeholder until its drawer opens.
+            await workspace.revealLeaf(explorerLeaf);
+            const explorerView = explorerLeaf.view as unknown as { revealInFolder?: (node: TAbstractFile) => void };
+            if (!explorerView.revealInFolder) return false;
+            explorerView.revealInFolder(target);
+            return true;
+        } catch {
+            return false;
+        }
     }
 
     /**
@@ -3733,8 +3808,9 @@ export class ManuscriptOptionsModal extends Modal {
      * on platforms without filesystem access (mobile).
      */
     private resolveAbsolutePath(vaultPath: string): string | null {
+        if (!this.desktop) return null;
         const adapter = this.app.vault.adapter; // SAFE: adapter required to compute absolute path for native Finder reveal
-        if (adapter instanceof FileSystemAdapter) {
+        if (typeof FileSystemAdapter === 'function' && adapter instanceof FileSystemAdapter) {
             return nodePath().join(adapter.getBasePath(), normalizePath(vaultPath));
         }
         return null;
@@ -3746,9 +3822,9 @@ export class ManuscriptOptionsModal extends Modal {
      * file explorer on mobile or when electron is unavailable.
      */
     private async revealInSystemFileManager(vaultPath: string, kind: 'file' | 'folder'): Promise<boolean> {
-        const absolute = this.resolveAbsolutePath(vaultPath);
-        if (!absolute) return false;
         try {
+            const absolute = this.resolveAbsolutePath(vaultPath);
+            if (!absolute) return false;
             // electron.shell is available in the desktop renderer process
             const electron = (window as unknown as { require?: (name: string) => { shell?: { showItemInFolder: (p: string) => void; openPath: (p: string) => Promise<string> } } }).require?.('electron');
             const shell = electron?.shell;
@@ -3789,8 +3865,10 @@ export class ManuscriptOptionsModal extends Modal {
             new Notice(t('ui.manuscriptOptionsModal.pathNotFound', { path: target }));
             return;
         }
-        if (!this.revealInFileExplorer(abstract)) {
+        if (!await this.revealInFileExplorer(abstract)) {
             new Notice(t('ui.manuscriptOptionsModal.unableToReveal'));
+        } else if (!this.desktop) {
+            this.close();
         }
     }
 
@@ -4217,7 +4295,7 @@ export class ManuscriptOptionsModal extends Modal {
             manuscriptPreset: this.exportType === 'manuscript' ? this.manuscriptPreset : undefined,
             outlinePreset: this.outlinePreset,
             outputFormat: mode.isOutline ? 'markdown' : this.outputFormat,
-            updateWordCounts: mode.showWordCount ? this.updateWordCounts : false,
+            updateWordCounts: mode.showWordCount ? this.exportWordCounts : false,
             includeSynopsis,
             includeMatter,
             saveMarkdownArtifact: mode.showSavePrecompile ? this.saveMarkdownArtifact : false,

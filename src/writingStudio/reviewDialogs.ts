@@ -41,6 +41,8 @@ export function dialogIntro(el: HTMLElement, title: string, text: string) {
 
 export class ReviewDialog extends Modal {
     private working = false;
+    /** While a paid reply is on its way: its Stop button, the only way to close. */
+    waitingFor: HTMLButtonElement | null = null;
     constructor(app: App, key: string) {
         super(app);
         this.setTitle(label(key));
@@ -64,6 +66,12 @@ export class ReviewDialog extends Modal {
             });
         }, true);
         return button;
+    }
+
+    /** Escape, the X and a click outside all come here. */
+    close() {
+        if (this.waitingFor) this.waitingFor.focus();
+        else super.close();
     }
 
     onClose() { this.contentEl.empty(); }

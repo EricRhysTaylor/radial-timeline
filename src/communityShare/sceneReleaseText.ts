@@ -52,7 +52,7 @@ const BYTE_ORDER_MARK = new RegExp('^\\uFEFF');
 const NO_BREAK_SPACE = new RegExp('\\u00A0', 'g');
 const BREAK_LINE = /^(?:(?:\*\s*){3,}|(?:-\s*){3,}|(?:_\s*){3,}|#|\*|⁂|~{3,})$/;
 // *italic* anywhere, _italic_ only at word edges (so snake_case survives).
-const ITALIC = /\*([^*\s](?:[^*]*[^*\s])?)\*|(?<![\p{L}\p{N}])_([^_\s](?:[^_]*[^_\s])?)_(?![\p{L}\p{N}])/gu;
+const ITALIC = /\*([^*\s](?:[^*]*[^*\s])?)\*|_([^_\s](?:[^_]*[^_\s])?)_(?![\p{L}\p{N}])/gu;
 
 export function sceneBlockText(block: SceneBlock): string {
     return block.kind === 'break' ? '' : block.runs.map(run => (typeof run === 'string' ? run : run.em)).join('');
@@ -72,8 +72,14 @@ function paragraphRuns(line: string): SceneRun[] {
     const text = line.replace(/\*\*(.+?)\*\*/g, '$1').replace(/__(.+?)__/g, '$1');
     const runs: SceneRun[] = [];
     let last = 0;
-    for (const match of text.matchAll(ITALIC)) {
-        const index = match.index ?? 0; // SAFE: matchAll always sets index; the type allows undefined
+    const italic = new RegExp(ITALIC);
+    for (let match = italic.exec(text); match; match = italic.exec(text)) {
+        const index = match.index;
+        // Check the preceding code point, including a possible surrogate pair.
+        if (match[2] && /[\p{L}\p{N}]/u.test(Array.from(text.slice(Math.max(0, index - 2), index)).pop() ?? '')) {
+            italic.lastIndex = index + 1;
+            continue;
+        }
         if (index > last) runs.push(text.slice(last, index));
         runs.push({ em: match[1] ?? match[2] }); // SAFE: the pattern's two alternatives; exactly one group matched
         last = index + match[0].length;

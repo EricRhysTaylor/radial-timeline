@@ -182,6 +182,11 @@ Researched 2026-12-06 from Hugging Face model cards, the Ollama library and deve
 - **64 GB:** Muse Glimmer 1.5 30B replaces Muse Glimmer 30B in third place; Inkling 2 Mini is added last.
 - **512 GB:** DeepSeek-V4.1-Flash points at its 1214 checkpoint. `totalB` stays 763: that is what the 1214 page shows for the whole download. The 552B on the original V4.1-Flash card is the backbone alone; the card lists 196B of Engram memory beside it. The 16B active figure comes from the original card, because the 1214 page gives none.
 
+**2026-12-29** (Eric approved; facts from the 2026-12-28 cloud AI model onboarding check; neither has been run by us). Writing scores are from the lechmazur/writing board, updated 2026-12-24:
+
+- **256 GB:** Mistral 5 Flash (Mistral AI, FR), a preview release, takes second place from Mistral Medium 3.5, which keeps its 128 GB place. It scores 1.262 against -2.940. It needs about 240 GB, so it leaves little memory free.
+- **512 GB:** GLM-5.4 (Z.ai, CN) is second. GLM-5.3 stays first: it scores 2.337 against 2.105, and Z.ai presents 5.4 as a coding model. Inkling-2-Small and DeepSeek-V4.1-Flash move to third and fourth, so the panel shows DeepSeek only when the filter hides a pick above it. GLM-5.4 needs a llama.cpp from 2026-12-24 or later, and its thinking can't be turned off.
+
 ### Facts the panel and wiki must carry
 
 - **Send a JSON schema, always.** Ollama (`format`) and LM Studio (`response_format`, grammar for GGUF, Outlines for MLX) constrain the reply to a schema. This matters more than the model. Check that our **Response format** mode sends the full schema, not only `json_object`.

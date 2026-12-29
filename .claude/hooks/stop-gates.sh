@@ -17,7 +17,7 @@ if [ -f "$stamp" ]; then
   age=$(( $(date +%s) - $(stat -f %m "$stamp") ))
   if [ "$age" -lt "$COOLDOWN" ]; then exit 0; fi
 fi
-output=$(npm run gates 2>&1)
+output=$(CI=true npm run gates 2>&1)
 exit_code=$?
 touch "$stamp" # measured from the end of a run: a full pass takes about a minute itself
 if [ $exit_code -ne 0 ]; then

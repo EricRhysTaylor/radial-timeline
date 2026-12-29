@@ -223,3 +223,7 @@ describe('sceneTextProblem (the website\'s limits, checked before Release is off
         expect(sceneTextProblem([p(...Array.from({ length: 401 }, () => 'a '))])).toBe('too_large');
     });
 });
+
+it('finds emphasis after an underscore inside a Unicode word', () => {
+    expect(parsePastedScene('𐐀_name_ then _yes_.')).toEqual([p('𐐀_name_ then ', { em: 'yes' }, '.')]);
+});

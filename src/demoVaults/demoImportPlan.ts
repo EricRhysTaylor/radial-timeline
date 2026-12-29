@@ -188,7 +188,7 @@ export async function prepareDemoImport(
     const config = ['---', 'rt_sample_vault: true', 'schema_version: 1', `display_name: ${JSON.stringify(demo.title)}`,
         `book_folder: ${JSON.stringify(books[0].sourceFolder)}`, 'books:',
         ...books.flatMap(book => [`  - title: ${JSON.stringify(book.title)}`, `    source_folder: ${JSON.stringify(book.sourceFolder)}`, ...(book.narrationMode ? [`    narration_mode: ${JSON.stringify(book.narrationMode)}`] : []), ...(book.homeTimeZone ? [`    home_time_zone: ${JSON.stringify(book.homeTimeZone)}`] : [])]),
-        '---', '', `# ${demo.title}`, '', 'This finished demo lives inside your vault. Select its book in Radial Timeline to explore the scenes, beats, Pulse, and Gossamer. Open Inquiry to browse the saved briefings; no API key is needed.', '',
+        '---', '', `# ${demo.title}`, '', 'This finished demo lives inside your vault. Select its book in Radial Timeline to explore the scenes, beats, Pulse, and Gossamer. On a computer, open Inquiry to browse the saved briefings; no API key is needed.', '',
         'New AI analysis requires enabling AI and configuring your own provider in Settings. For a collection, use the book selector to explore each novel.', ''].join('\n');
     files.set('Sample Vault Config.md', strToU8(config));
     return { files, ids, indexedPaths, sceneTimeMarks };

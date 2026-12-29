@@ -6,5 +6,5 @@
 	"description": "Lay out your manuscript as an interactive circular timeline, then see every scene by act, subplot, and narrative or chronological order.",
 	"author": "Radial Timeline LLC",
 	"authorUrl": "https://github.com/EricRhysTaylor",
-	"isDesktopOnly": true
+	"isDesktopOnly": false
 }

@@ -6,12 +6,12 @@ import { handleDominantSubplotSelection } from '../interactions/DominantSubplotH
 import { SceneInteractionManager } from '../interactions/SceneInteractionManager';
 import { OuterRingDragController, isDragInProgress, isDragInteractionActive, wasRecentlyHandledByDrag } from '../interactions/OuterRingDragController';
 import { openSceneNote } from '../interactions/openSceneNote';
-import { isSubplotDragActive, wasRecentlyHandledBySubplotDrag } from '../interactions/SubplotRingDragController';
+import { type SubplotRingDragController, isSubplotDragActive, wasRecentlyHandledBySubplotDrag } from '../interactions/SubplotRingDragController';
 import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
 import { HoverLeave } from '../interactions/hoverLeave';
+import { clearOnTapAway, firstTapShowsScene, isPen, isTouch, leavesSynopsisUp } from '../interactions/touchTap';
 import { clearHoverOnDrag, pressMayClick } from '../interactions/pressHold';
-import { clearOnTapAway, firstTapShowsScene, isTouch } from '../interactions/touchTap';
 import type { RadialTimelineView } from '../TimeLineView';
 import { characterLaneNameBeside } from '../../renderer/components/CharacterLanes';
 
@@ -130,8 +130,8 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
     };
 
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerover', (e: PointerEvent) => {
-        // A finger has no hover to go stale: each tap shows what it lands on.
-        if (isTouch(e)) suspendHoverUntilPointerMove = false;
+        // A finger or pen has no hover to go stale: each tap shows what it lands on.
+        if (isTouch(e) || isPen(e)) suspendHoverUntilPointerMove = false;
         if (suspendHoverUntilPointerMove) return;
         if (currentGroup && pressMayClick(svg, e) && sceneGroupFor(svg, e.target as Element) === currentGroup) {
             hoverLeave.cancel();
@@ -172,7 +172,7 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
 
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerout', (e: PointerEvent) => {
         // A lifted finger leaves the tapped synopsis up, to be read.
-        if (suspendHoverUntilPointerMove || isTouch(e)) return;
+        if (suspendHoverUntilPointerMove || leavesSynopsisUp(svg, e)) return;
         const toEl = e.relatedTarget as Element | null;
         if (currentGroup && toEl && pressMayClick(svg, e) && sceneGroupFor(svg, toEl) === currentGroup) return;
 
@@ -228,7 +228,7 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
     });
 }
 
-export function setupOuterRingDrag(view: RadialTimelineView, svg: SVGSVGElement): void {
+export function setupOuterRingDrag(view: RadialTimelineView, svg: SVGSVGElement, subplots?: SubplotRingDragController): void {
     if (view.plugin.settings.timelineScope === 'saga') return;
 
     const controller = new OuterRingDragController(view, svg, {
@@ -239,6 +239,6 @@ export function setupOuterRingDrag(view: RadialTimelineView, svg: SVGSVGElement)
         enableDebug: view.plugin.settings.enableHoverDebugLogging,
         mode: view.currentMode,
     });
-    controller.attach();
+    controller.attach(subplots);
     view.renderScope.register(registerSceneDrop('narrative', (source, target) => controller.placeFromTimetable(source, target)));
 }

@@ -9,6 +9,7 @@
  * never ask for different things or write different results.
  */
 
+import { recordPreview } from '../ai/cost/recordPreview';
 import { Notice, TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import type { AIRunAdvancedContext, AIRunRequest } from '../ai/types';
@@ -39,7 +40,7 @@ import { t } from '../i18n';
 const SUMMARY_REFRESH_OVERRIDES: AIRunRequest['overrides'] = {
     temperature: 0.2,
     maxOutputMode: 'high',
-    reasoningDepth: 'deep',
+    reasoningDepth: 'standard',
     jsonStrict: true
 };
 
@@ -56,7 +57,7 @@ export function buildSummaryRunRequest(scene: SceneData, targetWords: number): A
         featureModeInstructions: getSummarySystemPrompt(),
         userInput: buildSummaryPrompt(scene.body, sceneNumberLabel(scene), targetWords),
         returnType: 'json',
-        responseSchema: getSummaryJsonSchema(),
+        responseSchema: getSummaryJsonSchema(targetWords),
         // A refresh regenerates and overwrites the Summary. RT's 2-minute
         // in-memory answer cache would hand a quick re-run (the author
         // re-flags a summary they didn't like) the previous text verbatim.
@@ -171,7 +172,7 @@ export async function requestSynopsis(
 export async function sendSummaryRefreshRequest(
     plugin: RadialTimelinePlugin,
     request: AIRunRequest
-): Promise<{ reply: string; attribution: string; advancedContext?: AIRunAdvancedContext }> {
+): Promise<{ learn: (units: number) => void; reply: string; attribution: string; advancedContext?: AIRunAdvancedContext }> {
     const aiSettings = getCanonicalAiSettings(plugin);
     const selection = resolveConfiguredSelection(aiSettings, { feature: 'SummaryRefresh' });
     const provider = selection?.provider ?? aiSettings.provider;
@@ -185,6 +186,7 @@ export async function sendSummaryRefreshRequest(
         throw new AiCallFailedError(detail, { aiStatus: result.aiStatus, aiReason: result.aiReason });
     }
     return {
+        learn: (units: number) => recordPreview(plugin, request.task === 'SceneSynopsis' ? 'Synopsis' : 'SummaryRefresh', result, units),
         reply: result.content,
         attribution: describeAiRunModel(result.provider, result.modelResolved || result.modelRequested),
         advancedContext: result.advancedContext
@@ -282,9 +284,14 @@ export async function persistSummaryForScene(
         hour12: true
     } as Intl.DateTimeFormatOptions);
 
-    await snapshotFrontmatterFields(plugin.app, [file], {
+    const protectedField = /^(?:summary|synopsis)(?: ?update)?$/i;
+    let saved: Record<string, unknown> = {};
+    const snapshotPath = await snapshotFrontmatterFields(plugin.app, [file], {
         operation: 'scene-summary-refresh',
-        fields: ['Summary', 'Synopsis', 'Summary Update', 'SummaryUpdate', 'summaryupdate', 'Synopsis Update', 'SynopsisUpdate', 'synopsisupdate'],
+        selectFields: fields => {
+            saved = Object.fromEntries(Object.entries(fields).filter(([name]) => protectedField.test(name)));
+            return saved;
+        },
         meta: {
             scope: 'scene-note',
             path: file.path
@@ -294,6 +301,13 @@ export async function persistSummaryForScene(
     await plugin.app.fileManager.processFrontMatter(file, (fm) => {
         assertSourcesCurrent?.();
         const frontmatter = fm as Record<string, unknown>;
+
+        for (const [name, value] of Object.entries(frontmatter)) {
+            if (protectedField.test(name) && (!snapshotPath || !Object.prototype.hasOwnProperty.call(saved, name)
+                || JSON.stringify(value) !== JSON.stringify(saved[name]))) {
+                throw new Error(t('ui.runPreview.snapshotFailed'));
+            }
+        }
 
         // Write canonical keys and clean up case-variant duplicates.
         if (summary !== undefined) {

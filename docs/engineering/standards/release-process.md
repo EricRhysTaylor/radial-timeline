@@ -49,7 +49,10 @@ refuses any other:
 - `npm run release -- --version 9.3.0` starts 9.3.0 (and says no to
   repairing the published current version), or picks up its stopped Phase 1.
 - `npm run release -- --finish 9.3.0` publishes the waiting 9.3.0 draft.
-- `npm run release -- --repair 9.2.0` repairs the published 9.2.0.
+- `npm run release -- --repair 9.2.0` repairs the published 9.2.0. It refuses
+  unless this checkout is at the commit tag 9.2.0 names, here and on GitHub.
+  It commits nothing, never moves the tag, and GitHub builds that commit by
+  its ID. Once `main` has moved on, ship a new patch version instead.
 
 The `--` matters: without it npm takes the flag for itself.
 
@@ -70,14 +73,20 @@ run on the same commit never stands in for it.
 ### Phase 2 — finish (run `npm run release` again)
 
 1. Detects the existing draft, syncs the polished notes back into
-   `src/data/releaseNotesBundle.json`, commits, and force-moves the tag so
-   the tagged commit contains the final notes.
+   `src/data/releaseNotesBundle.json`, commits, pushes main, and force-moves
+   the tag so the tagged commit contains the final notes. From here on nothing
+   commits: the audit report goes to `.gate-logs/`, and the build skips its
+   automatic backup. So if a later step stops, `--repair` still finds this
+   checkout on the tag's commit. It stops before changing anything if the
+   checkout has uncommitted changes, main on GitHub holds commits this
+   checkout doesn't, main holds other changes since the tag, or the tag on
+   GitHub isn't part of main.
 2. Runs `release:prep` (audits + review readiness + eyeball checklist) and
    `verify` locally as gates.
 3. Dispatches `.github/workflows/release-build.yml` and waits for it
    (`gh run watch`, logged; the terminal shows the run link and one line
    when it ends). The workflow:
-   - checks out the version tag,
+   - checks out the commit the script checked, by its ID,
    - `npm ci`, then `RT_RELEASE_BUILD=1 node esbuild.config.mjs production`
      (release builds always output to `./release`, even in CI; embedded
      fonts ship as data URIs in `src/styles/font.css`). The variable picks
@@ -91,7 +100,7 @@ run on the same commit never stands in for it.
    - runs `scripts/check-shipped-assets.mjs` and spot-checks that the
      embedded asset keys are present in the built `main.js`,
    - uploads the three assets to the release with `--clobber`.
-4. Publishes the draft (answering y to "Finish and PUBLISH" in step 1 is
+4. Publishes the draft, unless the tag on GitHub moved during the build (answering y to "Finish and PUBLISH" in step 1 is
    the decision; there is no later prompt) and checks the three public
    download links.
 5. Publishes the wiki (`node scripts/publish-wiki.mjs --ref <version>`):
@@ -273,11 +282,13 @@ validating workflow changes on main before a tag exists.
 
 ## Failure modes
 
-- **Workflow run fails**: fix the cause, then re-run phase 2. The script
-  re-detects the draft and re-dispatches. Asset upload uses `--clobber`, so
+- **Workflow run fails**: fix the cause, then re-run phase 2. If the fix is a
+  commit, push main and move the tag to it first; the script names the
+  commands. The script re-detects the draft and re-dispatches. Asset upload uses `--clobber`, so
   re-runs are idempotent.
 - **Tag content wrong** (e.g. notes committed after tagging): phase 2
-  force-moves the tag before dispatching, so re-running phase 2 self-heals.
+  force-moves the tag before dispatching when only the notes differ, so
+  re-running phase 2 self-heals.
 - **Do not** build locally and `gh release upload` by hand — the asset would
   ship without attestation and regress the scorecard.
 

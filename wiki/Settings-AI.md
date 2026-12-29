@@ -18,10 +18,34 @@ While AI is off, the tab shows only this switch in a standby card.
 The **Engine** section sets the provider and model for all books.
 
 *   While a cloud provider has no valid API key, **Engine** shows only **Provider** and the API key setup card. Once a key is accepted, the model card and **Model** appear.
-*   The card at the top names the model your next run will use, with its provider and model ID. Its tags show the last run's cost and whether the provider can reuse your book between runs.
+*   The card at the top names the model for Inquiry, with its provider and model ID. Its tags show the last run's cost and whether the provider can reuse your book between runs.
 *   **Provider**: Choose **Anthropic**, **OpenAI**, **Google**, or **Local LLM**. The text under it says where your manuscript text goes.
-*   **Model**: Choose **Auto** for the latest stable model, or choose a model to pin it.
+*   **Model**: Choose **Auto** for a model suited to each task, or pin a specific model. Your choice takes priority. An unavailable pin stops the request. A retired model with a known replacement moves to its successor in the same price tier.
 *   The provider's key status and buttons follow. See [API Keys](#api-keys).
+
+### How Auto chooses a model
+
+Auto stays with your provider. Pulse scene feedback, Inquiry and Gossamer scores request High reasoning. Summary refresh, its optional Synopsis, AI runtime estimates and Date audit use a lower-cost model.
+
+| Provider | Pulse, Inquiry and Gossamer | Summaries, runtime and dates | Cloud manuscript import |
+| --- | --- | --- | --- |
+| Anthropic | Claude Opus 5.6 | Claude Haiku 5.5 | Claude Haiku 5.5 |
+| OpenAI | GPT-6.2 Sol | GPT-6 Luna | GPT-6.2 Sol |
+| Google | Gemini 4 Carbon for Pulse and Gossamer, Gemini 4 Hydrogen for Inquiry | Gemini 4 Hydrogen | Gemini 4 Hydrogen |
+
+With Anthropic Auto, manuscript import uses Haiku 5.5 with reasoning off for scene breaks, the book survey, scene notes and character or place profiles. Choosing a specific model in AI settings overrides Auto.
+
+Fable and Astra require an explicit choice. Local AI stays local. Runtime starts with local calculations.
+
+**Pulse passage links** have a separate picker. Text search is the default. For AI links, the picker recommends Luna first, then Haiku, then Hydrogen, depending on available keys. It keeps your selection, including a choice to use the Pulse model.
+
+### Before you start a run
+
+The run window shows the model and estimated cost (≈) in US dollars. When a specific reasoning level such as High or Medium applies, it appears alongside the model. Hover over the model for the provider and model ID or the price for details. **Auto** names the model chosen for this task. A local model has no API charge.
+
+Changing the scene selection, Summary length or linking method updates the estimate. When you add AI passage links to a Pulse, you see both requests and their total. Inquiry asks before sending a new question. Opening a saved answer costs nothing. Guided and Omnibus runs show the plan for the group.
+
+Prices are estimates. Scene batches use the selected text size and an allowance for each answer. Answer length, caching and retries can change the charge. An unavailable estimate means the input size or price is missing.
 
 ## What gets sent to the AI
 
@@ -121,6 +145,9 @@ The card is folded until you need it. Folded, it shows the numbers in use, such 
 *   **Time limit per answer (minutes)**: How long Radial Timeline waits for one answer. It starts at 10. Type a whole number from 1 to 60. A large reasoning model can take several minutes, so raise it if a run stops and the message names **Time limit per answer**.
 *   **Structured JSON mode**: Choose server-enforced **Response format** or **Prompt only**. **Response format** is the safest choice, and it can be several times slower. Radial Timeline checks every answer in both modes.
 *   **API key (optional)**: For a Local server that asks for a key, such as LocalAI or a server behind an authenticating proxy. Paste the key and press Enter. It is saved in Obsidian's secret storage, never in the plugin's settings file, and sent as `Authorization: Bearer <key>` with every request to this server. **Remove key** deletes it. Leave it empty for a server without a key.
+*   **Local token report**. Choose **Preview report** to compare the estimated input with the last local run. A positive input difference means the server counted more tokens. Each retry has its own entry and may include a changed prompt. A missing count appears as `null`. If the plugin stopped the request before sending, there is no server count.
+
+    The last local AI request and the last search request have separate reports. Use **View search** to switch when both exist. Search stops reading once it has an answer, so the server counts are usually unavailable. Each report stays in memory until replaced, cleared or the plugin unloads. It contains counts, limits, model family, backend and outcomes. It excludes prompts, replies, book names, file paths, server addresses and keys. Review it before copying. Sharing it is optional. No report is sent automatically.
 
 <a name="recommended-models"></a>
 ### Recommended models

@@ -74,6 +74,7 @@ function makePlugin(files: Map<string, string>, folders: Set<string>, { gone = [
             loadLocalStorage: () => 'here',
             saveLocalStorage: () => undefined,
             vault: {
+                create: () => { throw Error('Vault index not ready'); },
                 adapter,
                 configDir: '.obsidian',
                 getMarkdownFiles: () => [],
@@ -103,7 +104,7 @@ function settingsFile(bookTitle: string, extra: Record<string, unknown> = {}): s
     return JSON.stringify({ books: [{ id: 'book-1', title: bookTitle, sourceFolder: 'Book' }], activeBookId: 'book-1', sourcePath: 'Book', ...extra }, null, 2);
 }
 
-const copiesIn = (files: Map<string, string>) => [...files.keys()].filter(path => path.startsWith(`${SETTINGS_SNAPSHOT_FOLDER}/`));
+const copiesIn = (files: Map<string, string>) => [...files.keys()].filter(path => path.startsWith(`${SETTINGS_SNAPSHOT_FOLDER}/`) && !path.endsWith('/current.json'));
 const bookTitle = (text: string | undefined) => (JSON.parse(text ?? '{}') as { books?: Array<{ title: string }> }).books?.[0]?.title;
 
 beforeEach(() => {
@@ -529,4 +530,115 @@ describe('the notice that the Large text size is gone', () => {
         await launch(files);
         expect(told()).toBe(1);
     });
+});
+
+it.each([undefined, '', '  '])('keeps a tracked project in a clone with missing or blank data.json (%j)', async (initial) => {
+    const current = SETTINGS_SNAPSHOT_FOLDER + '/current.json';
+    const source = new Map([[DATA, settingsFile('Tracked')]]);
+    const original = makePlugin(source, new Set());
+    await original.loadSettings();
+    original.settings.books![0].title = 'Tracked book';
+    await original.saveSettings();
+    const tracked = source.get(current)!;
+    expect(bookTitle(tracked)).toBe('Tracked book');
+
+    const files = new Map([[current, tracked]]);
+    if (initial !== undefined) files.set(DATA, initial);
+    const clone = makePlugin(files, new Set(['Radial Timeline', SETTINGS_SNAPSHOT_FOLDER]));
+    await clone.loadSettings();
+    // SAFE: trigger the same explicit choice as the missing-settings notice.
+    await clone['startWithNewSettings']();
+    expect(files.has(DATA)).toBe(true);
+    expect(files.get(current)).toBe(tracked);
+    clone.settings.lastSettingsTab = 'advanced';
+    await clone.saveSettings();
+    expect(files.get(current)).toBe(tracked);
+    const restarted = makePlugin(files, new Set(['Radial Timeline', SETTINGS_SNAPSHOT_FOLDER]));
+    await restarted.loadSettings();
+    expect(restarted.settings).not.toHaveProperty('pendingTrackedRestore');
+    restarted.settings.lastSettingsTab = 'core';
+    await restarted.saveSettings();
+    expect(files.get(current)).toBe(tracked);
+    const preview = await restarted.previewSettingsSnapshot(current);
+    await restarted.restoreSettingsSnapshot(current, preview);
+    expect(bookTitle(files.get(DATA))).toBe('Tracked book');
+    expect(JSON.parse(files.get(DATA)!)).not.toHaveProperty('pendingTrackedRestore');
+});
+
+it('refreshes the project when an existing session recreates a missing live file', async () => {
+    const current = SETTINGS_SNAPSHOT_FOLDER + '/current.json';
+    const files = new Map([[DATA, settingsFile('Original')]]);
+    const plugin = makePlugin(files, new Set());
+    await plugin.loadSettings();
+    plugin.settings.books![0].title = 'Original book';
+    await plugin.saveSettings();
+    expect(bookTitle(files.get(current))).toBe('Original book');
+    files.delete(DATA);
+    plugin.settings.books![0].title = 'Revised book';
+    await plugin.saveSettings();
+    expect(bookTitle(files.get(current))).toBe('Revised book');
+    expect(JSON.parse(files.get(DATA)!)).not.toHaveProperty('pendingTrackedRestore');
+});
+
+it('repairs a stale project copy after a local-only save in an existing vault', async () => {
+    const current = SETTINGS_SNAPSHOT_FOLDER + '/current.json';
+    const files = new Map([[DATA, settingsFile('Original')]]);
+    const plugin = makePlugin(files, new Set());
+    await plugin.loadSettings();
+    plugin.settings.books![0].title = 'Earlier';
+    await plugin.saveSettings();
+    const stale = files.get(current)!;
+    plugin.settings.books![0].title = 'Newer';
+    await plugin.saveSettings();
+    files.set(current, stale);
+    plugin.settings.lastSettingsTab = 'advanced';
+    await plugin.saveSettings();
+    expect(bookTitle(files.get(current))).toBe('Newer');
+    files.set(current, stale);
+    const restarted = makePlugin(files, new Set(['Radial Timeline', SETTINGS_SNAPSHOT_FOLDER]));
+    await restarted.loadSettings();
+    restarted.settings.lastSettingsTab = 'core';
+    await restarted.saveSettings();
+    expect(bookTitle(files.get(current))).toBe('Newer');
+});
+
+it('updates the portable copy only after a real save and checks the exact restore preview', async () => {
+    const files = new Map([[DATA, settingsFile('Original')]]);
+    const plugin = makePlugin(files, new Set());
+    await plugin.loadSettings();
+    const copy = await plugin.backUpSettingsNow();
+    const preview = await plugin.previewSettingsSnapshot(copy);
+    plugin.settings.books![0].title = 'Next';
+    await plugin.saveSettings();
+    const current = SETTINGS_SNAPSHOT_FOLDER + '/current.json';
+    expect(bookTitle(files.get(current))).toBe('Next');
+    files.set(copy, files.get(current)!);
+    await expect(plugin.restoreSettingsSnapshot(copy, preview)).rejects.toThrow();
+    expect(bookTitle(files.get(DATA))).toBe('Next');
+});
+
+it('can undo a restore that removed a book and its Canvas choices', async () => {
+    const memory = { schemaVersion: 1, canvases: { 'Ideas.canvas': [
+        { bookId: 'book-1', subplot: 'Letters', color: '#abcdef', cards: ['one'], created: true }
+    ] } };
+    const earlier = JSON.parse(settingsFile('Earlier'));
+    earlier.books[0].id = earlier.activeBookId = 'another';
+    const files = new Map([[DATA, settingsFile('Now', { canvasSubplotMemory: memory })], [COPY, JSON.stringify(earlier)]]);
+    const plugin = makePlugin(files, new Set([SETTINGS_SNAPSHOT_FOLDER]));
+    await plugin.loadSettings();
+    const { before } = await plugin.restoreSettingsSnapshot(COPY);
+    expect(plugin.settings.books[0].id).toBe('another');
+    await plugin.restoreSettingsSnapshot(before);
+    expect(plugin.settings.canvasSubplotMemory).toMatchObject(memory);
+});
+
+it('restores narration to unset even after recording a newer choice', async () => {
+    const files = new Map([[DATA, settingsFile('Now')]]);
+    const plugin = makePlugin(files, new Set());
+    await plugin.loadSettings();
+    const copy = await plugin.backUpSettingsNow();
+    plugin.settings.books[0].narrationMode = 'first';
+    await plugin.saveSettings();
+    await plugin.restoreSettingsSnapshot(copy);
+    expect(plugin.settings.books[0].narrationMode).toBeUndefined();
 });

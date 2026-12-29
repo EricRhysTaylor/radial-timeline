@@ -1,4 +1,5 @@
 import { setTooltip, withAccessibleLabel, withTooltip } from '../../utils/domTooltip';
+import { LocalTokenReportModal } from './LocalTokenReportModal';
 import { createLocalLlmDiscovery } from './LocalLlmDiscovery';
 import { buildLocalStatus, formatLocalLlmUiError, formatLocalTimestamp } from './aiLocalStatus';
 import { createLocalLlmModelPills, abbreviateLocalModelId, buildLocalFeatureLabels } from './AiLocalLlmModelPills';
@@ -22,8 +23,9 @@ import { ANTHROPIC_REQUESTED_CACHE_TTL, buildDefaultAiSettings, isValidLocalAnsw
 import { formatProviderCacheWindowLabel } from '../../ai/settings/cacheWindows';
 import { formatGossamerCacheClock, formatGossamerCacheCostHint, getGossamerCacheContext, resolveGossamerCacheWindow } from '../../gossamer/cacheWindow';
 import { validateAiSettings } from '../../ai/settings/validateAiSettings';
+import { renderModelTests } from './modelTestResults';
 import { BUILTIN_MODELS } from '../../ai/registry/builtinModels';
-import { getPickerModelsForProvider, PROVIDER_DISPLAY_LABELS, selectLatestModelByReleaseChannel } from '../../ai/registry/releaseChannels';
+import { getPickerModelsForProvider, PROVIDER_DISPLAY_LABELS } from '../../ai/registry/releaseChannels';
 import { resolveCitationsEnabled } from '../../ai/caps/computeCaps';
 import { getModelUiSignals } from '../../ai/caps/engineCapabilities';
 import { getAIClient } from '../../ai/runtime/aiClient';
@@ -55,7 +57,8 @@ import { InquirySessionStore } from '../../inquiry/InquirySessionStore';
 import { getFormattingLocale, t, tCount } from '../../i18n';
 import { addSettingDetails } from '../settingDetails';
 import { foldAfterLocalLlmCheck, isLocalLlmAdvancedOpen, localLlmAdvancedLimits, type LocalLlmAdvancedFold } from './localLlmAdvanced';
-import { getResolvedModelId } from '../../utils/modelResolver';
+import { FEATURE_MODELS } from '../../ai/router/featureModels';
+import { getModelDisplayName, getResolvedModelId } from '../../utils/modelResolver';
 import {
     buildLocalLlmModelIdentity,
     buildLocalLlmServerKey,
@@ -105,7 +108,7 @@ type Provider = 'anthropic' | 'google' | 'openai' | 'ollama';
  * every change to data.json, so the folds are remembered here, for the rest
  * of the Obsidian session, rather than closing under the author's hand.
  */
-const aiPanelFolds = { cost: false, role: false, summaries: false };
+const aiPanelFolds = { tests: false, cost: false, role: false, summaries: false };
 /** How long the AI tab waits after the last note change before it checks the panel again. */
 export const NOTE_CHANGE_RECHECK_DELAY_MS = 1500;
 export type AiSectionLifecycle = {
@@ -611,8 +614,8 @@ export function renderAiSection(params: {
         fitSelectToSelectedLabel(dropdown.selectEl, { minPx: 140, maxPx, extraPx: 18 });
     };
 
-    const createDefaultsFold = (key: 'role' | 'summaries', title: string) => {
-        const details = roleContextSection.createEl('details', { cls: `ert-ai-disclosure ert-ai-defaults-fold ert-ai-defaults-fold--${key}` });
+    const createPanelFold = (key: 'role' | 'summaries' | 'tests', title: string, parent = roleContextSection) => {
+        const details = parent.createEl('details', { cls: `ert-ai-disclosure ert-ai-defaults-fold ert-ai-defaults-fold--${key}` });
         details.open = aiPanelFolds[key];
         const summary = details.createEl('summary', { cls: 'ert-ai-disclosure__summary' });
         summary.createSpan({ cls: 'ert-ai-disclosure__title', text: title });
@@ -631,8 +634,14 @@ export function renderAiSection(params: {
         return { details, body, meta, sync };
     };
 
-    const roleFold = createDefaultsFold('role', t('settings.ai.panel.roleFoldTitle'));
-    const summariesFold = createDefaultsFold('summaries', t('settings.ai.panel.summariesFoldTitle'));
+    const checks = createPanelFold('tests', t('settings.ai.modelTests.title'), quickSetupSection);
+    quickSetupGrid.after(checks.details);
+    checks.meta.setText(t('settings.ai.modelTests.summary'));
+    renderModelTests(checks.body, panelScope, 'basic');
+    renderModelTests(checks.body, panelScope, 'advanced');
+
+    const roleFold = createPanelFold('role', t('settings.ai.panel.roleFoldTitle'));
+    const summariesFold = createPanelFold('summaries', t('settings.ai.panel.summariesFoldTitle'));
 
     const syncDefaultsFoldSummaries = (): void => {
         const activeTemplate = getResolvedRoleTemplate();
@@ -771,14 +780,6 @@ export function renderAiSection(params: {
         }
         return t('ui.aiSection.pinnedInternalLabel', { model: model.label });
     };
-
-    const getProviderDefaultAlias = (provider: AIProviderId): string | undefined =>
-        (provider === 'openai'
-            ? selectLatestModelByReleaseChannel(BUILTIN_MODELS, 'openai', 'stable')?.alias
-            : undefined)
-        ?? getProviderPickerAliases(provider)[0]
-        ?? BUILTIN_MODELS.find(model => model.provider === provider && model.status === 'stable')?.alias
-        ?? BUILTIN_MODELS.find(model => model.provider === provider)?.alias;
 
     const resolveDisplayModelForLatestAlias = (models: ModelInfo[], selected: ModelInfo): {
         displayModel: ModelInfo;
@@ -968,7 +969,8 @@ export function renderAiSection(params: {
             if (aiSettings.modelPolicy.type === 'pinned') {
                 const allowed = new Set(getProviderAllowedAliases(nextProvider));
                 if (!aiSettings.modelPolicy.pinnedAlias || !allowed.has(aiSettings.modelPolicy.pinnedAlias)) {
-                    aiSettings.modelPolicy.pinnedAlias = getProviderDefaultAlias(nextProvider);
+                    // Switching providers must not create a pin the author never made.
+                    aiSettings.modelPolicy = { type: 'latestStable' };
                 }
             }
 
@@ -991,8 +993,7 @@ export function renderAiSection(params: {
     params.addAiRelatedElement(providerSetting.settingEl);
 
     const modelOverrideSetting = new Settings(quickSetupGrid)
-        .setName(t('settings.ai.modelOverride.name'))
-        .setDesc(t('ui.aiSection.modelStrategyCopy'));
+        .setName(t('settings.ai.modelOverride.name'));
     modelOverrideSetting.settingEl.setAttr('data-ert-role', 'ai-setting:model-override');
     let modelOverrideDropdown: DropdownComponent | null = null;
     modelOverrideSetting.addDropdown(dropdown => {
@@ -2204,16 +2205,7 @@ export function renderAiSection(params: {
         const superseded = (): boolean => refreshId !== routingRefreshId;
         const aiSettings = ensureCanonicalAiSettings();
         const provider = aiSettings.provider === 'none' ? 'openai' : aiSettings.provider;
-        const providerAllowedAliases = getProviderAllowedAliases(provider);
         const providerPickerAliases = getProviderPickerAliases(provider);
-
-        if (aiSettings.modelPolicy.type === 'pinned') {
-            const allowed = new Set(providerAllowedAliases);
-            if (!aiSettings.modelPolicy.pinnedAlias || !allowed.has(aiSettings.modelPolicy.pinnedAlias)) {
-                aiSettings.modelPolicy.pinnedAlias = getProviderDefaultAlias(provider);
-            }
-        }
-
         const policy = aiSettings.modelPolicy;
 
         const isOllama = provider === 'ollama';
@@ -2241,7 +2233,9 @@ export function renderAiSection(params: {
                     getProviderPickerModels(provider).forEach(model => {
                         modelOverrideDropdown?.addOption(model.alias, model.label);
                     });
-                    if (provider === 'openai'
+                    if (policy.type === 'pinned' && policy.pinnedAlias && !getProviderAllowedAliases(provider).includes(policy.pinnedAlias)) {
+                        modelOverrideDropdown.addOption(policy.pinnedAlias, t('ui.aiSection.noEligibleModel'));
+                    } else if (provider === 'openai'
                         && policy.type === 'pinned'
                         && policy.pinnedAlias
                         && isOpenAiInternalAlias(policy.pinnedAlias)
@@ -2283,7 +2277,10 @@ export function renderAiSection(params: {
         localSetupSetting.settingEl.toggleClass('ert-settings-hidden', !isOllama);
         localSetupSetting.settingEl.toggleClass('ert-settings-visible', isOllama);
 
-        modelOverrideSetting.setDesc(isOllama ? LOCAL_MODEL_STRATEGY_COPY : t('ui.aiSection.modelStrategyCopy'));
+        modelOverrideSetting.setDesc(provider === 'ollama' ? LOCAL_MODEL_STRATEGY_COPY : t(provider === 'google' ? 'ui.aiSection.googleAutoFeatureModelsDescription' : 'ui.aiSection.autoFeatureModelsDescription', {
+            editorial: getModelDisplayName(FEATURE_MODELS[provider].editorial),
+            utility: getModelDisplayName(FEATURE_MODELS[provider].utility)
+        }));
         fitAiSelect(localSetupDropdown);
 
         apiKeysFold.toggleClass('ert-settings-hidden', isOllama);
@@ -3287,6 +3284,12 @@ export function renderAiSection(params: {
     // then the rarer JSON mode and key.
     [contextWindowSetting, answerLimitSetting, localWaitSetting, localLlmJsonModeSetting, localKeySetting]
         .forEach(setting => localLlmAdvancedBody.appendChild(setting.settingEl));
+
+    new Settings(localLlmAdvancedBody)
+        .setName(t('settings.ai.localLlmConfig.tokenReport'))
+        .setDesc(t('settings.ai.localLlmConfig.reportDesc'))
+        .addButton(button => button.setButtonText(t('settings.ai.localLlmConfig.reportPreview'))
+            .onClick(() => new LocalTokenReportModal(plugin).open()));
 
     const renderLocalLlmModelList = (): void => {
         localModelRecommendations?.render();

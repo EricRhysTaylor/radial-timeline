@@ -29,7 +29,7 @@ import { bookStoryMaps, preferredStoryMap } from '../timetable/storyMapPaths';
 import { openWritingStudio } from '../writingStudio/openWritingStudio';
 import RadialTimelinePlugin from '../main';
 import { t, tCount } from '../i18n';
-import { hasDesktopFeatures } from '../platform/nodeModules';
+import { exportTitle } from '../utils/exportTitle';
 import type { SubplotAlignment, TimelineItem } from '../types';
 import { ownWheelIds, renderSvgFromString } from '../utils/svgDom';
 import { openOrRevealFileByPath } from '../utils/fileUtils';
@@ -44,7 +44,7 @@ import { TimelineMode } from '../modes/ModeDefinition';
 import { BugReportModal } from '../modals/BugReportModal';
 import { ModeInteractionController, createInteractionController } from '../modes/ModeInteractionController';
 import { renderWelcomeScreen } from './WelcomeScreen';
-import { shouldShowWelcomeScreen } from './welcomeScreenState';
+import { shouldShowWelcomeScreen, welcomeBookKey } from './welcomeScreenState';
 import { ZERO_STATE_CENTER_HALF } from '../renderer/layout/LayoutConstants';
 import {
     MONTH_LABEL_RADIUS,
@@ -183,19 +183,19 @@ export class RadialTimelineView extends ItemView {
     
     // Change detection snapshot for optimizing renders
     private lastSnapshot: TimelineSnapshot | null = null;
-    /** The author asked for the welcome screen (Welcome link or command); it shows until closed. */
-    private welcomeRequested = false;
+    /** The book open when the author asked for the welcome screen (Welcome link or command), or null. */
+    private welcomeRequestedOver: string | null = null;
 
-    /** Show the welcome screen in place of the timeline until the author closes it. */
+    /** Show the welcome screen in place of the timeline until the author closes it or opens another book. */
     showWelcomeScreen(): void {
-        this.welcomeRequested = true;
+        this.welcomeRequestedOver = welcomeBookKey(getActiveBook(this.plugin.settings));
         this.lastSnapshot = null;
         this.refreshTimeline();
     }
 
     /** Closing the welcome is remembered for this vault; the timeline returns as it was. */
     private async closeWelcomeScreen(): Promise<void> {
-        this.welcomeRequested = false;
+        this.welcomeRequestedOver = null;
         this.lastSnapshot = null;
         try {
             if (this.plugin.settings.welcomeScreenClosed !== true) {
@@ -288,14 +288,6 @@ export class RadialTimelineView extends ItemView {
     private readonly modeManager: ModeManager; // Centralized mode management
     private readonly interactionController: ModeInteractionController; // Interaction handler management
     
-    // Store event handler references for clean removal
-    private gossamerEventHandlers: Map<string, EventListener> = new Map();
-
-    // Expose a safe registrar for Gossamer handlers so external modules can record svg-level listeners
-    public registerGossamerHandler(key: string, handler: EventListener): void {
-        this.gossamerEventHandlers.set(key, handler);
-    }
-
     /**
      * Get the current timeline mode
      */
@@ -672,8 +664,7 @@ export class RadialTimelineView extends ItemView {
                     menu.showAtPosition({ x: rect.left, y: rect.bottom }, anchor.ownerDocument);
                 } },
                 { label: t('ui.timeLineView.radialTimelineCommands'), icon: 'command', run: () => this.openRadialTimelineCommands() },
-                // Publish needs a Mac or PC: no printer on iPad or iPhone.
-                ...(hasDesktopFeatures() ? [{ label: t('commands.manuscriptExport'), icon: 'printer', run: () => this.plugin.openManuscriptExportModal() }] : []),
+                { label: exportTitle(), icon: 'printer', run: () => this.plugin.openManuscriptExportModal() },
                 // Same action as the version-indicator fallback; only the
                 // trigger is duplicated here.
                 { label: t('ui.timeLineView.reportBug'), icon: 'bug', run: () => new BugReportModal(this.app, this.plugin, 'rt').open() },
@@ -2926,6 +2917,10 @@ export class RadialTimelineView extends ItemView {
                     },
                     { icon: 'mouse-pointer-click', label: t('ui.timeLineView.legendClickScene'), detail: t('ui.timeLineView.legendClickSceneDetail') },
                     { icon: 'mouse', label: t('ui.timeLineView.legendRightClickScene'), detail: t('ui.timeLineView.legendRightClickSceneDetail') },
+                    ...(getTimelineScope(this.plugin.settings) === 'book' ? [{
+                        icon: 'layers', label: t('ui.quickTour.subplotDrag'),
+                        detail: t(mode === 'progress' ? 'ui.quickTour.progressGesture' : 'ui.quickTour.acrossGesture')
+                    }] : []),
                 ],
             },
             {
@@ -2957,6 +2952,9 @@ export class RadialTimelineView extends ItemView {
             sections.push({
                 title: t('ui.timeLineView.legendChronologueOnly'),
                 rows: [
+                    ...(getTimelineScope(this.plugin.settings) === 'book' ? [{
+                        icon: 'clock', label: t('ui.quickTour.dateDrop'), detail: t('ui.quickTour.dateGesture')
+                    }] : []),
                     { icon: 'arrow-left-right', label: t('ui.timeLineView.legendShiftCapsLock'), detail: t('ui.timeLineView.legendShiftCapsLockDetail') },
                     { icon: 'crosshair', label: t('ui.timeLineView.legendClickWhileComparing'), detail: t('ui.timeLineView.legendClickWhileComparingDetail') },
                     { timeReference: 'route', label: t('ui.timeLineView.legendTimeReference'), detail: t('ui.timeLineView.legendTimeReferenceDetail') },
@@ -3142,19 +3140,10 @@ export class RadialTimelineView extends ItemView {
         return wheelIndex(svg).byId.get(sceneId)?.numbers[0]?.closest<SVGGElement>('.number-square-group') ?? null;
     }
 
-    /**
-     * Move a number square. `atBaseSize` draws it at today's size while the
-     * scenes around it are squeezed (hover title expansion): a square grown to
-     * its ring's room (fitNumberSquareScales) would hit its neighbours.
-     */
-    public setNumberSquareGroupPosition(svg: SVGSVGElement, sceneId: string, x: number, y: number, atBaseSize = false): void {
+    /** Expansion moves a badge without changing the size fitted to its ring. */
+    public setNumberSquareGroupPosition(svg: SVGSVGElement, sceneId: string, x: number, y: number): void {
         const group = this.getSquareGroupForSceneId(svg, sceneId);
-        if (group) {
-            // Only translate on the outer group; orientation is handled by inner wrapper
-            const fitted = parseFloat(group.style.getPropertyValue('--rt-number-square-scale')) || 1;
-            const shrink = atBaseSize && fitted > 1 ? ` scale(${Number((1 / fitted).toFixed(4))})` : '';
-            group.setAttribute('transform', `translate(${x}, ${y})${shrink}`);
-        }
+        group?.setAttribute('transform', `translate(${x}, ${y})`);
     }
 
     /**
@@ -3609,12 +3598,14 @@ export class RadialTimelineView extends ItemView {
         this.sceneData = scenes;
         this.syncClockToggle();
         const hasScenes = hasSceneNotes(scenes);
+        const activeBook = getActiveBook(this.plugin.settings);
+        if (this.welcomeRequestedOver !== welcomeBookKey(activeBook)) this.welcomeRequestedOver = null;
 
         if (shouldShowWelcomeScreen({
-            requested: this.welcomeRequested,
+            requested: this.welcomeRequestedOver !== null,
             hasScenes,
             closed: this.plugin.settings.welcomeScreenClosed === true,
-            hasSourceFolder: !!getActiveBook(this.plugin.settings)?.sourceFolder?.trim()
+            hasSourceFolder: !!activeBook?.sourceFolder?.trim()
         })) {
             renderWelcomeScreen({
                 container,
@@ -3816,29 +3807,6 @@ export class RadialTimelineView extends ItemView {
             // See: src/view/modes/AllScenesMode.ts
             // See: src/view/modes/ChronologueMode.ts
             // ============================================================================
-            
-            // Set up Gossamer event listeners AFTER everything is rendered
-            if (this.currentMode === 'gossamer') {
-                const svg = container.querySelector('.radial-timeline-svg') as SVGSVGElement;
-                if (svg) {
-                    // Use DOUBLE requestAnimationFrame to ensure DOM is fully painted
-                    let gossamerOuterRafId: number | null = null;
-                    let gossamerInnerRafId: number | null = null;
-                    gossamerOuterRafId = window.requestAnimationFrame(() => {
-                        gossamerInnerRafId = window.requestAnimationFrame(() => {
-                            this.setupGossamerEventListeners(svg);
-                            gossamerOuterRafId = null;
-                            gossamerInnerRafId = null;
-                        });
-                    });
-                    
-                    // Register cleanup for gossamer RAF IDs
-                    this.renderScope.register(() => {
-                        if (gossamerOuterRafId !== null) window.cancelAnimationFrame(gossamerOuterRafId);
-                        if (gossamerInnerRafId !== null) window.cancelAnimationFrame(gossamerInnerRafId);
-                    });
-                }
-            }
             
         } catch (error) {
             console.error("Error rendering timeline:", error);
@@ -4255,35 +4223,6 @@ export class RadialTimelineView extends ItemView {
             return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(parsed));
         } catch {
             return t('ui.timeLineView.recently');
-        }
-    }
-
-    /**
-     * Remove all Gossamer-specific event listeners and restore normal mode.
-     * Public: invoked by GossamerCommands during the non-ModeManager exit path.
-     */
-    public removeGossamerEventListeners(svg: SVGSVGElement): void {
-        this.gossamerEventHandlers.forEach((handler, key) => {
-            const [eventType] = key.split('::');
-            // All handlers recorded here were attached to the SVG root via delegation
-            svg.removeEventListener(eventType, handler);
-        });
-        this.gossamerEventHandlers.clear();
-    }
-    
-    /**
-     * Setup Gossamer-specific event listeners
-     * These are simpler and don't have conditionals - just Plot slice and dot interactions.
-     * Public: invoked by GossamerCommands during the non-ModeManager enter path.
-     */
-    public setupGossamerEventListeners(svg: SVGSVGElement): void {
-        // Clear any existing Gossamer handlers first
-        this.removeGossamerEventListeners(svg);
-        
-        // Use ModeInteractionController system
-        if (this.interactionController) {
-            const modeDef = getModeDefinition(TimelineMode.GOSSAMER);
-            void this.interactionController.setupMode(modeDef, svg);
         }
     }
 }

@@ -3,19 +3,28 @@ import { describe, expect, it } from 'vitest';
 import type { App, TFile } from 'obsidian';
 import { updateSceneWordCounts } from './manuscript';
 
-function makeApp(frontmatterByPath: Record<string, Record<string, unknown>>): App {
+function makeApp(frontmatterByPath: Record<string, Record<string, unknown>>, writes: string[] = []): App {
     return {
         fileManager: {
             processFrontMatter: async (file: TFile, cb: (fm: Record<string, unknown>) => void) => {
                 const fm = frontmatterByPath[file.path] ?? {};
                 frontmatterByPath[file.path] = fm;
                 cb(fm);
+                writes.push(file.path);
             }
         }
     } as unknown as App;
 }
 
 describe('updateSceneWordCounts', () => {
+    it('skips an unchanged scene count, including a custom field casing', async () => {
+        const file = makeFile('Story/1 Scene.md');
+        const writes: string[] = [];
+        const app = makeApp({ [file.path]: { Class: 'Scene', words: 22 } }, writes);
+        expect(await updateSceneWordCounts(app, [file], [{ title: 'scene', bodyText: '', wordCount: 22 }])).toBe(0);
+        expect(writes).toEqual([]);
+    });
+
     it('updates scene notes and skips matter/beat classes without deleting fields', async () => {
         const matterFile = makeFile('Story/0.01 Front Matter.md');
         const sceneFile = makeFile('Story/1 Scene.md');

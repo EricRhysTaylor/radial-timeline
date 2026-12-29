@@ -26,7 +26,7 @@ import { AprStyleService } from '../../services/apr/AprStyleService';
 import { getTeaserThresholds, getTeaserRevealLevel, teaserLevelToRevealOptions, TEASER_LEVEL_INFO } from '../../renderer/apr/AprConstants';
 import { createAprSVG } from '../../renderer/apr/AprRenderer';
 import { DEFAULT_REPORT_ID } from '../../utils/aprPaths';
-import { resolveBookTitle } from '../../renderer/apr/aprHelpers';
+import { missingReportBook, resolveBookTitle } from '../../renderer/apr/aprHelpers';
 import type { TimelineItem } from '../../types/timeline';
 import { DEFAULT_STYLE_ID, buildNewCampaign } from '../../authorProgress/authorProgressConfig';
 import { aprReportLabel, aprStyleLabel } from '../../authorProgress/aprLabels';
@@ -354,6 +354,8 @@ function renderActiveReportWorkbench(
     context: ReportWorkbenchContext
 ): void {
     const { app, plugin, service, styleService, rerender, onRedraw, updateActiveTabIcon } = context;
+    const books = plugin.settings.books;
+    const unavailable = missingReportBook(campaign, books);
     const isDefault = campaign.id === DEFAULT_REPORT_ID;
     const label = aprReportLabel(campaign);
     const needsRefresh = service.campaignNeedsRefresh(campaign);
@@ -380,7 +382,7 @@ function renderActiveReportWorkbench(
     titleGroup.createSpan({ cls: 'ert-apr-reportHero__title', text: label });
     titleGroup.createSpan({
         cls: 'ert-apr-reportHero__pill',
-        text: resolveBookTitle(campaign, plugin.settings.books, plugin.getActiveBookTitle())
+        text: unavailable ? t('ui.campaignManagerSection.unavailableBook') : resolveBookTitle(campaign, books, plugin.getActiveBookTitle())
     });
 
     const statusPill = titleGroup.createSpan({
@@ -516,7 +518,7 @@ function renderActiveReportWorkbench(
     });
 
     // Load scenes once for this report; reused across live style/teaser redraws.
-    const scenesReady = service.loadReportScenes(campaign);
+    const scenesReady = unavailable ? null : service.loadReportScenes(campaign);
     const destination = aprDelivery(plugin.settings, campaign);
     let sendButton: ButtonComponent | undefined;
     let previewFingerprint: string | undefined;
@@ -525,6 +527,11 @@ function renderActiveReportWorkbench(
         const run = ++previewRun;
         previewFingerprint = undefined;
         sendButton?.setDisabled(true);
+        if (!scenesReady) {
+            previewContainer.empty();
+            previewContainer.createDiv({ cls: 'ert-apr-preview-error', text: t('ui.authorProgressCampaignService.chooseReportBook') });
+            return;
+        }
         void renderReportPreview(previewContainer, service, campaign, scenesReady, () => run === previewRun, (pct, fingerprint) => {
             previewFingerprint = fingerprint;
             sendButton?.setDisabled(destination.kind !== 'community' || !fingerprint);
@@ -538,18 +545,21 @@ function renderActiveReportWorkbench(
     // ─────────────────────────────────────────────────────────────────────────
     // SUB-TAB 1: DELIVERY & SCHEDULE
     // ─────────────────────────────────────────────────────────────────────────
-    const books = plugin.settings.books;
     const activeLabel = getActiveBook(plugin.settings)?.title?.trim() || t('ui.campaignManagerSection.untitled');
 
-    if (books.length > 1) {
+    if (books.length > 1 || unavailable) {
         const bookSetting = new Setting(deliveryPanel)
             .setName(t('ui.campaignManagerSection.bookName'))
             .setDesc(t('ui.campaignManagerSection.bookDesc'));
 
         const bookDropdown = new DropdownComponent(bookSetting.controlEl);
         bookDropdown.selectEl.addClass('ert-input', 'ert-input--lg');
+        if (unavailable && campaign.targetBookId) {
+            bookDropdown.addOption(campaign.targetBookId, t('ui.campaignManagerSection.unavailableBook'));
+        }
         bookDropdown.addOption('', t('ui.campaignManagerSection.activeBookOption', { title: activeLabel }));
         for (const book of books) {
+            if (unavailable && book.id === campaign.targetBookId) continue;
             bookDropdown.addOption(book.id, book.title?.trim() || t('ui.campaignManagerSection.untitled'));
         }
         bookDropdown.setValue(campaign.targetBookId ?? ''); // SAFE: the empty option is 'follow the active book'
@@ -947,6 +957,10 @@ function renderActiveReportWorkbench(
             }
             hasRenderedStages = true;
             const run = ++stagesRun;
+            if (!scenesReady) {
+                svgPreviewRow.setText(t('ui.authorProgressCampaignService.chooseReportBook'));
+                return;
+            }
             void renderTeaserStagesPreviews(svgPreviewRow, plugin, campaign, scenesReady, save, () => run === stagesRun);
         };
         ensureTeaserStagesRendered = () => {

@@ -58,7 +58,9 @@ export function stringifyYaml(obj: unknown): string {
   // the flat form below would print it as "[object Object]".
   const nested = (value: unknown): boolean => typeof value === 'object' && value !== null
     && (!Array.isArray(value) || value.some(item => typeof item === 'object' && item !== null));
-  if (Object.values(obj as Record<string, unknown>).some(nested)) return stringify(obj);
+  // Bare wikilinks become nested arrays in YAML. Preserve Obsidian's quoting.
+  if (Object.values(obj as Record<string, unknown>).some(value => nested(value)
+    || (Array.isArray(value) && value.some(item => typeof item === 'string' && item.startsWith('[['))))) return stringify(obj);
   const lines: string[] = [];
   for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
     if (Array.isArray(v)) {

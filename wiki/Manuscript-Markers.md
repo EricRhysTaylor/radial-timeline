@@ -36,6 +36,12 @@ With a note open that is not a scene, **This scene** reads "Open a scene to add 
 <p align="center"><img src="images/release-8-9-markers-light.webp" alt="A Study in Scarlet in the light Markers sidebar, with the blood-test note linked to The Conclusion and Watson's note still unlinked" width="346"> <img src="images/release-8-9-markers-dark.webp" alt="A Study in Scarlet in the dark Markers sidebar, with a solid connector for the linked marker and a dashed connector for the unlinked one" width="346"></p>
 <p align="center"><sub>The Markers sidebar in the light and dark themes: one marker linked to the scene where it pays off, one still open</sub></p>
 
+## Create a private revision task
+
+With Editorialist enabled, open a marker for a scene in the active book. Choose **Create private task in Editorialist**, write a reminder and choose **Create task**. For example, “Check when Helen first mentions the disguise.” Find the reminder in **Pending edits** in Editorialist.
+
+The task contains your reminder, the book folder and the scene and marker IDs. The captured passage and your marker note stay in Radial Timeline. If the action is missing, check that the scene still exists and that Editorialist supports private tasks.
+
 ## Link a marker to the scene where it pays off
 
 1.  Click **Link scene…** on the marker's card.

@@ -49,7 +49,7 @@ export function computeRingGeometry(params: {
     ringWidths = Array.from({ length: numRings }, (_, i) => initialRingWidth * Math.pow(reductionFactor, i));
   }
 
-  const ringStartRadii = ringWidths.reduce((acc, width, i) => {
+  const ringStartRadii = ringWidths.reduce((acc, _width, i) => {
     const previousRadius = i === 0 ? innerRadius : acc[i - 1] + ringWidths[i - 1];
     acc.push(i === numRings - 1 ? previousRadius + outerRingInset : previousRadius);
     return acc;

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Prepares a fresh (remote) checkout so `npm run gates` can pass:
+# Prepares a fresh (remote) checkout so `CI=true npm run gates` can pass:
 #   - installs pinned dependencies (incl. the TypeScript version in package.json)
 #   - generates the gitignored styles.css build artifact the CSS gate reads
 # Without this, a fresh clone fails gates on a missing styles.css and a

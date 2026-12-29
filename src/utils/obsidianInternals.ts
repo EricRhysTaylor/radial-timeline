@@ -35,6 +35,14 @@ export function executeCommandById(app: App, commandId: string): boolean {
     return true;
 }
 
+/** Hand a vault file to the device: an iPad offers the apps that open it, such as Word. False when Obsidian can't. */
+export async function openWithDeviceApp(app: App, vaultPath: string): Promise<boolean> {
+    const host = app as unknown as { openWithDefaultApp?: (path: string) => Promise<void> }; // SAFE: opening a file outside Obsidian is not in its public typings; this is the one cast for it
+    if (!host.openWithDefaultApp) return false;
+    await host.openWithDefaultApp(vaultPath);
+    return true;
+}
+
 /** Whether this version of Obsidian has a command. */
 export function hasCommand(app: App, commandId: string): boolean {
     const commands = (app as unknown as { commands?: CommandManager }).commands; // SAFE: the command manager is not in Obsidian's public typings; this is the one cast for it

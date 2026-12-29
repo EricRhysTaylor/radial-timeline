@@ -159,10 +159,12 @@ afterEach(() => {
 });
 
 describe('turning hover help on', () => {
-    it('is the first thing the plugin does when it loads', () => {
+    it('is the first thing the plugin does when it loads, unless it stops at a phone', () => {
         // Off, the writers start nothing. If this call went missing, no hover help would show anywhere.
+        // Only the phone check may come first: a phone gets a message and no hover help.
         const main = readFileSync(new URL('../main.ts', import.meta.url), 'utf8');
-        expect(main).toMatch(/async onload\(\) \{\n(\s*\/\/[^\n]*\n)*\s*startHoverHelp\(\);/);
+        const phoneCheck = /\s*this\.onPhone = isPhoneScreen\(\);\n\s*if \(this\.onPhone\) \{\n\s*startOnPhone\(this\);\n\s*return;\n\s*\}\n/;
+        expect(main).toMatch(new RegExp(`async onload\\(\\) \\{\\n${phoneCheck.source}(\\s*\\/\\/[^\\n]*\\n)*\\s*startHoverHelp\\(\\);`));
     });
 
     it('starts nothing until then', () => {

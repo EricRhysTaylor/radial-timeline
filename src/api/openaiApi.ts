@@ -615,7 +615,8 @@ export async function callOpenAiResponsesApi(
     cacheBreakpoint?: boolean,
     promptCacheKey?: string,
     internalAdapterAccess?: boolean,
-    requestControl?: AIRequestControl
+    requestControl?: AIRequestControl,
+    reasoningEffort?: 'high'
 ): Promise<OpenAiApiResponse> {
     warnLegacyAccess('openaiApi.callOpenAiResponsesApi', internalAdapterAccess);
     const apiUrl = normalizeBaseUrl(undefined, '/responses');
@@ -645,6 +646,7 @@ export async function callOpenAiResponsesApi(
         // 1.25× input — the whole prompt of every one-off call (Pulse,
         // onboarding), a cache nothing ever reads.
         prompt_cache_options: { mode: 'explicit' };
+        reasoning?: { effort: 'high' };
         max_output_tokens?: number;
         text?: { format: OpenAiResponsesTextFormat };
         temperature?: number;
@@ -659,6 +661,7 @@ export async function callOpenAiResponsesApi(
     };
     const adapterNotes: string[] = [];
 
+    if (reasoningEffort) requestBody.reasoning = { effort: reasoningEffort };
     if (maxTokens !== null) {
         requestBody.max_output_tokens = maxTokens;
     }

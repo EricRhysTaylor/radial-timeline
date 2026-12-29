@@ -461,7 +461,7 @@ export class GossamerScoreModal extends Modal {
     this.buildEntries();
 
     // Render each beat entry
-    this.entries.forEach((entry, index) => {
+    this.entries.forEach((entry) => {
       const entryDiv = scoresContainer.createDiv('ert-gossamer-score-entry');
 
       // First row: Beat title, justification, and new score input

@@ -170,12 +170,35 @@ function stripTaskListMarkers(content: string): string {
 // within a line (display math opening a line is already masked), then inline
 // `$…$` by Pandoc's rule (no space inside either `$`, an unescaped opener, no
 // digit after the closer), so a price such as `$5` is not read as math.
-const INLINE_CODE_MATH_OR_HIGHLIGHT = /(`+)[^\n]*?\1|(\$\$[^\n]*?\$\$|(?<!\\)\$[^\s$](?:[^\n$]*?[^\s$\\])?\$(?!\d))|(^|[^=])==(?![\s=])([^\n]*?[^\s=])==(?!=)/gm;
+const INLINE_CODE_MATH_OR_HIGHLIGHT = /(`+)[^\n]*?\1|(\$\$[^\n]*?\$\$|\$[^\s$](?:[^\n$]*?[^\s$\\])?\$(?!\d))|(^|[^=])==(?![\s=])([^\n]*?[^\s=])==(?!=)/gm;
 const HIGHLIGHT_COLOR = /^[\u{1F534}\u{1F535}\u{1F7E0}-\u{1F7E3}]/u;
 
 function stripHighlightMarks(content: string): string {
-    return content.replace(INLINE_CODE_MATH_OR_HIGHLIGHT, (match: string, code: string | undefined, math: string | undefined, before: string, words: string) =>
-        code || math ? match : before + words.replace(HIGHLIGHT_COLOR, ''));
+    const tokens = new RegExp(INLINE_CODE_MATH_OR_HIGHLIGHT);
+    let result = '';
+    let start = 0;
+    for (let match = tokens.exec(content); match; match = tokens.exec(content)) {
+        const [, code, math] = match;
+        if (code) continue;
+        if (math) {
+            if (math.startsWith('$$') || content[match.index - 1] !== '\\') continue;
+            // The escaped dollar can also be the character before a highlight.
+            // Retry that alternative here instead of consuming the first equals sign.
+            const adjacent = /\$==(?![\s=])([^\n]*?[^\s=])==(?!=)/y;
+            adjacent.lastIndex = match.index;
+            const highlight = adjacent.exec(content);
+            tokens.lastIndex = highlight ? adjacent.lastIndex : match.index + 1;
+            if (highlight) {
+                result += content.slice(start, match.index + 1) + highlight[1].replace(HIGHLIGHT_COLOR, '');
+                start = tokens.lastIndex;
+            }
+            continue;
+        }
+        const [token, , , before, words] = match;
+        result += content.slice(start, match.index) + before + words.replace(HIGHLIGHT_COLOR, '');
+        start = match.index + token.length;
+    }
+    return result + content.slice(start);
 }
 
 // ── Protected-segment masking ────────────────────────────────────────────────

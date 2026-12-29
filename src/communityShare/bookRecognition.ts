@@ -34,8 +34,9 @@ import { t } from '../i18n';
 import { CommunityShareError, assertStillSendable, postCommunityFunction, requireActiveConnection, syncCommunityProjects, timelineScanHold } from './communityShareClient';
 import { COMMUNITY_UUID_RE } from './communityShareSettings';
 import { communityBookKeys, rememberCommunityBookKey } from './bookKeys';
-import { clearTitleChange, pluginBookTitle, requestTitleChange } from './bookTitle';
-import { bookDisconnectedNote } from './sharingWords';
+import { bookIfUnchanged, clearTitleChange, connectionIdNow, pluginBookTitle, requestTitleChange, type LabelChoice } from './bookTitle';
+import { readerName } from './publicLabel';
+import { bookDisconnectedNote, labelledBookDisconnectedNote } from './sharingWords';
 import { bestMatchPerCard, bookCheckRequests, vaultBookSceneIds } from './pickVault';
 
 export interface BookMatch {
@@ -259,7 +260,7 @@ export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMa
         if (!book) throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
         // Disconnect can land while the answer is out: the link is saved, nothing more is sent.
         assertStillSendable(plugin, connection, true, true);
-        await syncCommunityProjects(plugin);
+        await syncCommunityProjects(plugin, { connectionId });
         return { title: match.title };
     } catch (syncError) {
         return { title: match.title, syncError };
@@ -270,18 +271,26 @@ export async function answerSameBook(plugin: RadialTimelinePlugin, match: BookMa
  * Send this vault's public name for a book to Community, by book key. The
  * author asks for it in Settings → Publish when Community shows another name.
  * `shown` is the name on the Send button: a name changed since is refused.
+ * `overLabel` is what the author saw when that name is the Title an old Public
+ * label is kept in front of.
  */
-export async function sendPublicTitle(plugin: RadialTimelinePlugin, bookId: string, shown: string): Promise<void> {
+export async function sendPublicTitle(plugin: RadialTimelinePlugin, bookId: string, shown: string, overLabel?: LabelChoice): Promise<void> {
+    // Taken at the click: this send may wait behind another, and the connection can change meanwhile.
+    const connectionId = overLabel?.connectionId === undefined ? connectionIdNow(plugin) : overLabel.connectionId;
     const book = plugin.settings.books?.find(candidate => candidate.id === bookId);
-    const title = book && pluginBookTitle(plugin, book);
-    if (!book || title !== shown || openBookMatchFor(plugin, bookId)) {
+    const title = overLabel ? await bookIfUnchanged(plugin, overLabel) && readerName(overLabel.title) : book && pluginBookTitle(plugin, book);
+    if (!book || !title || title !== shown || openBookMatchFor(plugin, bookId)) {
         throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
     }
-    requestTitleChange(plugin, book, title);
-    const answer = await syncCommunityProjects(plugin);
+    if (!overLabel) requestTitleChange(plugin, book, title);
+    const answer = await syncCommunityProjects(plugin, { connectionId, ...(overLabel ? { titleOverLabel: overLabel, ...(overLabel.asNewBook ? { shareAsNewBookKey: bookId } : {}) } : {}) });
     // The answer names books by this vault's own ids (syncCommunityProjects).
     const disconnected = answer.disconnected?.find(row => row.book_key === bookId);
-    if (disconnected) throw new CommunityShareError('book_disconnected', bookDisconnectedNote(disconnected.at));
+    if (disconnected) {
+        // After Use as Title the label is the Title: its Send is gone, and Keep timeline updated can send the book.
+        const sendIsThere = overLabel && overLabel.title !== overLabel.label;
+        throw new CommunityShareError('book_disconnected', (sendIsThere ? labelledBookDisconnectedNote : bookDisconnectedNote)(disconnected.at));
+    }
     if (!answer.projects.some(project => project.book_key === bookId && project.title === title)) {
         throw new CommunityShareError('title_not_synced', t('ui.communityShareSection.titleNotSynced'));
     }

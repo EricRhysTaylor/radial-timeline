@@ -14,33 +14,34 @@ To browse alphabetically, leave the search box empty and scroll to **Radial Time
 3. **[Book renumber scene and beat notes](Settings-Advanced)**: renames scene and beat notes so their numbers run 1, 2, 3 in book order.
 4. **[Canvas convert cards to scenes or sketches](#canvas-convert-cards-to-scenes-or-sketches)**
 5. **[Canvas create subplot branches](#canvas-create-subplot-branches)**
-6. **[Date audit](#date-audit)**
-7. **[Date scaffold](#date-scaffold)**
-8. **[Edit scene time](Scene-Time#edit-scene-time)**
-9. **[Export to PDF, Word, Markdown](Manuscript-Export)** ← standalone guide
-10. **[Gossamer analysis](#gossamer-analysis)**
-11. **[Gossamer score manager](#gossamer-score-manager)**
-12. **[Inquiry ask all questions](#inquiry-ask-all-questions)**
-13. **Inquiry open**: opens the [Inquiry View](Inquiry).
-14. **[Manuscript import](#onboard-manuscript)**
-15. **[Marker add](Manuscript-Markers)**: adds a marker to the scene you're editing.
-16. **[Markers open](Manuscript-Markers)**: opens the Markers sidebar.
-17. **[Note create](#create-note)**
-18. **[Planetary time calculator](#planetary-time-calculator)**
-19. **[Runtime estimator](#runtime-estimator)**
-20. **[Scene promote note](#scene-promote-note)**
-21. **[Scene pulse analysis (manuscript order)](#scene-pulse-analysis-manuscript-order)**
-22. **[Scene pulse analysis (subplot order)](#scene-pulse-analysis-subplot-order)**
-23. **[Scene time assignment](Scene-Time)** ← standalone guide
-24. **[Subplot manager](#manage-subplots)**
-25. **[Summary scene refresh](#summary-refresh)**
-26. **Timeline open**: opens the [Radial Timeline View](Radial-Timeline-View).
-27. **[Timeline search](#search-timeline)**
-28. **[Timetable open](#timetable-open)**
-29. **[Timetable reset columns to recommended](#timetable-reset-columns-to-recommended)**
-30. **[Timetable restore a Radial Timetable view](#timetable-restore-a-radial-timetable-view)**
-31. **[Welcome screen](#welcome-screen)**
-32. **[Writing Studio open](Writing-Studio)** ← standalone guide
+6. **[Cast audit](#cast-audit)**
+7. **[Date audit](#date-audit)**
+8. **[Date scaffold](#date-scaffold)**
+9. **[Edit scene time](Scene-Time#edit-scene-time)**
+10. **[Export to PDF, Word, Markdown](Manuscript-Export)** ← standalone guide
+11. **[Gossamer analysis](#gossamer-analysis)**
+12. **[Gossamer score manager](#gossamer-score-manager)**
+13. **[Inquiry ask all questions](#inquiry-ask-all-questions)**
+14. **Inquiry open**: opens the [Inquiry View](Inquiry).
+15. **[Manuscript import](#onboard-manuscript)**
+16. **[Marker add](Manuscript-Markers)**: adds a marker to the scene you're editing.
+17. **[Markers open](Manuscript-Markers)**: opens the Markers sidebar.
+18. **[Note create](#create-note)**
+19. **[Planetary time calculator](#planetary-time-calculator)**
+20. **[Runtime estimator](#runtime-estimator)**
+21. **[Scene promote note](#scene-promote-note)**
+22. **[Scene pulse analysis (manuscript order)](#scene-pulse-analysis-manuscript-order)**
+23. **[Scene pulse analysis (subplot order)](#scene-pulse-analysis-subplot-order)**
+24. **[Scene time assignment](Scene-Time)** ← standalone guide
+25. **[Subplot manager](#manage-subplots)**
+26. **[Summary scene refresh](#summary-refresh)**
+27. **Timeline open**: opens the [Radial Timeline View](Radial-Timeline-View).
+28. **[Timeline search](#search-timeline)**
+29. **[Timetable open](#timetable-open)**
+30. **[Timetable reset columns to recommended](#timetable-reset-columns-to-recommended)**
+31. **[Timetable restore a Radial Timetable view](#timetable-restore-a-radial-timetable-view)**
+32. **[Welcome screen](#welcome-screen)**
+33. **[Writing Studio open](Writing-Studio)** ← standalone guide
 
 ## Conditional Visibility
 
@@ -132,7 +133,7 @@ Opens **Date Audit**. It lists the scenes whose `When` date needs a look.
 
 A scene with no `When` is counted in the header and is never a problem. You can audit a book that is only partly dated.
 
-**The AI scan is optional.** It reads each scene's text and checks the date against the wording: "the next morning", a memory, a flashback. Choose **Scenes that need a look** or **Whole book**, then click **Run AI scan**. **Stop scan** ends it and keeps nothing from it. It uses the AI provider in [Settings](Settings).
+**The AI scan is optional.** It reads each scene's text and checks the date against the wording: "the next morning", a memory, a flashback. Choose **Scenes that need a look** or **Whole book**, then click **Check dates with AI**. **Stop scan** ends it and keeps nothing from it. It uses the AI provider in [Settings](Settings). With Anthropic and Auto, the scan uses Claude Haiku 5.5. A model you pin takes priority.
 
 **Accept dates one scene at a time.** Open a scene's row to see what was found and the words it was found in. If the row has a suggested date, click **Use this date**. **Open scene** opens the note.
 
@@ -164,7 +165,7 @@ Related: [Narrative Mode](Narrative-Mode).
 <a name="summary-refresh"></a>
 ## Summary scene refresh
 
-Regenerates scene summaries with AI.
+Regenerates scene summaries with AI. With Anthropic and Auto, Claude Haiku 5.5 writes both the Summary and the optional Synopsis. The word target guides the model and the saved text can vary in length.
 
 Writes:
 
@@ -193,7 +194,7 @@ Related: [How to → Search](How-to#search).
 <a name="gossamer-analysis"></a>
 ## Gossamer analysis
 
-Runs the built-in AI scoring workflow for the active Gossamer signal. Appears only when AI features are on; to score by hand, use [Gossamer score manager](#gossamer-score-manager).
+Click **Run Gossamer** to score the active signal with AI. Appears only when AI features are on; to score by hand, use [Gossamer score manager](#gossamer-score-manager).
 
 Works against the active beat system and the active signal — Momentum, Tension, Activity, or Interiority. AI scores the supplied manuscript material independently of your visual Momentum ranges.
 
@@ -204,7 +205,7 @@ Related: [Gossamer Mode → AI Analysis](Gossamer-Mode#ai-analysis).
 <a name="runtime-estimator"></a>
 ## Runtime estimator
 
-Opens the runtime estimation panel.
+Opens the runtime estimation panel. With Anthropic and Auto, AI estimates for novels, audiobooks and screenplays use Claude Haiku 5.5.
 
 <p align="center"><img src="images/panel-runtime-estimator.png" alt="Runtime estimator panel" width="520"></p>
 
@@ -303,6 +304,10 @@ Related: [AI Pulse Triplet Analysis](AI-Pulse-Analysis), [Summary scene refresh]
 **Radial Timeline: Scene promote note** reviews a sketch or unclassified note for conversion to a scene, preserving its text and existing properties. See [Promoting notes](Timetable#promote-a-note-to-a-scene).
 
 ---
+
+## Cast audit
+
+**Radial Timeline: Cast audit** compares character names, aliases and linked notes from the active book. The audit is read-only and makes no AI requests. See [Review cast](Onboard-Existing-Manuscript#review-cast).
 
 ## Canvas create subplot branches
 

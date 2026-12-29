@@ -11,7 +11,7 @@ describe('Subplot drag feedback', () => {
             ['cursor', 'fill', 'fill-opacity']).won;
         expect(paint().cursor).toBe('grab');
         expect(paint('rt-dragging-subplot')).toEqual({
-            cursor: 'grabbing', fill: 'var(--rt-membership-color, var(--interactive-accent))', 'fill-opacity': '1'
+            cursor: 'grabbing', fill: 'var(--rt-membership-color, var(--rt-drag-stroke-color, var(--interactive-accent)))', 'fill-opacity': '1'
         });
     });
 
@@ -22,6 +22,9 @@ describe('Subplot drag feedback', () => {
         expect(paint('rt-dragging-outer')).toEqual({
             cursor: 'grabbing', fill: 'var(--rt-drag-stroke-color, var(--interactive-accent, var(--rt-accent-fallback)))'
         });
+        const crossing = cascade([wheel('narrative', 'rt-dragging-outer', 'rt-dragging-subplot'),
+            outer, node('path', 'rt-scene-path')], ['fill']).won;
+        expect(crossing.fill).toBe('var(--rt-membership-color, var(--rt-drag-stroke-color, var(--interactive-accent)))');
         expect(paint('').cursor).toBe('grab');
     });
 

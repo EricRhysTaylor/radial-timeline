@@ -386,6 +386,7 @@ export interface EvidenceDocument {
 }
 
 export interface AIRequestControl {
+    recordLocalTokens?: ReturnType<typeof import('./localLlm/tokenReport').beginTokenReport>;
     /** Credential resolved once for this authorized run; never included in a provider payload or log. */
     credential?: string;
     assertActive: () => void;
@@ -408,6 +409,7 @@ export interface GenerateTextRequest {
     temperature?: number;
     topP?: number;
     thinkingBudgetTokens?: number;
+    reasoningEffort?: 'high';
     citationsEnabled?: boolean;
     evidenceDocuments?: EvidenceDocument[];
     /** Skip provider-level prompt/context reuse when the adapter supports it. */
@@ -583,6 +585,7 @@ export interface AIRunPreparedEstimate {
     topP?: number;
     jsonStrict: boolean;
     thinkingBudgetTokens?: number;
+    reasoningEffort?: 'high';
     citationsEnabled?: boolean;
     retryPolicy: {
         maxAttempts: number;

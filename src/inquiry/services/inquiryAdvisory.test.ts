@@ -78,7 +78,7 @@ describe('computeInquiryAdvisoryContext', () => {
             scopeLabel: 'B1',
             resolvedEngine: buildResolvedEngine(currentModel, 'Ollama'),
             currentModel,
-            models: [currentModel, getModel('gemini-4-carbon')],
+            models: [currentModel, getModel('gemini-4-carbon'), getModel('gemini-4-hydrogen')],
             estimatedInputTokens: 12000,
             corpusFingerprint: 'fp-reuse',
             corpusFingerprintReused: true,
@@ -88,6 +88,7 @@ describe('computeInquiryAdvisoryContext', () => {
         expect(advisory).not.toBeNull();
         expect(advisory?.recommendation.reasonCode).toBe('cost_reuse_preferred');
         expect(advisory?.recommendation.provider).toBe('google');
+        expect(advisory?.recommendation.modelId).toBe('gemini-4-hydrogen');
         expect(advisory?.recommendation.options).toHaveLength(1);
     });
 
@@ -110,7 +111,7 @@ describe('computeInquiryAdvisoryContext', () => {
             expect(computeInquiryAdvisoryContext({ ...base, models: [currentModel, getModel(geminiId)] })).toBeNull();
         }
         // A model that still reuses the corpus is recommended as before.
-        const withClaude = computeInquiryAdvisoryContext({ ...base, models: [currentModel, getModel('gemini-4-carbon'), getModel('claude-opus-5-5')] });
+        const withClaude = computeInquiryAdvisoryContext({ ...base, models: [currentModel, getModel('gemini-4-carbon'), getModel('claude-opus-5-6')] });
         expect(withClaude?.recommendation.reasonCode).toBe('cost_reuse_preferred');
         expect(withClaude?.recommendation.options.map(option => option.provider)).toEqual(['anthropic']);
     });
@@ -122,7 +123,7 @@ describe('computeInquiryAdvisoryContext', () => {
             scopeLabel: 'B1',
             resolvedEngine: buildResolvedEngine(currentModel, 'Google'),
             currentModel,
-            models: [currentModel, getModel('claude-opus-5-5')],
+            models: [currentModel, getModel('claude-opus-5-6')],
             estimatedInputTokens: 12000,
             corpusFingerprint: 'fp-reuse-gemini',
             corpusFingerprintReused: true,
@@ -151,7 +152,7 @@ describe('computeInquiryAdvisoryContext', () => {
             scopeLabel: 'B1',
             resolvedEngine: buildResolvedEngine(currentModel, 'OpenAI'),
             currentModel,
-            models: [currentModel, getModel('gemini-4-carbon')],
+            models: [currentModel, getModel('gemini-4-carbon'), getModel('gemini-4-hydrogen')],
             estimatedInputTokens: 10000,
             corpusFingerprint: 'fp-precision',
             corpusFingerprintReused: false,
@@ -162,6 +163,7 @@ describe('computeInquiryAdvisoryContext', () => {
         expect(advisory).not.toBeNull();
         expect(advisory?.recommendation.reasonCode).toBe('precision_analysis_preferred');
         expect(advisory?.recommendation.provider).toBe('google');
+        expect(advisory?.recommendation.modelId).toBe('gemini-4-hydrogen');
         expect(advisory?.recommendation.options).toHaveLength(1);
     });
 

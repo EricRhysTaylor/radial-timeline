@@ -14,15 +14,23 @@ describe('Title space within an act', () => {
         const svg = { getScreenCTM: () => ({ a: 0.3, b: 0.4 }) } as unknown as SVGSVGElement;
         expect(wheelScale(svg)).toBeCloseTo(0.5);
         expect(titleDetail(50, 9, 1)).toBe('normal');
-        expect(titleDetail(50, 9, wheelScale(svg))).toBe('compact');
+        expect(titleDetail(50, 9, wheelScale(svg))).toBe('normal');
         expect(titleDetail(50, 9, 0.13)).toBe('overview');
         expect(titleDetail(24, 9, 2)).toBe('compact');
         expect(titleDetail(10, 9, 2)).toBe('overview');
     });
 
-    it('gradually fades borders between 28 and 7 screen pixels', () => {
+    it('shows Odyssey titles across both Narrative acts and Chronologue at full tablet width', () => {
+        for (const arc of [47, 43, 51]) {
+            expect(titleDetail(arc, 8.9, 0.542)).toBe('normal');
+            expect(titleDetail(arc, 8.9, 0.31)).toBe('compact');
+        }
+        expect(titleDetail(4.6, 8.9, 0.542)).toBe('overview');
+    });
+
+    it('gradually fades borders between 22 and 7 screen pixels', () => {
         const opacity = (px: number) => dividerOpacity(titleCapacity(60, 9, px / 60));
-        expect(opacity(28)).toBe(1);
+        expect(opacity(22)).toBe(1);
         expect(opacity(21)).toBeGreaterThan(opacity(14));
         expect(opacity(14)).toBeGreaterThan(0);
         expect(opacity(7)).toBe(0);
@@ -81,7 +89,7 @@ describe('Resizing a mounted wheel', () => {
         expect(edges).toEqual([600]);
     });
 
-    it.each(['narrative', 'gossamer'])('uses resting arcs and restores only the matching act in %s', mode => {
+    it.each(['narrative', 'chronologue', 'gossamer'])('uses resting arcs and restores only the matching act in %s', mode => {
         const cells = [60, 125, 100, 105].map((arc, i) => ({
             dataset: { act: String(i >> 1), ring: i % 2 ? '0' : '1', innerR: 660, outerR: 700,
                 startAngleRaw: 0, endAngleRaw: arc / 700, titleInset: 0 } as Record<string, string | number>,
@@ -99,8 +107,8 @@ describe('Resizing a mounted wheel', () => {
         const levels = () => cells.map(c => c.dataset.ertDetail);
         expect(levels()).toEqual([undefined, undefined, undefined, undefined]);
         cells[0].dataset.endAngleRaw = 1; // A displaced scene must not affect the measurements.
-        expect(resize(0.4)).toBe(true);
-        expect(levels()).toEqual(['compact', 'compact', undefined, undefined]);
+        expect(resize(0.36)).toBe(true);
+        expect(levels()).toEqual(['compact', mode === 'gossamer' ? 'compact' : undefined, undefined, undefined]);
         expect(resize(0.35)).toBe(false);
         expect(resize(0.1)).toBe(true);
         expect(levels()).toEqual(['overview', 'overview', 'compact', 'compact']);

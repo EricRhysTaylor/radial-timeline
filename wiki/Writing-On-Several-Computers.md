@@ -43,7 +43,9 @@ If the new settings can't be loaded, you see this instead:
 
 Reload Obsidian before you change anything else.
 
-If you change one setting on each computer before Sync catches up, both changes are kept. If you change the same setting on both, the change that arrives through Sync is kept. Radial Timeline first saves a copy of this computer's settings. To go back to it, choose it in **Settings → Advanced → Restore settings**. See [Backups](Backups).
+If you change one setting on each computer before Sync catches up, both changes are kept. If you change the same setting on both, the change that arrives through Sync is kept. Before applying a change, Radial Timeline checks whether the project settings on this computer differ from the last saved copy. To recover a saved version, open **Settings → Advanced → Files & logs → Restore settings** and preview the books in that copy.
+
+These copies include the Heatmap preference. Examples of settings that stay in the vault include AI settings, the AI content logging switch, the Pandoc executable path, Word title-page contact details, Community settings, progress reports and their styles, and writing sessions. If only those settings changed, you may see no new copy. Restore settings cannot recover their earlier values. Keep a [whole-vault backup](Backups) that includes the hidden Obsidian settings folder.
 
 ## Community On Each Computer
 

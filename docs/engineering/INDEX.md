@@ -65,7 +65,7 @@ Location: `docs/engineering/standards/`
   `src/communityShare/communityShareClient.sceneRelease.test.ts`.
 
 - **[fallback-policy.md](standards/fallback-policy.md)**
-  Authoritative no-fallback policy. Hard-fail at boundaries, surface real errors, never silently substitute. Enforced by `scripts/fallback-gate.mjs` and wired into `npm run gates`.
+  Authoritative no-fallback policy. Hard-fail at boundaries, surface real errors, never silently substitute. Enforced by `scripts/fallback-gate.mjs` and wired into `CI=true npm run gates`.
 
 - **[code-standards.md](standards/code-standards.md)**
   Supporting coding standards. Use after `ui-architecture.md` for UI/settings/modal work.

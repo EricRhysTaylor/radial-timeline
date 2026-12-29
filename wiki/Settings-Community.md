@@ -132,4 +132,4 @@ If a computer sends an older timeline before Sync has caught up, Community holds
 
 ## Sharing An APR
 
-From Level 2 upward, an [Author Progress Report](Author-Progress-Report) campaign can send its graphic to Community, where it arrives privately on My Books. See [Send a campaign to Community](Author-Progress-Report#send-a-campaign-to-community).
+From Level 2 upward, an [Author Progress Report](Author-Progress-Report) campaign can send its graphic to Community, where it arrives privately on My Books. See [Send a campaign to Community](Author-Progress-Report#send-a-report-to-community).

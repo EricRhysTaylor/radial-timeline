@@ -4,6 +4,8 @@ import {
     parseReleaseArgs,
     pickDispatchedRun,
     remoteTagCommit,
+    remoteTagObject,
+    repairRefusal,
     runIdFromDispatchOutput,
     startingPoint,
 } from '../scripts/lib/release-decisions.mjs';
@@ -67,6 +69,26 @@ describe('where a release run starts', () => {
     });
 });
 
+describe('repairing a published version', () => {
+    const tag = 'aaaaaaaaaaaaaaaa';
+    const base = { version: '9.2.0', head: tag, localTag: tag, remoteTag: tag, manifestVersion: '9.2.0' };
+
+    it('goes ahead only on the commit the tag names', () => {
+        expect(repairRefusal(base)).toBeNull();
+        expect(repairRefusal({ ...base, head: 'bbbbbbbbbbbbbbbb' })).toMatch(/not at the commit tag 9\.2\.0 names/);
+    });
+
+    it('refuses when the tag is missing, or differs between here and GitHub', () => {
+        expect(repairRefusal({ ...base, remoteTag: null })).toMatch(/not on GitHub/);
+        expect(repairRefusal({ ...base, localTag: null })).toMatch(/not in this checkout/);
+        expect(repairRefusal({ ...base, localTag: 'bbbbbbbbbbbbbbbb', head: 'bbbbbbbbbbbbbbbb' })).toMatch(/on GitHub/);
+    });
+
+    it('refuses a tag whose manifest names another version', () => {
+        expect(repairRefusal({ ...base, manifestVersion: '9.1.0' })).toMatch(/says 9\.1\.0/);
+    });
+});
+
 describe('answers', () => {
     it('counts only "y" as yes', () => {
         expect(isYes('y')).toBe(true);
@@ -81,11 +103,14 @@ describe('tags on GitHub', () => {
     it('reads the commit of an annotated tag from its peeled line', () => {
         const output = 'aaaa111\trefs/tags/9.3.0\nbbbb222\trefs/tags/9.3.0^{}\n';
         expect(remoteTagCommit(output, '9.3.0')).toBe('bbbb222');
+        expect(remoteTagObject(output, '9.3.0')).toBe('aaaa111');
     });
 
     it('reads a lightweight tag, and none when the tag is absent', () => {
         expect(remoteTagCommit('cccc333\trefs/tags/9.3.0\n', '9.3.0')).toBe('cccc333');
+        expect(remoteTagObject('cccc333\trefs/tags/9.3.0\n', '9.3.0')).toBe('cccc333');
         expect(remoteTagCommit('', '9.3.0')).toBeNull();
+        expect(remoteTagObject('', '9.3.0')).toBeNull();
         expect(remoteTagCommit('dddd444\trefs/tags/9.3.01\n', '9.3.0')).toBeNull();
     });
 });

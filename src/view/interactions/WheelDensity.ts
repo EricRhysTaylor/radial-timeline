@@ -23,7 +23,9 @@ interface Section {
 export function titleCapacity(arc: number, character: number, scale: number): number {
     const letters = (arc - TEXTPATH_START_NUDGE_PX - TEXTPATH_START_OFFSET_PX) / character;
     const pixels = arc * scale;
-    return Math.min(letters, pixels / 7);
+    // Keep the seven-pixel overview floor. Four real glyphs can fit in
+    // 22 CSS pixels on a tablet, including the scaled start offset.
+    return Math.min(letters, 1 + (pixels - 7) / 5);
 }
 
 export function titleDetail(arc: number, character: number, scale = 1): Detail {
@@ -221,10 +223,13 @@ export function setWheelDensity(svg: SVGSVGElement, segments: number, initialSca
         for (const [section, width] of characters) {
             const capacity = titleCapacity(section.length / section.groups.length, width, scale);
             capacities.set(section, capacity);
-            if (hasOuterBand && section.ring === outer) limits.set(section.act, capacity);
+            if (hasOuterBand && section.ring === outer && (capacity < 1 || mode === 'gossamer')) {
+                limits.set(section.act, capacity);
+            }
         }
-        // A crowded All Scenes band quiets the subplots in that act too.
-        // Share the continuous fade so their borders don't vanish in one step.
+        // Only a true overview needs the whole act to read as one band.
+        // Compact outer labels must not suppress roomy subplot titles.
+        // Gossamer keeps its existing coordinated score display.
         let changed = false;
         for (const [section, capacity] of capacities) {
             const local = Math.min(capacity, limits.get(section.act) ?? Infinity);

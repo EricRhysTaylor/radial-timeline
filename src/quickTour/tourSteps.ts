@@ -11,6 +11,8 @@ export interface TourStep {
     id: string;
     target: Element;
     body: string;
+    panel?: Element;
+    gestures?: { across: boolean; label: string; hint: string }[];
     keys?: { label: string; hint: string }[];
 }
 
@@ -38,7 +40,8 @@ export function timelineSteps(root: HTMLElement, mode: string, saga: boolean, to
     }
     const steps: TourStep[] = [];
     if (nav) steps.push({
-        id: 'modes', target: nav, body: copy(saga ? 'saga' : touch ? 'tapModes' : 'shortcuts'),
+        id: 'modes', target: nav, body: copy(saga ? 'saga' : touch ? 'tapModes' : 'shortcuts')
+            + (mode === 'gossamer' ? ' ' + copy('gossamerGesture') : ''),
         keys: saga ? undefined : getToggleableModes().map(m => ({
             label: t('timeline.modes.' + m.id + '.name'), hint: copy(m.id + 'Hint')
         }))
@@ -49,13 +52,27 @@ export function timelineSteps(root: HTMLElement, mode: string, saga: boolean, to
         const body = [copy(touch ? 'touchRing' : 'ringHint')];
         if (!touch && mode !== 'chronologue') body.push(copy('shift'));
         if (mode === 'narrative') body.push(copy('characters'));
-        steps.push({ id: 'rings', target: layers, body: body.join(' ') });
+
+        steps.push({ id: 'rings', target: layers, panel: root.querySelectorAll('.ert-timeline-subplot-key')[0], body: body.join(' ') });
     }
     const keys = anchor('.ert-timeline-legend__trigger');
     if (keys && mode !== 'gossamer') steps.push({
-        id: 'keys', target: keys,
+        id: 'keys', target: keys, panel: root.querySelectorAll('.ert-timeline-legend')[0],
         body: copy('keyHint') + (mode === 'chronologue' && !touch ? ' ' + copy('chronoShift') : '')
     });
+    if (scene && !saga && mode !== 'gossamer') {
+        const progress = mode === 'progress';
+        const calendar = mode === 'chronologue';
+        const locked = root.querySelectorAll('svg.radial-timeline-svg:is([data-runtime-view="true"],[data-shift-mode="active"],[data-shift-mode="alien"])').length > 0;
+        const outer = anchor('.rt-scene-group[data-outer-ring="true"][data-item-type="Scene"] .rt-scene-path');
+        const gestures = [];
+        if (!progress) gestures.push({ across: false, label: copy(calendar ? 'dateDrop' : 'orderDrop'),
+            hint: copy(calendar ? 'dateGesture' : 'outerGesture') });
+        if (layers) gestures.push({ across: true, label: copy('subplotDrag'),
+            hint: copy(progress ? 'progressGesture' : 'acrossGesture') });
+        if (gestures.length) steps.push({ id: 'drag', target: outer ?? scene,
+            body: copy(locked ? 'inertGesture' : 'dragIntro'), gestures: locked ? undefined : gestures });
+    }
     const search = anchor('.ert-timeline-search') ?? book;
     if (search) steps.push({ id: 'search', target: search, body: copy('searchHint') });
     const tools = anchor('.ert-timeline-title-menu') ?? anchor('.ert-timeline-title-action');

@@ -3,14 +3,14 @@
  * Copyright (c) 2025 Eric Rhys Taylor
  * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  *
- * Copies of data.json in the vault
+ * Settings recovery in the vault
  * --------------------------------
  * data.json holds an author's books, beat systems, worlds, export profiles and
  * PDF styles. It sits in the hidden .obsidian folder, so a backup of the notes
  * alone leaves it behind, and Obsidian's File recovery keeps copies of notes,
  * not of it. Another computer's Sync can also write an older file over it.
  *
- * The plugin keeps copies in Radial Timeline/Recover/Settings, where the
+ * The plugin keeps current.json and History in Radial Timeline/Recover/Settings, where the
  * author can see them (plan: Command Center/Agent Runs/2026-12-16 Author vault
  * safety plan.md):
  * - a daily copy, taken before the first change to data.json each day, so it
@@ -39,19 +39,17 @@
  * The other computer's copy of that day is lost, and its earlier days stay.
  */
 
+import { looksLikeRawApiKey } from '../ai/credentials/rawKeyShape';
 import { normalizePath } from 'obsidian';
 import { t } from '../i18n';
-import { looksLikeRawApiKey } from '../ai/credentials/rawKeyShape';
+import { recoveryData as snapshotData, formatRecovery, parseRecovery, restoreRecoveryData } from './recoveryFormat';
 import { LEGACY_KEY_FIELDS, LOCAL_KEY_SERVER_FIELD } from '../ai/settings/migrateAiSettings';
 import { systemFolderPath } from '../utils/systemFolder';
 import { sameAuthorSettings } from './externalSettingsChange';
 
-// The first save after upgrading can still read plaintext legacy keys from disk.
-// Copy only recognized secret references, even when restoring an older backup.
-// The copies sit in the vault, so whatever shares or syncs the vault carries them. They leave out the Community
-// connection (its IDs, profile and what was shared) and the writing sessions: a restore keeps this vault's own
-// (KEPT_ON_RESTORE), so a copy of them would never be used.
-function snapshotData(data: Record<string, unknown>): Record<string, unknown> {
+// A whole data.json arriving over Sync and an internal rollback still have
+// their original semantics. Never use this path to import a portable backup.
+function legacyData(data: Record<string, unknown>): Record<string, unknown> {
     const copy = { ...data };
     for (const key of KEPT_ON_RESTORE) delete copy[key];
     const ai = copy.aiSettings;
@@ -68,7 +66,19 @@ function snapshotData(data: Record<string, unknown>): Record<string, unknown> {
     return copy;
 }
 
+export function restoreLiveFile(snapshot: Record<string, unknown>, current: Record<string, unknown>): Record<string, unknown> {
+    const restored = legacyData(snapshot);
+    for (const key of KEPT_ON_RESTORE) {
+        if (current[key] === undefined) delete restored[key];
+        else restored[key] = current[key];
+    }
+    return restored;
+}
+
 export const SETTINGS_SNAPSHOT_FOLDER = systemFolderPath('Recover', 'Settings');
+
+export const SETTINGS_HISTORY = normalizePath(`${SETTINGS_SNAPSHOT_FOLDER}/History`);
+export const CURRENT_SETTINGS = normalizePath(`${SETTINGS_SNAPSHOT_FOLDER}/current.json`);
 
 /** Daily copies kept; copies by hand and before a restore are never removed. */
 export const DAILY_SNAPSHOTS_KEPT = 7;
@@ -86,7 +96,7 @@ export const SYNC_SNAPSHOTS_MAX = 50;
 /** Kept as they are now when a copy is restored, and left out of every copy. */
 export const KEPT_ON_RESTORE = ['communityShare', 'writingSessions', 'savedBy', 'largeTextNoticeSettled', ...LEGACY_KEY_FIELDS, LOCAL_KEY_SERVER_FIELD] as const;
 
-export type SettingsSnapshotKind = 'daily' | 'by-hand' | 'before-restore' | 'before-sync';
+export type SettingsSnapshotKind = 'current' | 'before-replace' | 'daily' | 'by-hand' | 'before-restore' | 'before-sync';
 
 export interface SettingsSnapshot {
     path: string;
@@ -103,24 +113,29 @@ export interface SnapshotFiles {
     list(path: string): Promise<{ files: string[]; folders: string[] }>;
     read(path: string): Promise<string>;
     write(path: string, data: string): Promise<void>;
+    // Obsidian serializes the read, comparison and replacement for this path.
+    process?(path: string, change: (text: string) => string): Promise<string>;
+    create(path: string, text: string): Promise<void>;
     mkdir(path: string): Promise<void>;
     /** Moves a file to the trash the author chose in Obsidian's Deleted files setting. */
     trash(path: string): Promise<void>;
 }
 
-const SUFFIX: Record<Exclude<SettingsSnapshotKind, 'daily'>, string> = {
+const SUFFIX: Record<Exclude<SettingsSnapshotKind, 'daily' | 'current'>, string> = {
+    'before-replace': 'before replace',
     'by-hand': 'by hand',
     'before-restore': 'before restore',
     'before-sync': 'before sync',
 };
 
-const KIND_OF: Record<string, Exclude<SettingsSnapshotKind, 'daily'>> = {
+const KIND_OF: Record<string, Exclude<SettingsSnapshotKind, 'daily' | 'current'>> = {
+    'before replace': 'before-replace',
     'by hand': 'by-hand',
     'before restore': 'before-restore',
     'before sync': 'before-sync',
 };
 
-const NAME = /^settings (\d{4}-\d{2}-\d{2})(?: (\d{2})\.(\d{2})\.(\d{2}) (by hand|before restore|before sync))?\.json$/;
+const NAME = /^settings (\d{4}-\d{2}-\d{2})(?: (\d{2})\.(\d{2})\.(\d{2}) (by hand|before restore|before sync|before replace))?\.json$/;
 
 const pad = (value: number): string => String(value).padStart(2, '0');
 
@@ -130,7 +145,7 @@ export function snapshotDay(now: Date): string {
 }
 
 /** The file name for a copy taken at `now`. */
-export function snapshotFileName(kind: SettingsSnapshotKind, now: Date): string {
+export function snapshotFileName(kind: Exclude<SettingsSnapshotKind, 'current'>, now: Date): string {
     const day = snapshotDay(now);
     if (kind === 'daily') return `settings ${day}.json`;
     return `settings ${day} ${pad(now.getHours())}.${pad(now.getMinutes())}.${pad(now.getSeconds())} ${SUFFIX[kind]}.json`;
@@ -151,7 +166,8 @@ export async function listSnapshots(files: SnapshotFiles): Promise<SettingsSnaps
     if (!(await files.exists(SETTINGS_SNAPSHOT_FOLDER))) return [];
     const listing = await files.list(SETTINGS_SNAPSHOT_FOLDER);
     const snapshots: SettingsSnapshot[] = [];
-    for (const path of listing.files) {
+    const history = await files.exists(SETTINGS_HISTORY) ? (await files.list(SETTINGS_HISTORY)).files : [];
+    for (const path of [...listing.files, ...history]) {
         const snapshot = parseSnapshotPath(path);
         if (snapshot) snapshots.push(snapshot);
     }
@@ -165,20 +181,71 @@ export async function listSnapshots(files: SnapshotFiles): Promise<SettingsSnaps
     return snapshots.sort((a, b) => (order(a) < order(b) ? 1 : order(a) > order(b) ? -1 : 0));
 }
 
-async function writeSnapshot(files: SnapshotFiles, kind: SettingsSnapshotKind, data: Record<string, unknown>, now: Date): Promise<string> {
+// Damaged input is for manual repair only. Use a separate retention budget so
+// repeated launches neither create identical files nor displace a usable copy.
+async function preserveRepairInput(files: SnapshotFiles, path: string, kind: 'daily' | 'before-sync' | 'before-restore' | 'before-replace',
+    data: Record<string, unknown>, now: Date): Promise<string> {
+    const project = snapshotData(data);
+    for (const field of ['sourcePath', 'bookTitle']) {
+        if (data[field] !== undefined) project[field] = data[field];
+    }
+    const text = JSON.stringify({ needsRepair: true, project }, null, 2);
+    const existing: { path: string; original: string; sequence: number; day: string; body: string }[] = [];
+    if (kind === 'daily' || kind === 'before-sync') {
+        for (const file of (await files.list(SETTINGS_HISTORY)).files) {
+            const original = file.replace(/ \(needs repair\)(?:-\d+)?\.json$/, '.json');
+            const entry = parseSnapshotPath(original);
+            if (file === original || entry?.kind !== kind) continue;
+            const body = await files.read(file).catch(() => null);
+            if (!body?.startsWith('{\n  "needsRepair": true,\n  "project": {')) continue;
+            const numbered = /-(\d+)\.json$/.exec(file);
+            existing.push({ path: file, original, sequence: numbered ? Number(numbered[1]) : 0, day: entry.day, body });
+        }
+    }
+    const firstKept = snapshotDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (SYNC_SNAPSHOT_DAYS - 1)));
+    existing.sort((a, b) => b.original.localeCompare(a.original) || b.sequence - a.sequence);
+    const same = existing.find(copy => copy.body === text && (kind !== 'before-sync' || copy.day >= firstKept));
+    if (same) return same.path;
+    const base = path.slice(0, -5) + ' (needs repair)';
+    // Do not reuse a lower suffix after the first copy has aged out.
+    const last = existing.find(copy => copy.original === path);
+    let sequence = last ? last.sequence + 1 : 0;
+    let target = base + (sequence ? '-' + sequence : '') + '.json';
+    while (await files.exists(target)) target = base + '-' + (++sequence) + '.json';
+    await files.create(target, text);
+    if (await files.read(target) !== text) throw new Error(t('ui.main.settingsWriteNotConfirmed'));
+    const limit = kind === 'daily' ? DAILY_SNAPSHOTS_KEPT : SYNC_SNAPSHOTS_MAX;
+    for (const [index, copy] of existing.entries()) {
+        if ((index >= limit - 1 || (kind === 'before-sync' && copy.day < firstKept)) &&
+            await files.read(copy.path).catch(() => null) === copy.body) await files.trash(copy.path);
+    }
+    return target;
+}
+
+async function writeSnapshot(files: SnapshotFiles, kind: Exclude<SettingsSnapshotKind, 'current'>, data: Record<string, unknown>, now: Date): Promise<string> {
     if (!(await files.exists(SETTINGS_SNAPSHOT_FOLDER))) await files.mkdir(SETTINGS_SNAPSHOT_FOLDER);
-    let path = normalizePath(`${SETTINGS_SNAPSHOT_FOLDER}/${snapshotFileName(kind, now)}`);
+    if (!(await files.exists(SETTINGS_HISTORY))) await files.mkdir(SETTINGS_HISTORY);
+    let path = normalizePath(`${SETTINGS_HISTORY}/${snapshotFileName(kind, now)}`);
     // Two copies with a time, taken in the same second, would share a name. The later one moves on a second rather
     // than write over the first: a copy before a restore must never replace the settings it kept.
     if (kind !== 'daily') {
         let at = now;
         while (await files.exists(path)) {
             at = new Date(at.getTime() + 1000);
-            path = normalizePath(`${SETTINGS_SNAPSHOT_FOLDER}/${snapshotFileName(kind, at)}`);
+            path = normalizePath(`${SETTINGS_HISTORY}/${snapshotFileName(kind, at)}`);
         }
     }
-    // The same text Obsidian writes to data.json, so a copy can be put back by hand.
-    await files.write(path, JSON.stringify(snapshotData(data), null, 2));
+    let text: string;
+    try {
+        text = formatRecovery(data);
+    } catch (error) {
+        if (kind === 'by-hand') throw error;
+        // Preserve pre-books and damaged input before migration or repair. Never
+        // offer it to Restore, or let it displace a usable daily copy.
+        return preserveRepairInput(files, path, kind, data, now);
+    }
+    await files.write(path, text);
+    if (await files.read(path) !== text) throw new Error(t('ui.main.settingsWriteNotConfirmed'));
     return path;
 }
 
@@ -197,6 +264,7 @@ export async function takeDailySnapshot(files: SnapshotFiles, data: Record<strin
         if (previous && sameAuthorSettings(previous, snapshotData(data))) return null;
     }
     const path = await writeSnapshot(files, 'daily', data, now);
+    if (!parseSnapshotPath(path)) return path;
     for (const old of dailies.slice(DAILY_SNAPSHOTS_KEPT - 1)) await files.trash(old.path);
     return path;
 }
@@ -214,6 +282,7 @@ export async function takeSyncSnapshot(files: SnapshotFiles, data: Record<string
         if (previous && sameAuthorSettings(previous, snapshotData(data))) return null;
     }
     const path = await writeSnapshot(files, 'before-sync', data, now);
+    if (!parseSnapshotPath(path)) return path;
     const firstKept = snapshotDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (SYNC_SNAPSHOT_DAYS - 1)));
     for (const [i, old] of copies.entries()) {
         if (old.day < firstKept || i >= SYNC_SNAPSHOTS_MAX - 1) await files.trash(old.path);
@@ -238,11 +307,11 @@ export async function cleanOldSnapshots(files: SnapshotFiles): Promise<{ cleaned
         // Only a settings copy: every one has its books list.
         if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed) || !Array.isArray((parsed as { books?: unknown }).books)) continue;
         const data = parsed as Record<string, unknown>; // SAFE: a settings object, checked above
-        if (!KEPT_ON_RESTORE.some(key => key in data)) continue;
+        if ('rtSettingsSnapshot' in data || !KEPT_ON_RESTORE.some(key => key in data)) continue;
         try {
             // Another computer or the daily trim may have removed it since the read.
             if (!(await files.exists(snapshot.path))) continue;
-            await files.write(snapshot.path, JSON.stringify(snapshotData(data), null, 2));
+            await files.write(snapshot.path, JSON.stringify(legacyData(data), null, 2));
             cleaned++;
         } catch { complete = false; } // SAFE: one copy that cannot be written does not stop the others
     }
@@ -256,24 +325,78 @@ export async function takeSnapshot(files: SnapshotFiles, kind: 'by-hand' | 'befo
 
 /** A copy's settings. Throws when the file is not a Radial Timeline settings file: every one has its books list. */
 export async function readSnapshot(files: SnapshotFiles, path: string): Promise<Record<string, unknown>> {
-    let parsed: unknown;
-    try {
-        parsed = JSON.parse(await files.read(path));
-    } catch {
+    const parent = path.slice(0, path.lastIndexOf('/'));
+    if (path !== CURRENT_SETTINGS && (!parseSnapshotPath(path) || (parent !== SETTINGS_SNAPSHOT_FOLDER && parent !== SETTINGS_HISTORY))) {
         throw new Error(t('ui.main.settingsCopyNotSettings'));
     }
-    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed) || !Array.isArray((parsed as { books?: unknown }).books)) {
-        throw new Error(t('ui.main.settingsCopyNotSettings'));
-    }
-    return snapshotData(parsed as Record<string, unknown>); // SAFE: validated settings object above
+    return parseRecovery(await files.read(path), path === CURRENT_SETTINGS || parent === SETTINGS_HISTORY);
 }
 
-/** The copy's settings, with what a restore keeps (KEPT_ON_RESTORE) as `current` has it. */
-export function restoredSettings(snapshot: Record<string, unknown>, current: Record<string, unknown>): Record<string, unknown> {
-    const restored = snapshotData(snapshot);
-    for (const key of KEPT_ON_RESTORE) {
-        if (current[key] === undefined) delete restored[key];
-        else restored[key] = current[key];
+export const restoredSettings = restoreRecoveryData;
+
+async function trashDisplaced(files: SnapshotFiles, path: string): Promise<void> {
+    try { await files.trash(path); }
+    catch (error) {
+        // Another device may already have removed this duplicate.
+        if (await files.exists(path)) throw error;
     }
-    return restored;
+}
+
+// Two devices may sync current.json without syncing data.json. Keep one verified
+// copy per distinct displaced version, with an independent seven-day, 50-file limit.
+async function preserveDisplacedSettings(files: SnapshotFiles, data: Record<string, unknown>, now: Date) {
+    const copies = (await listSnapshots(files)).filter(s => s.kind === 'before-replace' && s.path.startsWith(SETTINGS_HISTORY + '/'));
+    const firstKept = snapshotDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (SYNC_SNAPSHOT_DAYS - 1)));
+    const expected = formatRecovery(data);
+    const today = snapshotDay(now);
+    const matches = new Set<string>();
+    let keptPath: string | undefined;
+    for (const copy of copies.slice(0, SYNC_SNAPSHOTS_MAX)) {
+        if (copy.day < firstKept) break;
+        if (await files.read(copy.path).catch(() => null) !== expected) continue;
+        matches.add(copy.path);
+        if (copy.day === today) keptPath ??= copy.path;
+    }
+    // Refresh the date before removing duplicates. Reserve one slot for this
+    // version even when it is today's oldest file and the folder is full.
+    if (!keptPath) await writeSnapshot(files, 'before-replace', data, now);
+    let slots = SYNC_SNAPSHOTS_MAX - 1;
+    for (const copy of copies) {
+        if (copy.path === keptPath) continue;
+        if (matches.has(copy.path)) {
+            if (await files.read(copy.path).catch(() => null) === expected) await trashDisplaced(files, copy.path);
+            continue;
+        }
+        if (copy.day < firstKept || slots === 0) await trashDisplaced(files, copy.path);
+        else slots--;
+    }
+}
+
+/** Never apply current.json automatically. Protect a different copy arriving through Git
+ * or Sync before replacing it. A future format or an unrecognized file stays untouched. */
+export async function refreshCurrentSettings(files: SnapshotFiles, data: Record<string, unknown>, prior: string | null): Promise<void> {
+    const text = formatRecovery(data);
+    const exists = await files.exists(CURRENT_SETTINGS);
+    const old = exists ? await files.read(CURRENT_SETTINGS) : '';
+    const normalized = old.replace(/\r\n/g, '\n');
+    if (normalized === text) return;
+    if (exists) {
+        if (!files.process) throw new Error(t('ui.main.settingsWriteNotConfirmed'));
+        const other = parseRecovery(old, true);
+        if (normalized !== formatRecovery(other)) throw new Error(t('ui.main.settingsCopyNotSettings'));
+        let priorCopy: string | undefined;
+        try { if (prior) priorCopy = formatRecovery(JSON.parse(prior)); }
+        catch { /* Preserve the existing version if the previous settings needed repair. */ }
+        if (normalized !== priorCopy) {
+            await preserveDisplacedSettings(files, other, new Date());
+        }
+        await files.process(CURRENT_SETTINGS, value => {
+            if (value !== old) throw new Error(t('ui.main.settingsWriteNotConfirmed'));
+            return text;
+        });
+    } else {
+        if (!(await files.exists(SETTINGS_SNAPSHOT_FOLDER))) await files.mkdir(SETTINGS_SNAPSHOT_FOLDER);
+        await files.create(CURRENT_SETTINGS, text);
+    }
+    if (await files.read(CURRENT_SETTINGS) !== text) throw new Error(t('ui.main.settingsWriteNotConfirmed'));
 }

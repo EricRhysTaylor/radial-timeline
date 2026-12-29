@@ -96,7 +96,8 @@ describe('Runtime AI and Stop', () => {
             expect(request.shouldAbort?.()).toBe(true);
             return answer(90);
         });
-        await runAi();
+        const result = await runAi();
+        expect(result.message).toBe('Estimation aborted');
         expect(run).toHaveBeenCalledTimes(1);
         expect(written).toEqual([]);
     });
@@ -118,7 +119,7 @@ describe('Runtime AI and Stop', () => {
         expect(written).toEqual([]);
         expect(notices).toEqual([describeBatchStop('auth')]);
         // The notice fades, so the window's last line keeps the reason.
-        expect(result.message.startsWith(describeBatchStop('auth'))).toBe(true);
+        expect(result.message).toBe(describeBatchStop('auth'));
         // The status bar icon keeps the same reason until it has been looked at,
         // and knows it was the key, so its panel can lead to Settings.
         expect(result.stoppedItself).toEqual({ reason: 'auth', message: describeBatchStop('auth') });

@@ -14,6 +14,7 @@
  * the run's step changes, so a click is never lost to a repaint.
  */
 
+import { previewPrice } from '../../ai/cost/runPreview';
 import { ButtonComponent, setIcon } from 'obsidian';
 import { t } from '../../i18n';
 import { formatExactUsdCost } from '../../ai/cost/estimateCorpusCost';
@@ -113,6 +114,7 @@ export class GuidedRunPanel {
     private structureKey(state: GuidedRunState, info: GuidedRunPanelInfo): string {
         return [
             state.phase,
+            state.toAsk,
             state.index,
             state.answered,
             state.halt?.kind ?? '',
@@ -160,7 +162,6 @@ export class GuidedRunPanel {
             this.footer([[t('ui.inquiryGuided.close'), () => this.handlers.close(), 'cta']]);
             return;
         }
-        head.createSpan({ cls: 'ert-inquiry-guided-count', text: state.toAsk === 1 ? t('ui.inquiryGuided.toAskOne') : t('ui.inquiryGuided.toAskMany', { count: state.toAsk }) });
         this.zoneStrip(state, 'pending');
         if (info.currentCount > 0) {
             this.el.createDiv({ cls: 'ert-inquiry-guided-note', text: info.currentCount === 1 ? t('ui.inquiryGuided.skipsCurrentOne') : t('ui.inquiryGuided.skipsCurrentMany', { count: info.currentCount }) });
@@ -173,7 +174,8 @@ export class GuidedRunPanel {
         this.el.createDiv({ cls: 'ert-inquiry-guided-note', text: t('ui.inquiryGuided.howItRuns', { seconds: info.countdownSeconds }) });
         this.footer([
             [t('ui.inquiryGuided.cancel'), () => this.handlers.close()],
-            [t('ui.inquiryGuided.start'), () => this.handlers.start(), 'cta']
+            [state.toAsk === 1 ? t('ui.inquiryGuided.askOne') : t('ui.inquiryGuided.askMany', { count: state.toAsk }),
+                () => this.handlers.start(), 'cta']
         ]);
     }
 
@@ -196,10 +198,8 @@ export class GuidedRunPanel {
     }
 
     private costHead(info: GuidedRunPanelInfo): string {
-        if (info.costKind === 'local') return t('ui.inquiryGuided.costLocal');
-        return info.estimateUSD === undefined
-            ? t('ui.inquiryGuided.costUnknown', { model: info.modelLabel })
-            : t('ui.inquiryGuided.costEstimate', { model: info.modelLabel, cost: formatExactUsdCost(info.estimateUSD) });
+        const price = info.costKind === 'local' ? t('ui.runPreview.localCost') : previewPrice(info.estimateUSD ?? null);
+        return info.modelLabel + ' · ' + price;
     }
 
     private buildRun(state: GuidedRunState, info: GuidedRunPanelInfo): void {

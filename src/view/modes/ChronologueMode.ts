@@ -8,22 +8,22 @@ import { setupTimeReferenceInteractions } from '../../chronologue/timeReferences
 import { TFile } from 'obsidian';
 import { setupChronologueShiftController } from '../interactions/ChronologueShiftController';
 import { ChronologueDragController, wasRecentlyHandledByChronologueDrag } from '../interactions/ChronologueDragController';
-import { isSubplotDragActive, wasRecentlyHandledBySubplotDrag } from '../interactions/SubplotRingDragController';
+import { type SubplotRingDragController, isSubplotDragActive, wasRecentlyHandledBySubplotDrag } from '../interactions/SubplotRingDragController';
 import { registerSceneDrop } from '../../timetable/timetableRegistry';
 import { handleDominantSubplotSelection } from '../interactions/DominantSubplotHandler';
 import { SceneInteractionManager } from '../interactions/SceneInteractionManager';
 import { openSceneNote } from '../interactions/openSceneNote';
 import { setupSceneContextMenu } from '../interactions/SceneContextMenu';
 import { linkSceneHoverToTimetable } from '../interactions/TimetableLink';
+import { clearOnTapAway, firstTapShowsScene, isPen, isTouch, leavesSynopsisUp } from '../interactions/touchTap';
 import { clearHoverOnDrag, pressMayClick } from '../interactions/pressHold';
-import { clearOnTapAway, firstTapShowsScene, isTouch } from '../interactions/touchTap';
 import type { RadialTimelineView } from '../TimeLineView';
 
 /**
  * Setup Chronologue Mode interactions
  * Handles scene hover/click interactions and integrates with shift mode
  */
-export function setupChronologueMode(view: RadialTimelineView, svg: SVGSVGElement): void {
+export function setupChronologueMode(view: RadialTimelineView, svg: SVGSVGElement, subplots?: SubplotRingDragController): void {
     // Only setup if in Chronologue mode
     if (view.currentMode !== 'chronologue') {
         return;
@@ -34,7 +34,7 @@ export function setupChronologueMode(view: RadialTimelineView, svg: SVGSVGElemen
     setupChronologueShiftController(view, svg, stopHover);
 
     // Drag-to-re-date on the outer ring. Writes only When — never renumbers.
-    setupChronologueDrag(view, svg);
+    setupChronologueDrag(view, svg, subplots);
 
     // Scene click interactions (will delegate to shift mode if active)
     setupSceneClickInteractions(view, svg);
@@ -50,13 +50,13 @@ export function setupChronologueMode(view: RadialTimelineView, svg: SVGSVGElemen
  * Saga scope spans multiple books and has no single chronology to place into,
  * so it is excluded — matching the narrative drag guard.
  */
-function setupChronologueDrag(view: RadialTimelineView, svg: SVGSVGElement): void {
+function setupChronologueDrag(view: RadialTimelineView, svg: SVGSVGElement, subplots?: SubplotRingDragController): void {
     if (view.plugin.settings.timelineScope === 'saga') return;
 
     const controller = new ChronologueDragController(view, svg, {
         onRefresh: () => view.refreshTimeline()
     });
-    controller.attach();
+    controller.attach(subplots);
     view.renderScope.register(registerSceneDrop('chronologue', (source, target) => controller.placeFromTimetable(source, target)));
 }
 
@@ -311,8 +311,15 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
             return;
         }
 
-        // A finger lifted from the last scene without leaving it: leave it now.
-        if (isTouch(e) && currentHoveredSceneId) stopHover();
+        // A mouse press that slips onto the next scene folds the wheel, and it stays folded until the button is up,
+        // so the click can still find the scene it pressed.
+        if (!isPen(e) && pressMayClick(svg, e)) {
+            stopHover();
+            return;
+        }
+
+        // A finger or pen lifted from the last scene without leaving it: leave it now.
+        if ((isTouch(e) || isPen(e)) && currentHoveredSceneId) stopHover();
 
         // The manager measures the wheel before applying both wheel-wide hover classes.
         manager.onSceneHover(g, sid, e);
@@ -330,7 +337,7 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
 
     view.renderScope.registerDomEvent(svg as unknown as HTMLElement, 'pointerout', (e: PointerEvent) => {
         // A lifted finger leaves the tapped synopsis up, to be read.
-        if (isTouch(e)) return;
+        if (leavesSynopsisUp(svg, e)) return;
         const g = (e.target as Element).closest('.rt-scene-group[data-item-type="Scene"], .rt-scene-group[data-item-type="Backdrop"]');
         if (!g) return;
 

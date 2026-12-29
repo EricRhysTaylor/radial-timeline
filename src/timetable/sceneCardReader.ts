@@ -25,9 +25,13 @@ function editorText(source: string): string {
 /** Display the exact source, making ordinary note links usable without changing character offsets. */
 export function renderReaderText(reader: HTMLElement, source: string, app: App, file: TFile): void {
     reader.replaceChildren();
-    const links = /(?<!!)\[\[([^\]\n]+)\]\]|(?<!!)\[([^\]\n]+)\]\(([^)\n]+)\)/g;
+    const links = /\[\[([^\]\n]+)\]\]|\[([^\]\n]+)\]\(([^)\n]+)\)/g;
     let start = 0;
-    for (const match of source.matchAll(links)) {
+    for (let match = links.exec(source); match; match = links.exec(source)) {
+        if (source[match.index - 1] === '!') {
+            links.lastIndex = match.index + 1;
+            continue;
+        }
         const index = match.index;
         reader.appendChild(reader.ownerDocument.createTextNode(source.slice(start, index)));
         const target = match[1]?.split('|')[0] ?? markdownLinkTarget(match[3]);

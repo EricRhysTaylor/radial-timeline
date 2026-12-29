@@ -35,7 +35,10 @@ const modeKey = (process.argv[2] || '').toLowerCase();
 const mode = MODES[modeKey];
 // Recording (backup note + push) is the default so the control-tower
 // reminder text stays true; pass --no-record for a dry run.
-const shouldRecord = !process.argv.includes('--no-record');
+// --logs-only (the release script) also keeps the report out of the repository:
+// it goes to the gitignored log folder, so nothing is left to commit.
+const logsOnly = process.argv.includes('--logs-only');
+const shouldRecord = !logsOnly && !process.argv.includes('--no-record');
 
 if (!mode) {
   console.error('[audit] Unknown audit shortcut. Use: daily, friday, or deep.');
@@ -44,7 +47,8 @@ if (!mode) {
 
 function run(command, { allowFailure = false, env = {} } = {}) {
   const startedAt = Date.now();
-  const result = spawnSync('zsh', ['-lc', command], {
+  const result = spawnSync(command, {
+    shell: true,
     cwd: process.cwd(),
     encoding: 'utf8',
     maxBuffer: 20 * 1024 * 1024,
@@ -339,7 +343,7 @@ const reportLines = buildReportLines({
   actionItems
 });
 const report = `${reportLines.join('\n')}\n`;
-const reportDir = path.resolve('docs/engineering/audits/reports');
+const reportDir = path.resolve(logsOnly ? '.gate-logs' : 'docs/engineering/audits/reports');
 const reportPath = path.join(reportDir, `${formatDateStamp()}-${mode.slug}.md`);
 
 mkdirSync(reportDir, { recursive: true });
@@ -358,7 +362,7 @@ if (shouldRecord) {
   });
   console.log('[audit] Recorded audit report and pushed backup.');
 } else {
-  console.log('[audit] Not recording (--no-record). Report saved locally only.');
+  console.log(`[audit] Not recording (${logsOnly ? '--logs-only' : '--no-record'}). Report saved locally only.`);
 }
 
 // The gates ran with --continue so the report lists every result, but a failed

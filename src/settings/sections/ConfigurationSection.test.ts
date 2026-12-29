@@ -96,6 +96,7 @@ function makePlugin(overrides: Record<string, unknown> = {}) {
             { path: 'Radial Timeline/Recover/Settings/settings 2026-12-15.json', kind: 'daily', day: '2026-12-15', time: null },
         ]),
         backUpSettingsNow: vi.fn(async () => 'Radial Timeline/Recover/Settings/settings 2026-12-16 15.00.00 by hand.json'),
+        previewSettingsSnapshot: vi.fn(async () => ({ books: [] })),
         restoreSettingsSnapshot: vi.fn(async () => ({ before: 'Radial Timeline/Recover/Settings/settings 2026-12-16 15.01.00 before restore.json', saved: true })),
         ...overrides,
     };
@@ -272,7 +273,7 @@ describe('Settings → Adv Instrument Panel', () => {
         expect(plugin.restoreSettingsSnapshot).not.toHaveBeenCalled();
         await restore.click();
         expect(confirmMock).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ title: expect.stringMatching(/^Restore settings from (15 December 2026|December 15, 2026)\?$/) }));
-        expect(plugin.restoreSettingsSnapshot).toHaveBeenCalledWith('Radial Timeline/Recover/Settings/settings 2026-12-15.json');
+        expect(plugin.restoreSettingsSnapshot).toHaveBeenCalledWith('Radial Timeline/Recover/Settings/settings 2026-12-15.json', { books: [] });
     });
 
     it('keeps the newest list of copies when an earlier listing arrives late', async () => {

@@ -20,6 +20,17 @@ export function intersection(a: Box, b: Box): Box {
     };
 }
 
+/** Reserve both the button and its open key when placing the tour card. */
+export function enclosingBox(a: Box, b: Box): Box {
+    const left = Math.min(a.left, b.left);
+    const top = Math.min(a.top, b.top);
+    return {
+        left, top,
+        width: Math.max(a.left + a.width, b.left + b.width) - left,
+        height: Math.max(a.top + a.height, b.top + b.height) - top
+    };
+}
+
 /** Favour a vertical arrow. With a tiny split, leave room for scrolling the card. */
 export function placeCard(pane: Box, anchor: Box, width: number, height: number) {
     const right = pane.left + pane.width;

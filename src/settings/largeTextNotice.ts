@@ -18,6 +18,10 @@ import { listSnapshots, readSnapshot, type SnapshotFiles } from './settingsSnaps
  * only by a settings copy: the newest one from before Follow Obsidian must say
  * Large. With no such copy on this computer nothing is settled: Sync may still
  * bring one, or another computer of the author's may have it.
+ *
+ * A copy that can't be read is passed over when an older one says Follow
+ * Obsidian, as it is then from after the change. Otherwise it may be the very
+ * copy that counts, so nothing is settled either.
  */
 export async function owesLargeTextNotice(
     saved: { readabilityScale?: unknown; largeTextNoticeSettled?: unknown },
@@ -26,9 +30,12 @@ export async function owesLargeTextNotice(
     if (saved.largeTextNoticeSettled === true) return null;
     if (saved.readabilityScale === 'large') return true;
     if (saved.readabilityScale !== 'follow') return null;
+    let unreadable = false;
     for (const copy of await listSnapshots(files)) {
-        const { readabilityScale } = await readSnapshot(files, copy.path);
-        if (readabilityScale !== 'follow') return readabilityScale === 'large';
+        const settings = await readSnapshot(files, copy.path).catch(() => null);
+        if (!settings) unreadable = true;
+        else if (settings.readabilityScale === 'follow') unreadable = false;
+        else return unreadable ? null : settings.readabilityScale === 'large';
     }
     return null;
 }

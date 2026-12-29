@@ -1,3 +1,4 @@
+import { Platform, type App } from 'obsidian';
 import { describe, expect, it, vi } from 'vitest';
 import { ManuscriptOptionsModal } from './ManuscriptOptionsModal';
 import type { RadialTimelineSettings } from '../types';
@@ -76,4 +77,106 @@ describe('export preset persistence', () => {
         modal.refreshExportProfileState();
         expect(modal.lastUsedPresetId).toBeNull();
     });
+});
+
+it('keeps a tablet export choice independent from the synced desktop preference', () => {
+    const modal = Object.assign(Object.create(ManuscriptOptionsModal.prototype), {
+        desktop: false, updateWordCounts: true, tabletWordCounts: false
+    });
+    expect(modal.exportWordCounts).toBe(false);
+    modal.exportWordCounts = true;
+    expect(modal.exportWordCounts).toBe(true);
+    modal.exportWordCounts = false;
+    expect(modal.updateWordCounts).toBe(true);
+    modal.desktop = true;
+    expect(modal.exportWordCounts).toBe(true);
+});
+
+it.each(['pdf', 'docx'])('protects a desktop-only %s default before any previous use', async outputFormat => {
+    const prefs = { bookId: 'b', defaultExportProfileId: 'work', lastUsedExportProfileSnapshot: undefined };
+    const modal = Object.assign(Object.create(ManuscriptOptionsModal.prototype), {
+        desktop: false, getActiveBookPublishingPreferences: () => prefs,
+        findTemplateById: (id?: string) => id === 'work' ? { outputFormat, exportType: 'manuscript' } : undefined,
+    });
+    expect(modal.bookLastUsedBelongsToComputer()).toBe(true);
+    await modal.persistCurrentSnapshot();
+    expect(prefs.lastUsedExportProfileSnapshot).toBeUndefined();
+    Object.assign(prefs, { lastUsedExportProfileSnapshot: { outputFormat: 'markdown' } });
+    expect(modal.bookLastUsedBelongsToComputer()).toBe(false);
+});
+
+describe.each(['pdf', 'docx', 'markdown'] as const)('tablet preset after a %s export', outputFormat => {
+    it.each([true, false])('carries the computer preference (%s) through restore, save and close', async enabled => {
+        const { settings, save } = harness();
+        const snapshot = normalizeExportProfile({
+            id: 'snapshot', name: 'Computer', exportType: 'manuscript', outputFormat, updateWordCounts: enabled,
+        });
+        Object.assign(settings, {
+            manuscriptOutputFolder: 'Export', exportProfiles: [], lastUsedExportProfileId: undefined,
+            bookPublishingPreferences: [{ bookId: 'a', lastUsedExportProfileSnapshot: snapshot }],
+        });
+        const modal = new ManuscriptOptionsModal({} as App,
+            { settings, saveSettings: save } as unknown as ConstructorParameters<typeof ManuscriptOptionsModal>[1], vi.fn());
+        Object.assign(modal, { desktop: false, syncExportUi: vi.fn(), loadScenesForOrder: vi.fn() });
+        Object.assign(modal.contentEl, { empty: vi.fn() });
+        modal['refreshExportProfileState']();
+        await modal['restoreLastUsedTemplate']();
+        expect(modal['outputFormat']).toBe('markdown');
+        expect(modal['exportWordCounts']).toBe(false);
+        modal['exportWordCounts'] = !enabled;
+        await modal['saveTemplate']('Tablet draft');
+        expect(modal['exportWordCounts']).toBe(!enabled);
+        modal.onClose();
+        expect(settings.exportProfiles?.[0]?.updateWordCounts).toBe(enabled);
+        const saved = settings.bookPublishingPreferences?.[0]?.lastUsedExportProfileSnapshot;
+        expect(saved?.updateWordCounts).toBe(enabled);
+        expect(saved?.outputFormat).toBe(outputFormat);
+    });
+});
+
+it('closing a new book on a tablet preserves the desktop word-count default without opting the tablet in', async () => {
+    const { settings, save } = harness();
+    Object.assign(settings, {
+        manuscriptOutputFolder: 'Export', bookPublishingPreferences: [], exportProfiles: [], lastUsedExportProfileId: undefined,
+    });
+    const mobile = Platform.isMobile;
+    try {
+        Object.assign(Platform, { isMobile: true });
+        const modal = new ManuscriptOptionsModal({} as App,
+            { settings, saveSettings: save } as unknown as ConstructorParameters<typeof ManuscriptOptionsModal>[1], vi.fn());
+        Object.assign(modal.contentEl, { empty: vi.fn() });
+        modal['refreshExportProfileState']();
+        await modal['restoreLastUsedTemplate']();
+        expect(modal['exportWordCounts']).toBe(false);
+        modal.onClose();
+        expect(save).toHaveBeenCalledOnce();
+        expect(settings.bookPublishingPreferences?.[0]?.lastUsedExportProfileSnapshot?.updateWordCounts).toBe(true);
+    } finally {
+        Object.assign(Platform, { isMobile: mobile });
+    }
+});
+
+it('opens the export folder inside Obsidian on tablets without asking for a desktop path', async () => {
+    const folder = { path: 'Export' };
+    const reveal = vi.fn();
+    const leaf = { view: {} };
+    const close = vi.fn();
+    const workspace = {
+        getLeavesOfType: () => [leaf],
+        revealLeaf: vi.fn(async () => { leaf.view = { revealInFolder: reveal }; }),
+    };
+    const modal = Object.assign(Object.create(ManuscriptOptionsModal.prototype), {
+        desktop: false,
+        app: { workspace, vault: {
+            get adapter() { throw new Error('unexpected desktop path lookup'); },
+            getAbstractFileByPath: (path: string) => path === folder.path ? folder : null,
+        } },
+        getOutcomeFilePath: () => 'Export/Draft.md',
+        getOutcomeFolderPath: () => folder.path,
+        close,
+    });
+    await modal.openOutcomeFolder();
+    expect(workspace.revealLeaf).toHaveBeenCalledExactlyOnceWith(leaf);
+    expect(reveal).toHaveBeenCalledExactlyOnceWith(folder);
+    expect(close).toHaveBeenCalledOnce();
 });

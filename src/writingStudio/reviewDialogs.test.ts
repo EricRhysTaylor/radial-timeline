@@ -237,6 +237,43 @@ describe('Studio feedback dialogs', () => {
         expect(job.end).toHaveBeenCalledWith('stopped');
         expect(guard.record).not.toHaveBeenCalled();
     });
+    it('stays open until the paid reply comes when Escape or the X closes it, and closes after that', async () => {
+        const { start } = fixture();
+        start();
+        await press('aiPreview');
+        let finish!: (result: object) => void;
+        mocks.run.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+        await press('aiSend');
+        const modal = FakeModal.opened.at(-1)!;
+        modal.close(); // Escape, the X and a click outside all call this.
+        expect(modal.isOpen).toBe(true);
+        expect(mocks.run.mock.calls[0][0].shouldAbort()).toBe(false);
+        finish({ aiStatus: 'success', content: JSON.stringify({ replies: [{ id: 'N1', answer: 'A paid reply' }] }) });
+        await tick();
+        expect(current().all().some(el => el.text === 'A paid reply')).toBe(true);
+        modal.close();
+        expect(modal.isOpen).toBe(false);
+    });
+    it('can be closed again after a request that failed, and at once with Stop', async () => {
+        const { start } = fixture();
+        start();
+        await press('aiPreview');
+        mocks.run.mockResolvedValueOnce({ aiStatus: 'error', error: 'No connection' });
+        await press('aiSend');
+        await press('aiBack');
+        await press('aiPreview');
+        mocks.run.mockImplementation(() => new Promise(() => undefined));
+        await press('aiSend');
+        await press('aiStop');
+        expect(FakeModal.opened.at(-1)!.isOpen).toBe(false);
+        start();
+        await press('aiPreview');
+        mocks.run.mockResolvedValueOnce({ aiStatus: 'error', error: 'No connection' });
+        await press('aiSend');
+        const modal = FakeModal.opened.at(-1)!;
+        modal.close();
+        expect(modal.isOpen).toBe(false);
+    });
     it('marks a pending job as stopping and rejects a late reply', async () => {
         const { job, start, bridge } = fixture();
         start();

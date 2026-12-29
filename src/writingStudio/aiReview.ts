@@ -197,11 +197,11 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
                 row.empty();
                 let stopped = false;
                 let stopping: (() => void) | undefined;
-                const stop = () => { stopped = true; stopping?.(); modal.close(); };
+                const stop = () => { stopped = true; stopping?.(); modal.waitingFor = null; modal.close(); };
                 // Once sent, unrelated review saves must not discard an already paid-for answer.
                 const abort = () => stopped || invalid();
                 const status = row.createSpan({ text: label('aiWorking') });
-                action(row, 'aiStop', stop);
+                modal.waitingFor = action(row, 'aiStop', stop);
                 const send = async () => {
                     if (stopped || stale() || !await unchanged() || stopped || stale()) {
                         throw new Error(label('aiChanged'));
@@ -222,7 +222,7 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
                         throw error;
                     }
                 };
-                void send().catch(error => {
+                void send().finally(() => { modal.waitingFor = null; }).catch(error => {
                     if (!el.isConnected) return;
                     status.setText(error instanceof Error ? error.message : label('aiFailed'));
                     row.querySelector('button')?.remove();

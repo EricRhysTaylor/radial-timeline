@@ -106,7 +106,7 @@ function createActiveDocumentShape(): string {
 /**
  * Create the mode selector grid element
  */
-function createModeSelectorGrid(view: RadialTimelineView, doc: Document): SVGGElement {
+function createModeSelectorGrid(doc: Document): SVGGElement {
     const grid = doc.win.createSvg('g');
     grid.setAttribute('class', 'rt-mode-selector-grid');
     grid.setAttribute('id', 'mode-selector');
@@ -286,7 +286,7 @@ export function setupModeToggleController(view: RadialTimelineView, svg: SVGSVGE
     const doc = svg.ownerDocument;
 
     // Create mode selector grid
-    const modeSelector = createModeSelectorGrid(view, doc);
+    const modeSelector = createModeSelectorGrid(doc);
     svg.appendChild(modeSelector);
 
     // Update initial state
@@ -339,11 +339,11 @@ export function setupModeToggleController(view: RadialTimelineView, svg: SVGSVGE
     MODE_OPTIONS.forEach(mode => {
         const modeElement = modeSelector.querySelector(`[data-mode="${mode.id}"]`);
         if (modeElement) {
-            view.renderScope.registerDomEvent(modeElement as unknown as HTMLElement, 'mouseenter', (e: MouseEvent) => {
+            view.renderScope.registerDomEvent(modeElement as unknown as HTMLElement, 'mouseenter', () => {
                 modeElement.classList.add('rt-mode-hover');
             });
 
-            view.renderScope.registerDomEvent(modeElement as unknown as HTMLElement, 'mouseleave', (e: MouseEvent) => {
+            view.renderScope.registerDomEvent(modeElement as unknown as HTMLElement, 'mouseleave', () => {
                 modeElement.classList.remove('rt-mode-hover');
             });
         }

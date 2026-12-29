@@ -250,17 +250,23 @@ export class SceneTimeService extends Component {
             this.originNotes.delete(oldPath);
             this.ringColors.clear();
             this.scheduleRefreshAll();
-            if (!(file instanceof TFile) || !this.data.scenes[oldPath]) return;
+            if (!(file instanceof TFile) || !oldPath.toLowerCase().endsWith('.md')) return;
             const newPath = file.path;
+            // This device's copy may not have the marks yet: another device saved them, or a rename just before is still being written.
+            let marked = !!this.data.scenes[oldPath];
             // 9.5.0 and earlier left an empty record when a scene's last mark was removed. It holds nothing, so the name is free.
             const hasMarks = (data: TimeStore, path: string) => Object.keys(data.scenes[path] ?? {}).length > 0; // SAFE: a scene with no record has no marks
             void this.write(data => {
                 // Another device already made this move, or removed the marks.
                 if (!hasMarks(data, oldPath)) return false;
+                marked = true;
                 if (hasMarks(data, newPath)) throw new Error(t('sceneTime.errors.renameConflict'));
                 data.scenes[newPath] = data.scenes[oldPath];
                 delete data.scenes[oldPath];
-            }, undefined, undefined, true).catch(error => new Notice(String(error)));
+            }, undefined, undefined, true).catch(error => {
+                // A file that can't be read matters only to a scene known to have marks.
+                if (marked) new Notice(String(error));
+            });
         }));
         this.register(() => { if (this.timer !== undefined) window.clearTimeout(this.timer); this.listeners.clear(); this.cache.clear(); });
         // A time mark's popover lives on document.body: it goes with the plugin.
@@ -593,7 +599,8 @@ export class SceneTimeService extends Component {
 
     /**
      * `update` returns false when there is nothing to save. With `fromDisk` it starts from the file as it is now,
-     * so a rename moves the marks another device saved, not this device's older copy of them.
+     * so a rename moves the marks another device saved, not this device's older copy of them. If that device saves
+     * once more before the file is replaced, `update` runs again on what it wrote.
      */
     private write(update: (data: TimeStore) => boolean | void, verify?: (disk: TimeStore) => void, beforeReplace?: () => void, fromDisk = false): Promise<void> {
         const operation = this.pendingWrite.then(async () => {
@@ -607,20 +614,26 @@ export class SceneTimeService extends Component {
             const next = parseTimeStore(JSON.stringify(this.data));
             if (update(next) === false) return;
             verify?.(disk);
-            const merged = mergeChanges(this.data, next, disk);
+            let merged = mergeChanges(this.data, next, disk);
             const root = normalizePath('Radial Timeline');
             if (!(await io.exists(root))) await io.mkdir(root);
             if (!(await io.exists(STORE_DIR))) await io.mkdir(STORE_DIR);
             const serialized = JSON.stringify(merged, null, 2);
             if (merged.schemaVersion === 5) parseTimeStore(serialized);
-            if (raw !== null && (merged.schemaVersion === 5 || disk.schemaVersion === 5)) {
-                if (disk.schemaVersion !== 5) await this.backupStore(raw, disk.schemaVersion);
+            if (raw !== null && (fromDisk || merged.schemaVersion === 5 || disk.schemaVersion === 5)) {
+                if (merged.schemaVersion === 5 && disk.schemaVersion !== 5) await this.backupStore(raw, disk.schemaVersion);
                 await io.process(STORE_PATH, current => {
                     if (current !== raw) {
                         const latest = parseTimeStore(current);
                         if (latest.schemaVersion === 3 || latest.schemaVersion === 4 || latest.schemaVersion === 5) {
                             verify?.(latest);
                             this.adoptStore(latest);
+                            if (fromDisk) {
+                                const again = parseTimeStore(current);
+                                const changed = update(again) !== false;
+                                merged = changed ? mergeChanges(latest, again, latest) : latest;
+                                return changed ? JSON.stringify(merged, null, 2) : current;
+                            }
                         }
                         throw new Error(t('sceneTime.errors.storeChanged'));
                     }

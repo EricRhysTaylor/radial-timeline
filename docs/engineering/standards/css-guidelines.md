@@ -135,9 +135,9 @@ chrome to that allowlist when you create it.
 
 ## Current Enforcement
 
-### Verified by `npm run verify`
-`npm run verify` currently runs:
-1. `npm run build`
+### Verified by `CI=true npm run verify`
+`CI=true npm run verify` currently runs:
+1. `CI=true npm run build`
 2. `npm run css-drift -- --maintenance`
 3. standards checks
 4. tests

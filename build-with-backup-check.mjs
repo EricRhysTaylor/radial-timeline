@@ -24,8 +24,8 @@ function stashListNonEmpty() {
 }
 
 try {
-  // Check if backup is needed (more than 1 hour since last commit)
-  let backupNeeded = !safeRun('node check-backup-time.mjs');
+  // A verification build must never start a backup, even on a stale main.
+  let backupNeeded = process.env.CI !== 'true' && !safeRun('node check-backup-time.mjs');
 
   // Auto-backup safety guards. The backup runs `git add -A` and pushes to
   // origin, so it must never fire when the working tree is in a partial

@@ -19,9 +19,8 @@ intended behavior.** It is NOT a feature-adding pass.
 - **Report first.** Default mode is read-only: produce the audit report with
   prioritized findings and get approval before editing. Apply fixes only when
   the user opts in (low-risk-only / non-architectural / full).
-- **Verification uses `build-only` or `npx tsc --noEmit` + `npx vitest run`.**
-  Never run `npm run build` for agent verification — it auto-commits and
-  pushes via the backup script.
+- **Verify with `CI=true npm run build-only` or `npx tsc --noEmit` and `npx vitest run`.**
+  Keep verification builds out of personal vaults.
 - **Obey the doctrine.** This pass is subordinate to
   `code-doctrine.md`, `fallback-policy.md`, and `refactor-playbook.md`.
   Prefer deletion over accommodation. Never add fallback logic to "stabilize."

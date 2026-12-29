@@ -2,6 +2,7 @@
 // Release preflight (`npm run release:prep`), run by the release script while
 // finishing a draft. One line per check; full output in the log folder named
 // on the first line. `--verbose` streams every step's output as well.
+import { deepAuditCommand } from './lib/audit-commands.mjs';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { formatCount, isMain, runSteps, summaries } from './lib/step-runner.mjs';
@@ -85,7 +86,7 @@ export const steps = [
 if (isMain(import.meta.url)) {
   const result = await runSteps('Release preflight', 'release-preflight', steps);
   if (result.ok && isBiweeklyDeepAuditDue(now)) {
-    console.log('Biweekly Deep Audit is due or overdue: npm run auditDeep');
+    console.log('Biweekly Deep Audit is due or overdue. Run', deepAuditCommand);
   }
   process.exitCode = result.code;
 }

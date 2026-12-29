@@ -5,6 +5,7 @@
  */
 
 import { ItemView, Notice, type App, type Command, type Menu, setIcon } from 'obsidian';
+import { noticeFragment } from '../utils/noticeFragment';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import { t } from '../i18n';
 import { enclosingBox, intersection, placeCard, type Box } from './tourLayout';
@@ -70,7 +71,14 @@ export class QuickTour {
             // A leaf may move to another window. Timer handles belong to their creator.
             const timer = win.setTimeout(() => {
                 this.cancelOffer = undefined;
-                if (this.root.ownerDocument.defaultView === win) this.offer();
+                const result = this.root.ownerDocument.defaultView === win ? this.offer() : 'blocked';
+                // The release notes may be open: try again.
+                if (result === 'blocked') sync();
+                if (result !== 'undrawn') return;
+                // The timeline is empty or not drawn yet: look again when its content changes.
+                const changes = new win.MutationObserver(sync);
+                changes.observe(this.root, { childList: true, subtree: true, attributes: true }); // SAFE: cancelOffer disconnects it on the next look, pane change or close.
+                this.cancelOffer = () => changes.disconnect();
             }, 1500);
             this.cancelOffer = () => win.clearTimeout(timer);
         };
@@ -80,11 +88,18 @@ export class QuickTour {
 
     private get seenKey(): string { return 'radial-timeline.quick-tour.' + this.kind; }
 
-    private offer(): void {
+    private offer(): 'settled' | 'blocked' | 'undrawn' {
         const app = this.view.app;
-        if (!this.active() || this.busy() || this.stop || this.invitation || app.loadLocalStorage(this.seenKey)
-            || this.root.ownerDocument.querySelector('.modal-container,dialog[open]') || this.readSteps().length < 3) return;
-        const fragment = this.root.ownerDocument.win.createFragment();
+        if (!this.active() || this.stop || this.invitation || app.loadLocalStorage(this.seenKey)) return 'settled';
+        if (this.busy() || this.root.ownerDocument.querySelector('.modal-container,dialog[open]')) return 'blocked';
+        if (this.readSteps().length < 3) return 'undrawn';
+        this.invite();
+        app.saveLocalStorage(this.seenKey, true);
+        return 'settled';
+    }
+
+    private invite(): void {
+        const fragment = noticeFragment();
         const row = fragment.createDiv({ cls: 'ert-tour-offer' });
         const start = row.createEl('button', { text: copy('start'), cls: ['ert-tour-primary', 'mod-cta'] });
         const dismiss = row.createEl('button', { cls: ['ert-tour-dismiss', 'clickable-icon'] });
@@ -94,7 +109,6 @@ export class QuickTour {
         start.onclick = () => this.start();
         dismiss.onclick = () => this.invitation?.hide();
         this.invitation = new Notice(fragment, 10000);
-        app.saveLocalStorage(this.seenKey, true);
     }
 
     private dismiss(): void {

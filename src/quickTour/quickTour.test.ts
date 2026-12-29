@@ -8,8 +8,15 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ItemView, Menu } from 'obsidian';
 import { QuickTour } from './QuickTour';
 import { enclosingBox, intersection, placeCard, type Box } from './tourLayout';
-import { inquirySteps, timelineSteps } from './tourSteps';
+import { inquirySteps, timelineSteps, type TourStep } from './tourSteps';
 
+const shown = vi.hoisted(() => [] as unknown[]);
+vi.mock('../../tests/mocks/obsidian', async original => ({
+    ...await original<typeof import('obsidian')>(),
+    setIcon: () => undefined,
+    Notice: class { constructor(message: unknown) { shown.push(message); } },
+}));
+vi.mock('../utils/domTooltip', () => ({ setAccessibleLabel: () => undefined }));
 vi.mock('../i18n', () => ({ t: (key: string) => key.split('.').pop() }));
 
 function pane(...hidden: string[]) {
@@ -65,6 +72,79 @@ describe('Quick Tour', () => {
             expect(win.cancelAnimationFrame).toHaveBeenCalledWith(8);
             if (next) expect(next.clearTimeout).not.toHaveBeenCalled();
         }
+    });
+
+    it('waits for an open dialog, an unfinished timeline and a move to another window before inviting, then stops', () => {
+        const timers: (() => void)[] = [];
+        let changed = () => undefined as void;
+        class Observer { constructor(run: () => void) { changed = run; } observe() {} disconnect() {} }
+        const window = () => ({ setTimeout: (run: () => void) => timers.push(run), clearTimeout: vi.fn(), MutationObserver: Observer });
+        const doc = { defaultView: window(), querySelector: () => dialog };
+        let dialog: object | null = {};
+        let steps: TourStep[] = [];
+        const saved = vi.fn();
+        const app = { workspace: { getActiveViewOfType: () => view, on: vi.fn() }, loadLocalStorage: () => null, saveLocalStorage: saved };
+        const view = { containerEl: { ownerDocument: doc }, app, registerEvent: vi.fn() } as unknown as ItemView;
+        const tour = new QuickTour(view, 'timeline', () => steps);
+        const invite = vi.spyOn(tour as unknown as { invite(): void }, 'invite').mockImplementation(() => undefined);
+        const wait = () => { expect(timers).toHaveLength(1); timers.shift()!(); };
+        tour.mount();
+        wait(); // The release notes are open.
+        dialog = null;
+        wait(); // The timeline is not drawn yet.
+        steps = [{}, {}, {}] as TourStep[];
+        changed();
+        doc.defaultView = window();
+        wait(); // The pane moved to a pop-out window.
+        expect(invite).not.toHaveBeenCalled();
+        wait();
+        expect(invite).toHaveBeenCalledOnce();
+        expect(timers).toHaveLength(0);
+    });
+
+    it('leaves an empty timeline alone until its content changes', () => {
+        const timers: (() => void)[] = [];
+        const watching = new Set<() => void>();
+        class Observer {
+            constructor(private changed: () => void) {}
+            observe() { watching.add(this.changed); }
+            disconnect() { watching.delete(this.changed); }
+        }
+        const win = { setTimeout: (run: () => void) => timers.push(run), clearTimeout: vi.fn(), MutationObserver: Observer };
+        const doc = { defaultView: win, querySelector: () => null };
+        const app = { workspace: { getActiveViewOfType: () => view, on: vi.fn() }, loadLocalStorage: () => null, saveLocalStorage: vi.fn() };
+        const view = { containerEl: { ownerDocument: doc }, app, registerEvent: vi.fn() } as unknown as ItemView;
+        let steps = [{}] as TourStep[];
+        const tour = new QuickTour(view, 'timeline', () => steps);
+        const invite = vi.spyOn(tour as unknown as { invite(): void }, 'invite').mockImplementation(() => undefined);
+        tour.mount();
+        timers.shift()!();
+        expect(timers).toHaveLength(0);
+        steps = [{}, {}, {}] as TourStep[];
+        for (const changed of [...watching]) changed();
+        expect(watching.size).toBe(0);
+        timers.shift()!();
+        expect(invite).toHaveBeenCalledOnce();
+        expect(timers).toHaveLength(0);
+        tour.mount();
+        steps = [];
+        timers.shift()!();
+        expect(watching.size).toBe(1);
+        tour.close();
+        expect(watching.size).toBe(0);
+    });
+
+    it('builds the invitation in the main window, the only kind of content a notice accepts from a pop-out pane', () => {
+        const button = () => ({ createEl: button, createDiv: button, setAttribute: vi.fn() });
+        const main = button();
+        const popOut = button();
+        vi.stubGlobal('window', { createFragment: () => main });
+        const doc = { win: { createFragment: () => popOut } };
+        const view = { containerEl: { ownerDocument: doc } } as unknown as ItemView;
+        shown.length = 0;
+        (new QuickTour(view, 'timeline', () => []) as unknown as { invite(): void }).invite();
+        vi.unstubAllGlobals();
+        expect(shown).toEqual([main]);
     });
 
     it('points to visible questions when earlier slots are hidden', () => {

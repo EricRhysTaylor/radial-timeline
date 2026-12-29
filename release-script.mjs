@@ -7,7 +7,7 @@ import os from "os";
 import path from "path";
 import readline from "readline";
 import { color, createSequence, openLogDir, rel, runStep, summaries } from "./scripts/lib/step-runner.mjs";
-import { isYes, parseReleaseArgs, pickDispatchedRun, remoteTagCommit, repairRefusal, runIdFromDispatchOutput, startingPoint } from "./scripts/lib/release-decisions.mjs";
+import { isYes, parseReleaseArgs, pickDispatchedRun, remoteTagCommit, remoteTagObject, repairRefusal, runIdFromDispatchOutput, startingPoint } from "./scripts/lib/release-decisions.mjs";
 
 let ARGS;
 try {
@@ -371,7 +371,7 @@ function generateChangelog(fromTag, toRef = 'HEAD') {
 // CI build: dispatch the release-build workflow (build + attestation + asset
 // upload happen on GitHub-hosted runners so assets carry provenance).
 // The workflow builds the version's tag, or `commit` when one is given.
-async function runReleaseWorkflowAndWait(version, commit = null) {
+async function runReleaseWorkflowAndWait(version, commit) {
     // The run to watch is the one this dispatch starts, never simply the
     // newest run: another run, started by hand or by another agent, could
     // otherwise stand in for ours and publish before our assets are uploaded.
@@ -379,7 +379,7 @@ async function runReleaseWorkflowAndWait(version, commit = null) {
     const nonce = randomBytes(8).toString('hex');
     const dispatch = await step(
         "Dispatching the release build on GitHub",
-        `gh workflow run release-build.yml --ref main -f version=${version} -f nonce=${nonce}${commit ? ` -f ref=${commit}` : ''}`
+        `gh workflow run release-build.yml --ref main -f version=${version} -f nonce=${nonce} -f ref=${commit}`
     );
 
     // gh prints the new run's URL when GitHub returns it: that is our run.
@@ -426,8 +426,17 @@ async function finishRelease(version) {
     // The tag on GitHub is what gets built. Only the notes may differ from it
     // here: with any other change, the checks would run on code the release
     // doesn't hold, or the tag would pick up code nobody approved.
-    const tagged = remoteTagSha(version);
+    const { commit: tagged, object: tagObject } = tagOnGitHub(version);
     if (!tagged) stopWith(`The draft for ${version} has no tag on GitHub.`);
+    const dirty = read('git status --porcelain --untracked-files=no').split('\n').map(line => line.slice(3)).filter(file => file && file !== EMBEDDED_RELEASE_NOTES_PATH);
+    if (dirty.length > 0) {
+        stopWith(`This checkout has uncommitted changes: ${someFiles(dirty)}. Commit or set them aside, then run this again.`);
+    }
+    // The notes commit goes on main, so main here must hold everything main on GitHub holds.
+    await step('Fetching main from GitHub', 'git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main');
+    if (gitStatusCode('git merge-base --is-ancestor refs/remotes/origin/main HEAD') !== 0) {
+        stopWith('main on GitHub holds commits that are not in this checkout. Pull them (git pull origin main), then run this again.');
+    }
     if (tagged !== read('git rev-parse HEAD').trim()) {
         await step(`Fetching the commit tagged ${version}`, `git fetch --no-tags origin refs/tags/${version}`);
         if (gitStatusCode(`git merge-base --is-ancestor ${tagged} HEAD`) !== 0) {
@@ -435,7 +444,7 @@ async function finishRelease(version) {
         }
         const others = read(`git diff --name-only ${tagged} HEAD`).split('\n').filter(file => file && file !== EMBEDDED_RELEASE_NOTES_PATH);
         if (others.length > 0) {
-            stopWith(`main has moved on since ${version} was tagged: ${others.length} other changed file(s), ${others.slice(0, 3).join(', ')}${others.length > 3 ? ', …' : ''}. If they belong in ${version}, push main, move the tag to it (git tag -f ${version}, then git push origin ${version} --force) and run this again. If not, finish from a main that is at the tag.`);
+            stopWith(`main has moved on since ${version} was tagged: ${others.length} other changed file(s), ${someFiles(others)}. If they belong in ${version}, push main, move the tag to it (git tag -f ${version}, then git push origin ${version} --force) and run this again. If not, undo them on main with git revert, run this again, and put them back after the release.`);
         }
     }
 
@@ -463,7 +472,7 @@ async function finishRelease(version) {
     // 2. Commit the synced notes (otherwise git status is dirty)
     await step('Staging synced release notes', `git add ${EMBEDDED_RELEASE_NOTES_PATH}`);
     if (gitStatusCode(`git diff --cached --quiet -- ${EMBEDDED_RELEASE_NOTES_PATH}`) !== 0) {
-        await step('Committing release notes', `git commit -m "docs: sync release notes for ${version}"`);
+        await step('Committing release notes', `git commit -m "docs: sync release notes for ${version}" -- ${EMBEDDED_RELEASE_NOTES_PATH}`);
     }
 
     // 3. Move the tag to the commit with the final notes, main first, so the
@@ -477,10 +486,10 @@ async function finishRelease(version) {
         await step(`Moving tag ${version} to HEAD`, `git tag -f ${version}`);
         // Same commit the gates passed on the main push; don't run them twice.
         // The lease refuses if someone moved the tag on GitHub meanwhile.
-        await step(`Pushing tag ${version}`, `RT_SKIP_PREPUSH_GATES=1 git push origin refs/tags/${version} --force-with-lease=refs/tags/${version}:${tagged}`);
+        await step(`Pushing tag ${version}`, `RT_SKIP_PREPUSH_GATES=1 git push origin refs/tags/${version} --force-with-lease=refs/tags/${version}:${tagObject}`);
     }
 
-    await buildAndUpload(version, { isDraft: true });
+    await buildAndUpload(version, { isDraft: true, commit: read('git rev-parse HEAD').trim() });
 }
 
 // Build a published version's files again. Its tag never moves and nothing is
@@ -499,7 +508,8 @@ async function repairRelease(version) {
     await buildAndUpload(version, { isDraft: false, commit: head });
 }
 
-async function buildAndUpload(version, { isDraft, commit = null }) {
+// `commit` is the one checked here: GitHub builds it by its ID, whatever the tag names by then.
+async function buildAndUpload(version, { isDraft, commit }) {
     // 4. Release preflight + verify. Both print their own one-line-per-check table.
     // The tag is set by now, and a repair needs this checkout to stay on it, so
     // neither may commit: the audit report goes to the logs, and the build and
@@ -509,7 +519,7 @@ async function buildAndUpload(version, { isDraft, commit = null }) {
     await step("Verify (build, standards, tests)", `${noBackup} npm run --silent verify`, { inherit: true });
 
     // 5. Build, attest, and upload in CI. GitHub-hosted runners build the
-    // assets from the pushed tag and sign a provenance attestation for each,
+    // assets from that commit and sign a provenance attestation for each,
     // so the scorecard can verify the assets came from this repo's source.
     await runReleaseWorkflowAndWait(version, commit);
 
@@ -519,6 +529,9 @@ async function buildAndUpload(version, { isDraft, commit = null }) {
     // every Obsidian install/update 404s until the release is public (7.3.0
     // sat that way on 2026-09-23). Any failure below exits non-zero, loudly.
     if (isDraft) {
+        if (remoteTagSha(version) !== commit) {
+            stopWith(`Tag ${version} on GitHub moved while its files were being built. Find out who moved it, then run this again.`, `${version} is still a draft.`);
+        }
         await step("Publishing release", `gh release edit ${version} --draft=false --latest`);
         await verifyPublishedAssets(version);
         console.log(color('green', `\nRelease ${version} is published.`));
@@ -612,6 +625,11 @@ async function queueDirectoryScan() {
     console.log("  If the page asks you to log in, log in and reload it; the scan queues on page load.");
 }
 
+/** The first three of these files, for a message. */
+function someFiles(files) {
+    return `${files.slice(0, 3).join(', ')}${files.length > 3 ? ', …' : ''}`;
+}
+
 function stopWith(message, outcome = 'Nothing changed.') {
     console.error(color('red', message));
     if (outcome) console.error(color('red', outcome));
@@ -636,15 +654,20 @@ function gitStatusCode(command) {
     }
 }
 
-/** The commit tag `version` names on GitHub (peeled), or null if it has none. */
-function remoteTagSha(version) {
+/** Tag `version` on GitHub: the commit it names, and the tag's own ID, which differs for an annotated tag. Both null if it has none. */
+function tagOnGitHub(version) {
     let output;
     try {
         output = read(`git ls-remote --tags origin refs/tags/${version} "refs/tags/${version}^{}"`);
     } catch (error) {
         stopWith(`Could not read tags from GitHub (git ls-remote): ${error.message}`, 'Stopped before pushing anything.');
     }
-    return remoteTagCommit(output, version);
+    return { commit: remoteTagCommit(output, version), object: remoteTagObject(output, version) };
+}
+
+/** The commit tag `version` names on GitHub (peeled), or null if it has none. */
+function remoteTagSha(version) {
+    return tagOnGitHub(version).commit;
 }
 
 /** The commit a local tag names (peeled), or null when there is no such tag. */

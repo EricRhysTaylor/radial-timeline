@@ -4,6 +4,7 @@ import {
     parseReleaseArgs,
     pickDispatchedRun,
     remoteTagCommit,
+    remoteTagObject,
     repairRefusal,
     runIdFromDispatchOutput,
     startingPoint,
@@ -102,11 +103,14 @@ describe('tags on GitHub', () => {
     it('reads the commit of an annotated tag from its peeled line', () => {
         const output = 'aaaa111\trefs/tags/9.3.0\nbbbb222\trefs/tags/9.3.0^{}\n';
         expect(remoteTagCommit(output, '9.3.0')).toBe('bbbb222');
+        expect(remoteTagObject(output, '9.3.0')).toBe('aaaa111');
     });
 
     it('reads a lightweight tag, and none when the tag is absent', () => {
         expect(remoteTagCommit('cccc333\trefs/tags/9.3.0\n', '9.3.0')).toBe('cccc333');
+        expect(remoteTagObject('cccc333\trefs/tags/9.3.0\n', '9.3.0')).toBe('cccc333');
         expect(remoteTagCommit('', '9.3.0')).toBeNull();
+        expect(remoteTagObject('', '9.3.0')).toBeNull();
         expect(remoteTagCommit('dddd444\trefs/tags/9.3.01\n', '9.3.0')).toBeNull();
     });
 });

@@ -77,14 +77,16 @@ run on the same commit never stands in for it.
    the tag so the tagged commit contains the final notes. From here on nothing
    commits: the audit report goes to `.gate-logs/`, and the build skips its
    automatic backup. So if a later step stops, `--repair` still finds this
-   checkout on the tag's commit. It stops before changing anything if main
-   holds other changes since the tag, or the tag on GitHub isn't part of main.
+   checkout on the tag's commit. It stops before changing anything if the
+   checkout has uncommitted changes, main on GitHub holds commits this
+   checkout doesn't, main holds other changes since the tag, or the tag on
+   GitHub isn't part of main.
 2. Runs `release:prep` (audits + review readiness + eyeball checklist) and
    `verify` locally as gates.
 3. Dispatches `.github/workflows/release-build.yml` and waits for it
    (`gh run watch`, logged; the terminal shows the run link and one line
    when it ends). The workflow:
-   - checks out the version tag,
+   - checks out the commit the script checked, by its ID,
    - `npm ci`, then `RT_RELEASE_BUILD=1 node esbuild.config.mjs production`
      (release builds always output to `./release`, even in CI; embedded
      fonts ship as data URIs in `src/styles/font.css`). The variable picks
@@ -98,7 +100,7 @@ run on the same commit never stands in for it.
    - runs `scripts/check-shipped-assets.mjs` and spot-checks that the
      embedded asset keys are present in the built `main.js`,
    - uploads the three assets to the release with `--clobber`.
-4. Publishes the draft (answering y to "Finish and PUBLISH" in step 1 is
+4. Publishes the draft, unless the tag on GitHub moved during the build (answering y to "Finish and PUBLISH" in step 1 is
    the decision; there is no later prompt) and checks the three public
    download links.
 5. Publishes the wiki (`node scripts/publish-wiki.mjs --ref <version>`):

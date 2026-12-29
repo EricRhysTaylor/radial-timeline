@@ -101,6 +101,12 @@ export function remoteTagCommit(lsRemoteOutput, tag) {
     return direct;
 }
 
+/** The tag's own ID in the same output: what the tag holds on GitHub now, which `--force-with-lease` compares. */
+export function remoteTagObject(lsRemoteOutput, tag) {
+    const line = String(lsRemoteOutput ?? '').split('\n').map(text => text.trim().split(/\s+/)).find(([, ref]) => ref === `refs/tags/${tag}`);
+    return line ? line[0] : null;
+}
+
 /**
  * The run ID in `gh workflow run`'s output. gh 2.x prints the new run's URL
  * when GitHub returns it; that names our run exactly, with no guessing.

@@ -145,7 +145,7 @@ describe('a release finished, then repaired', () => {
   "release view") [ -f "${root}/public" ] && d=false || d=true; echo "{\\"name\\":\\"9.2.0\\",\\"isDraft\\":$d,\\"tagName\\":\\"9.2.0\\"}" ;;
   "release list") echo '[{"tagName":"9.2.0"}]' ;;
   "release edit") touch "${root}/public" ;;
-  "workflow run") echo "https://github.com/x/y/actions/runs/1" ;;
+  "workflow run") [ -f "${root}/move-tag" ] && git --git-dir="${origin}" update-ref refs/tags/9.2.0 "$(cat "${root}/move-tag")"; echo "https://github.com/x/y/actions/runs/1" ;;
 esac`);
         // The real audit, build wrapper and backup, with the build overdue for a backup.
         bin('npm', `[ "$2" = "--silent" ] && { shift; }
@@ -205,6 +205,66 @@ globalThis.fetch = async () => ({ status: Number(process.env.DOWNLOAD_STATUS) })
         expect([git(repo, 'rev-parse', 'HEAD'), git(origin, 'rev-parse', '9.2.0'), git(origin, 'rev-parse', 'main')]).toEqual([later, tagged, tagged]);
         expect(git(repo, 'status', '--porcelain')).toBe('');
         expect(calls()).not.toMatch(/npm run|workflow run|release edit/);
+    }, 60_000);
+
+    /** Another pull request merges on GitHub: main there moves, this checkout doesn't. */
+    const mergeOnGitHub = (file: string): string => {
+        const other = path.join(root, 'elsewhere');
+        git(root, 'clone', '-q', origin, other);
+        writeFileSync(path.join(other, file), 'x');
+        git(other, 'add', '-A');
+        git(other, 'commit', '-qm', 'Next feature');
+        git(other, 'push', '-q', 'origin', 'HEAD:main');
+        return git(other, 'rev-parse', 'HEAD');
+    };
+
+    it('stops before the notes commit when main on GitHub has moved on, and finishes once that work is undone on main', () => {
+        const tagged = git(repo, 'rev-parse', 'HEAD');
+        const merged = mergeOnGitHub('next.txt');
+        const early = release('--finish', 200);
+        expect(early.status).toBe(1);
+        expect(early.stderr).toContain('git pull origin main');
+        expect([git(repo, 'rev-parse', 'HEAD'), git(origin, 'rev-parse', '9.2.0'), git(origin, 'rev-parse', 'main')]).toEqual([tagged, tagged, merged]);
+        expect(git(repo, 'status', '--porcelain')).toBe('');
+
+        // What the script says to do next, as it says it.
+        git(repo, 'pull', '-q', 'origin', 'main');
+        const pulled = release('--finish', 200);
+        expect(pulled.status).toBe(1);
+        expect(pulled.stderr).toContain('git revert');
+        git(repo, 'revert', '--no-edit', 'HEAD');
+        expect(release('--finish', 200).status).toBe(0);
+        const head = git(repo, 'rev-parse', 'HEAD');
+        expect([git(origin, 'rev-parse', '9.2.0'), git(origin, 'rev-parse', 'main')]).toEqual([head, head]);
+    }, 60_000);
+
+    it.each([true, false])('stops for other uncommitted changes, so they never reach the tag (staged: %s)', staged => {
+        const tagged = git(repo, 'rev-parse', 'HEAD');
+        write('src/main.ts', 'not approved for 9.2.0');
+        if (staged) git(repo, 'add', 'src/main.ts');
+        const run = release('--finish', 200);
+        expect(run.status).toBe(1);
+        expect(run.stderr).toContain('uncommitted changes: src/main.ts');
+        expect([git(repo, 'rev-parse', 'HEAD'), git(origin, 'rev-parse', '9.2.0'), git(origin, 'rev-parse', 'main')]).toEqual([tagged, tagged, tagged]);
+        expect(calls()).not.toMatch(/workflow run|release edit/);
+    }, 60_000);
+
+    it('moves an annotated tag to the notes commit', () => {
+        git(repo, 'tag', '-f', '-a', '-m', '9.2.0', '9.2.0');
+        git(repo, 'push', '-q', '--force', 'origin', '9.2.0');
+        expect(release('--finish', 200).status).toBe(0);
+        expect(git(repo, 'log', '-1', '--format=%s')).toBe('docs: sync release notes for 9.2.0');
+        expect(git(origin, 'rev-parse', '9.2.0')).toBe(git(repo, 'rev-parse', 'HEAD'));
+    }, 60_000);
+
+    it('builds the commit it checked, and keeps the draft when the tag moves during the build', () => {
+        const merged = git(repo, 'rev-parse', 'HEAD');
+        writeFileSync(path.join(root, 'move-tag'), merged);
+        const run = release('--finish', 200);
+        expect(run.status).toBe(1);
+        expect(run.stderr).toContain('still a draft');
+        expect(calls()).toContain(`-f ref=${git(repo, 'rev-parse', 'HEAD')}`);
+        expect(calls()).not.toContain('release edit');
     }, 60_000);
 
     it('never overwrites a tag on GitHub that names a commit this checkout does not know', () => {

@@ -70,16 +70,18 @@ describe('the bundled local-models.json', () => {
     });
 });
 
-describe('the list Eric approved on 2026-12-24', () => {
+describe('the list Eric approved on 2026-12-24 and 2026-12-29', () => {
     const ranked = (tierGB: number) => getLocalModelList().models
         .flatMap(entry => entry.recommendedFor.filter(pick => pick.tierGB === tierGB).map(pick => ({ id: entry.id, rank: pick.rank })))
         .sort((a, b) => a.rank - b.rank)
         .map(({ id }) => id);
 
-    it('ranks the 32, 64 and 512 GB models', () => {
+    it('ranks the models at each size that changed', () => {
         expect(ranked(32)).toEqual(['gemma-4-26b-a4b', 'qwen3.8-27b', 'inkling-2-mini', 'gpt-oss-20b']);
         expect(ranked(64)).toEqual(['gemma-4-31b', 'qwen3.8-27b', 'muse-glimmer-1.5-30b', 'qwen3-next-80b-a3b', 'qwen4-35b-a3b', 'inkling-2-mini']);
-        expect(ranked(512)).toEqual(['glm-5.3', 'inkling-2-small', 'deepseek-v4.1-flash']);
+        expect(ranked(128)[1]).toBe('mistral-medium-3.5-128b');
+        expect(ranked(256)).toEqual(['qwen3.5-397b-a17b', 'mistral-5-flash', 'mimo-v2.6-flash']);
+        expect(ranked(512)).toEqual(['glm-5.3', 'glm-5.4', 'inkling-2-small', 'deepseek-v4.1-flash']);
     });
 
     it('knows the new models by their download names, and not an older Muse Glimmer', () => {
@@ -87,6 +89,15 @@ describe('the list Eric approved on 2026-12-24', () => {
         expect(matchLocalModel('muse-glimmer-1.5:30b')?.id).toBe('muse-glimmer-1.5-30b');
         expect(matchLocalModel('muse-glimmer:30b')).toBeNull();
         expect(matchLocalModel('deepseek-ai/DeepSeek-V4.1-Flash-1214')?.id).toBe('deepseek-v4.1-flash');
+        expect(matchLocalModel('zai-org/GLM-5.4')?.id).toBe('glm-5.4');
+        expect(matchLocalModel('zai-org/GLM-5.3')?.id).toBe('glm-5.3');
+        expect(matchLocalModel('mistral-5-flash:422b-a24b')?.id).toBe('mistral-5-flash');
+        expect(matchLocalModel('mistralai/NemoChonk-Flash-422B-A24B-Preview')?.id).toBe('mistral-5-flash');
+    });
+
+    it('marks the models added on 2026-12-29 as not tested by us', () => {
+        const added = getLocalModelList().models.filter(entry => entry.added === '2026-12-29');
+        expect(added.map(entry => entry.evidence)).toEqual(['researched', 'researched']);
     });
 });
 

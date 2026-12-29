@@ -28,3 +28,7 @@ Open your story on an iPad, drag a scene to a new subplot and keep writing in Wr
 
 - Scene numbers share a height within each ring. Wider numbers have more room on both sides.
 - Timeline titles remain visible across the acts on iPad. Cancelling a drag clears its highlight.
+- If another device saves your vault settings, the iPad leaves missing scene IDs for that device to add at startup. An iPad used on its own still adds them.
+- Ask AI editor stays open while you wait for a reply. Choose Stop to end the request.
+- A small slip across a scene boundary near twelve o’clock keeps the click on the scene you pressed.
+- Radial Timeline now recognizes an existing markers folder regardless of capitalization.

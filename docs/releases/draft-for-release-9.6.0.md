@@ -6,7 +6,11 @@ Open your story on an iPad, drag a scene to a new subplot and keep writing in Wr
 
   You can export a Markdown manuscript and send Writing Studio notes as Word comments from the iPad. Use a computer for Inquiry, AI analysis and Word or PDF manuscript exports.
 
+<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/15c9c967edd2837a696287e29244bb4956c7f2e8/wiki/images/release-9-6-subplots.webp" alt="The Odyssey in Narrative mode. Scene 11 can join a new subplot or replace either of its two current subplots." width="660"></p>
+
 - **Quick Tour.** Open the three dots in a timeline or Inquiry pane and choose **Quick Tour**. On the timeline, follow the arrows to explore the mode keys, open a lookup key and see where to drag a scene.
+
+<p align="center"><img src="https://raw.githubusercontent.com/EricRhysTaylor/radial-timeline/15c9c967edd2837a696287e29244bb4956c7f2e8/wiki/images/release-9-6-tour.webp" alt="The first Quick Tour step shows the four view shortcuts above The Odyssey in Narrative mode." width="550"></p>
 
 - **Review cast.** When importing a Word document or a single manuscript file with AI, check names such as Darcy and Mr. Darcy before creating scene links. You decide which names belong together.
 
@@ -17,6 +21,8 @@ Open your story on an iPad, drag a scene to a new subplot and keep writing in Wr
 - **Recover project settings.** Open **Settings → Advanced → Files & logs → Restore settings** to preview the books in a recovery copy. Look for the project copy in `Radial Timeline/Recover/Settings/current.json`. Radial Timeline saves a separate copy before restoring.
 
   Keep a full vault backup, including the hidden `.obsidian` folder. A project copy leaves out items such as AI settings, Community connections and writing sessions.
+
+- **Private revision tasks.** If you use Editorialist, choose **Create private task in Editorialist** on a marker. Write a reminder in your own words. Only the reminder and the references needed to find the scene and marker go into Pending edits.
 
 ## Fixes
 

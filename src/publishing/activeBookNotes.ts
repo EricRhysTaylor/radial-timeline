@@ -40,6 +40,24 @@ export function bookPublishTitle(plugin: RadialTimelinePlugin, book: { sourceFol
     return title || undefined;
 }
 
+/**
+ * A Book Details note's own properties, read as bookPublishTitle reads them
+ * from Obsidian's cache. Undefined when the note is not a Book Details note.
+ */
+export function readBookDetails(plugin: RadialTimelinePlugin, frontmatter: Record<string, unknown>, path: string): { title?: string } | undefined {
+    const normalized = normalizeFrontmatterKeys(frontmatter, getActiveFrontmatterMappings(plugin.settings));
+    if (normalized.Class !== 'BookMeta') return undefined;
+    return { title: parseBookMetaFromFrontmatter(normalized, path).title?.trim() || undefined };
+}
+
+/** What a Book Details note's Title holds, as text, also when it is no name (a yes/no, a list). Undefined when it is empty. */
+export function writtenBookTitle(plugin: RadialTimelinePlugin, frontmatter: Record<string, unknown>): string | undefined {
+    const book = normalizeFrontmatterKeys(frontmatter, getActiveFrontmatterMappings(plugin.settings)).Book as { title?: unknown } | null | undefined;
+    const value = book?.title;
+    if (value === undefined || value === null) return undefined;
+    return (typeof value === 'string' ? value : JSON.stringify(value)).trim() || undefined;
+}
+
 /** The first `Class: BookMeta` note (by path) inside a book's source folder. */
 export function getBookMetaStatus(plugin: RadialTimelinePlugin, folder: string): ActiveBookMetaStatus {
     const sourceFolder = folder.trim();

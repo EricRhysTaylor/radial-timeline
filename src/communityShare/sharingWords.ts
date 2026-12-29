@@ -41,6 +41,11 @@ export function bookDisconnectedNote(at: string): string {
     return t('ui.communitySharing.bookDisconnected', { date: formatCommunityDate(at) });
 }
 
+/** The same, for a book whose old Public label is still there: only Send can name it (publicName.ts, renderLegacyLabelRow). */
+export function labelledBookDisconnectedNote(at: string): string {
+    return t('ui.communitySharing.bookDisconnectedSend', { date: formatCommunityDate(at) });
+}
+
 /** A Community account paused by moderation, or while its deletion is pending. */
 export function accountPausedNote(part: Pick<SharingPart, 'at' | 'cause'>): string {
     const date = formatCommunityDate(part.at);

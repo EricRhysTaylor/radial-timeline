@@ -39,7 +39,7 @@ import { BINDING_GUTTER_LATEX, buildExportFilename, buildPrecursorFilename, buil
 import { ensureManuscriptReferenceDocxInstalled } from '../utils/pandocBundledLayouts';
 import { getActiveBookExportContext, getReviewedManuscriptSelection } from '../utils/exportContext';
 import { slugifyToFileStem } from '../utils/slug';
-import { getActiveBook } from '../utils/books';
+import { DEFAULT_BOOK_TITLE, getActiveBook } from '../utils/books';
 import { ensureReferenceIdTemplateFrontmatter, ensureSceneTemplateFrontmatter } from '../utils/sceneIds';
 import { chunkScenesIntoParts } from '../utils/splitOutput';
 import { resolveBookPages, type MatterNoteSummary } from '../utils/bookPagesResolver';
@@ -1445,7 +1445,7 @@ export class CommandRegistrar {
             const yaml = [
                 'Class: BookMeta',
                 'Book:',
-                '  title: "Untitled Manuscript"',
+                `  title: "${DEFAULT_BOOK_TITLE}"`,
                 '  subtitle: ""',
                 '  author: "Author"',
                 'Rights:',

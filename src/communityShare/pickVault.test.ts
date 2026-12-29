@@ -388,6 +388,30 @@ describe('Is this book on Community?', () => {
         expect(plugin.settings.communityShare.recognizedBookKeys).toEqual([{ profileId: 'profile-1', bookId: match.key, key }]);
     });
 
+    it('sends no book list when the vault is connected elsewhere while the closing one waits its turn', async () => {
+        const { plugin } = harness({ connected: VAULT_A });
+        vi.clearAllMocks();
+        const posts: string[] = [];
+        let release: () => void = () => undefined;
+        const gate = new Promise<void>(resolve => { release = resolve; });
+        vi.spyOn(obsidian, 'requestUrl').mockReset().mockImplementation((async ({ url }: { url: string }) => {
+            posts.push(url.split('/').at(-1)!);
+            if (url.endsWith('community-book-recognize')) return answer(200, { ok: true, project: { id: ORIGINAL, title: match.title, plugin_book_key: 'original-computer-key' } });
+            await gate;
+            return answer(200, { ok: true, created: 0, updated: 1, projects: [] });
+        }) as never);
+        const earlier = syncCommunityProjects(plugin as never);
+        await vi.waitFor(() => expect(posts).toHaveLength(1));
+        const joined = answerSameBook(plugin as never, match);
+        await vi.waitFor(() => expect(posts).toHaveLength(2));
+        await new Promise(resolve => setTimeout(resolve, 0));
+        plugin.settings.communityShare.connection = { ...plugin.settings.communityShare.connection, connectionId: VAULT_B, profileId: 'profile-2' };
+        release();
+        await earlier;
+        expect(await joined).toMatchObject({ title: match.title, syncError: { code: 'connection_changed' } });
+        expect(posts).toEqual(['community-project-sync', 'community-book-recognize']);
+    });
+
     it('a book deleted while Community joins it still reports the join', async () => {
         const { plugin } = harness({ connected: VAULT_A });
         vi.clearAllMocks();

@@ -89,8 +89,8 @@ function mergeChanges(before: TimeStore, next: TimeStore, disk: TimeStore): Time
             if (value) scenes[path] = { ...scenes[path], [key]: value };
             else if (scenes[path]) delete scenes[path][key];
         }
-        // A scene this computer removed (a rename) goes once nothing else is kept for it.
-        if (!now && scenes[path] && Object.keys(scenes[path]).length === 0) delete scenes[path];
+        // A scene goes once nothing is kept for it: this computer renamed it, or removed its last mark.
+        if (scenes[path] && Object.keys(scenes[path]).length === 0) delete scenes[path];
     }
     return { schemaVersion: currentVersion(scenes), scenes };
 }
@@ -252,11 +252,15 @@ export class SceneTimeService extends Component {
             this.scheduleRefreshAll();
             if (!(file instanceof TFile) || !this.data.scenes[oldPath]) return;
             const newPath = file.path;
+            // 9.5.0 and earlier left an empty record when a scene's last mark was removed. It holds nothing, so the name is free.
+            const hasMarks = (data: TimeStore, path: string) => Object.keys(data.scenes[path] ?? {}).length > 0; // SAFE: a scene with no record has no marks
             void this.write(data => {
-                if (data.scenes[newPath]) throw new Error(t('sceneTime.errors.renameConflict'));
+                // Another device already made this move, or removed the marks.
+                if (!hasMarks(data, oldPath)) return false;
+                if (hasMarks(data, newPath)) throw new Error(t('sceneTime.errors.renameConflict'));
                 data.scenes[newPath] = data.scenes[oldPath];
                 delete data.scenes[oldPath];
-            }).catch(error => new Notice(String(error)));
+            }, undefined, undefined, true).catch(error => new Notice(String(error)));
         }));
         this.register(() => { if (this.timer !== undefined) window.clearTimeout(this.timer); this.listeners.clear(); this.cache.clear(); });
         // A time mark's popover lives on document.body: it goes with the plugin.
@@ -587,16 +591,21 @@ export class SceneTimeService extends Component {
         }
     }
 
-    private write(update: (data: TimeStore) => void, verify?: (disk: TimeStore) => void, beforeReplace?: () => void): Promise<void> {
+    /**
+     * `update` returns false when there is nothing to save. With `fromDisk` it starts from the file as it is now,
+     * so a rename moves the marks another device saved, not this device's older copy of them.
+     */
+    private write(update: (data: TimeStore) => boolean | void, verify?: (disk: TimeStore) => void, beforeReplace?: () => void, fromDisk = false): Promise<void> {
         const operation = this.pendingWrite.then(async () => {
             if (this.error) throw new Error(this.error);
-            const next = parseTimeStore(JSON.stringify(this.data));
-            update(next);
             const io = this.plugin.app.vault.adapter; // SAFE: serialized JSON sidecar writes avoid file-index races; no note content is modified.
             // Read again before writing: another computer may have saved its decisions since.
             const raw = (await io.exists(STORE_PATH)) ? await io.read(STORE_PATH) : null;
             const disk = raw !== null ? parseTimeStore(raw) : { schemaVersion: 3 as const, scenes: {} };
             if (disk.schemaVersion !== 3 && disk.schemaVersion !== 4 && disk.schemaVersion !== 5) throw new Error(t('sceneTime.errors.unsupportedFile'));
+            if (fromDisk) this.adoptStore(disk);
+            const next = parseTimeStore(JSON.stringify(this.data));
+            if (update(next) === false) return;
             verify?.(disk);
             const merged = mergeChanges(this.data, next, disk);
             const root = normalizePath('Radial Timeline');

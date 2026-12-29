@@ -22,6 +22,8 @@ interface Guard {
     sameBook(): boolean;
     latestPass(): Promise<ReviewPass | undefined>;
     unchanged(): Promise<boolean>;
+    /** Take the review as it is now, when the chosen notes are still the ones on screen. */
+    accept(chosen: ReviewMark[]): Promise<boolean>;
 }
 
 async function readScenes(plugin: RadialTimelinePlugin, book: StudioBook, marks: ReviewMark[]) {
@@ -110,7 +112,7 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
 
     async function prepare() {
         if (plugin.settings.enableAiSceneAnalysis !== true) throw new Error(label('aiOff'));
-        if (!guard.current() || preview.disabled) throw new Error(label('conflict'));
+        if (!guard.sameBook() || preview.disabled) throw new Error(label('conflict'));
         if (parent && !focus.value.trim()) throw new Error(label('needsText'));
         const chosen = picker.chosen();
         const question = focus.value.trim();
@@ -118,6 +120,8 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
         const unlock = picker.lock();
         preview.disabled = focus.disabled = true;
         try {
+            if (!await guard.accept(chosen)) throw new Error(label('conflict'));
+            if (!el.isConnected) return;
             const bridge = editorialist(plugin.app);
             if (bridge?.importFeedback && !bridge.checkFeedback) throw new Error(label('aiUpdate'));
             if (bridge?.checkFeedback) {
@@ -193,11 +197,11 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
                 row.empty();
                 let stopped = false;
                 let stopping: (() => void) | undefined;
-                const stop = () => { stopped = true; stopping?.(); modal.close(); };
+                const stop = () => { stopped = true; stopping?.(); modal.waitingFor = null; modal.close(); };
                 // Once sent, unrelated review saves must not discard an already paid-for answer.
                 const abort = () => stopped || invalid();
                 const status = row.createSpan({ text: label('aiWorking') });
-                action(row, 'aiStop', stop);
+                modal.waitingFor = action(row, 'aiStop', stop);
                 const send = async () => {
                     if (stopped || stale() || !await unchanged() || stopped || stale()) {
                         throw new Error(label('aiChanged'));
@@ -218,7 +222,7 @@ export function aiDialog(plugin: RadialTimelinePlugin, book: StudioBook, pass: R
                         throw error;
                     }
                 };
-                void send().catch(error => {
+                void send().finally(() => { modal.waitingFor = null; }).catch(error => {
                     if (!el.isConnected) return;
                     status.setText(error instanceof Error ? error.message : label('aiFailed'));
                     row.querySelector('button')?.remove();

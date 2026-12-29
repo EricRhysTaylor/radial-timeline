@@ -311,6 +311,13 @@ function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElemen
             return;
         }
 
+        // A mouse press that slips onto the next scene folds the wheel, and it stays folded until the button is up,
+        // so the click can still find the scene it pressed.
+        if (!isPen(e) && pressMayClick(svg, e)) {
+            stopHover();
+            return;
+        }
+
         // A finger or pen lifted from the last scene without leaving it: leave it now.
         if ((isTouch(e) || isPen(e)) && currentHoveredSceneId) stopHover();
 

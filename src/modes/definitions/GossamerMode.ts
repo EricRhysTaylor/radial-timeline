@@ -95,7 +95,7 @@ export const GOSSAMER_MODE: ModeDefinition = {
         plugin.clearSearch();
     },
     
-    onExit: async (view) => {
+    onExit: async () => {
         // This is called when exiting Gossamer mode
         // Future: migrate cleanup logic here
     }

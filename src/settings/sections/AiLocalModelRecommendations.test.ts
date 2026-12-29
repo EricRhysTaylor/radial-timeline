@@ -65,10 +65,10 @@ describe('Developer country chips', () => {
     it('draws one slim toggle chip per country: small flag, name, count and check, all on at first', () => {
         const h = harness();
         expect(h.chips().map(el => el.attributes['data-country'])).toEqual(['CN', 'FR', 'US', UNKNOWN_COUNTRY]);
-        expect(h.chips().map(el => el.content)).toEqual(['China 8', 'France 1', 'United States 8', 'Not recorded']);
+        expect(h.chips().map(el => el.content)).toEqual(['China 9', 'France 2', 'United States 8', 'Not recorded']);
         // The spoken name and the hover say the count in words.
         expect(h.chips().map(el => el.attributes['aria-label'])).toEqual([
-            'China, 8 models', 'France, 1 model', 'United States, 8 models', 'Not recorded, Other models'
+            'China, 9 models', 'France, 2 models', 'United States, 8 models', 'Not recorded, Other models'
         ]);
         for (const el of h.chips()) {
             expect(el.tag).toBe('button');

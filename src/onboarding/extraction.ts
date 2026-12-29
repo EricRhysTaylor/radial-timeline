@@ -311,15 +311,22 @@ export function buildSceneFrontmatter(
   return fm;
 }
 
+/** A plain character name as its link has it: the note's name, and the name to show. Null when no note can carry it. */
+export function characterLinkParts(name: string): { target: string; display: string } | null {
+  const display = sanitizeName(name).replace(/[[\]|]/g, ' ').replace(/\s+/g, ' ').trim();
+  const target = sanitizeFileName(display);
+  return target ? { target, display } : null;
+}
+
 // Already linked names can come from a mapped Character column. Preserve the
 // exact path and display spelling. Never invent a new local bio for a path.
 function characterLinks(extraction: SceneExtraction): string[] {
   return dedupe(extraction.character.map(value => {
     const name = value.trim();
     if (/^\[\[[^[\]\n]+\]\]$/.test(name)) return name;
-    const display = sanitizeName(name).replace(/[[\]|]/g, ' ').replace(/\s+/g, ' ').trim();
-    const target = sanitizeFileName(display);
-    if (!target) return '';
+    const link = characterLinkParts(name);
+    if (!link) return '';
+    const { target, display } = link;
     return target === display ? toWikiLink(target) : '[[' + target + '|' + display + ']]';
   })).slice(0, MAX_CHARACTERS);
 }

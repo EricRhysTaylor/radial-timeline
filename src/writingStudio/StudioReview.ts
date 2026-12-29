@@ -623,15 +623,27 @@ export class StudioReview extends Component {
         const store = this.store;
         const sameBook = () => this.host.enabled() && this.host.folder() === folder &&
             this.host.plugin.getActiveBook()?.id === store.id && this.store === store;
+        // The pass the last preview was made from. Another window's save gives the same pass a new object.
+        let previewed = pass;
+        const latestPass = async () => {
+            await store.reloadIfChanged();
+            const active = store.pass;
+            if (!active || !await store.unchanged(active) || this.sending || !sameBook()) return;
+            return store.book?.passes.find(p => p.id === pass.id);
+        };
         aiDialog(this.host.plugin, book, pass, marks, folder, {
             sameBook,
-            current: () => sameBook() && store.pass === pass && !this.sending,
-            unchanged: () => store.unchanged(pass),
-            latestPass: async () => {
-                await store.reloadIfChanged();
-                const active = store.pass;
-                if (!active || !await store.unchanged(active) || this.sending || !sameBook()) return;
-                return store.book?.passes.find(p => p.id === pass.id);
+            current: () => sameBook() && store.pass === previewed && !this.sending,
+            unchanged: () => store.unchanged(previewed),
+            latestPass,
+            accept: async chosen => {
+                const latest = await latestPass();
+                if (!latest || store.pass !== latest || chosen.some(mark => {
+                    const saved = latest.marks.find(m => m.id === mark.id);
+                    return !matchesAiTarget(saved, mark, parent) || isClosed(saved);
+                })) return false;
+                previewed = latest;
+                return true;
             },
             record: async entries => {
                 if (!sameBook() || this.sending) throw new Error(label('busy'));

@@ -101,7 +101,6 @@ export function purgePulseFields(fmObj: Record<string, unknown>, mappings?: Reco
 
 export async function purgeScenesBeats(
     plugin: RadialTimelinePlugin,
-    vault: Vault,
     scenes: SceneData[]
 ): Promise<{ purgedCount: number; snapshotPath: string | null }> {
     const mappings = getActiveFrontmatterMappings(plugin.settings);
@@ -159,7 +158,7 @@ export async function purgeBeatsByManuscriptOrder(
             ],
             () => { void (async () => {
                 const notice = new Notice(t('sceneAnalysis.maintenance.purge.noticeStart'), 0);
-                const result = await purgeScenesBeats(plugin, vault, allScenes);
+                const result = await purgeScenesBeats(plugin, allScenes);
 
                 notice.hide();
                 await plugin.saveSettings();
@@ -202,7 +201,7 @@ export async function purgeBeatsBySubplotName(
             ],
             () => { void (async () => {
                 const notice = new Notice(t('sceneAnalysis.maintenance.purge.noticeStartSubplot', { name: subplotName }), 0);
-                const result = await purgeScenesBeats(plugin, vault, filtered);
+                const result = await purgeScenesBeats(plugin, filtered);
 
                 notice.hide();
                 await plugin.saveSettings();

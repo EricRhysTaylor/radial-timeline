@@ -78,6 +78,8 @@ export interface BuildTimelineSharePayloadParams {
     bookMeta: BookMeta | null;
     /** `sourceFolder` and `chapterSource` give the book's Chapter source; without them, the `Chapter` property. */
     book: Pick<BookProfile, 'title' | 'publicLabel'> & Partial<Pick<BookProfile, 'sourceFolder' | 'chapterSource'>>;
+    /** Names a book with an old Public label (nameToSend). Every other book is named by publicBookTitle. */
+    labelledTitle?: string;
     actCount?: number;
     pluginVersion: string;
     exportId: string;
@@ -303,7 +305,7 @@ export function buildTimelineSharePayload(params: BuildTimelineSharePayloadParam
     const holders = params.sceneIdHolders ?? sceneIdHolders(params.items);
     const chapters = chapterTitles(params.items, params.book);
     const items = scenesOf(params.items).map(rows => shareItem(rows, holders, chapters));
-    const title = linkText(publicBookTitle(params.book, params.bookMeta?.title));
+    const title = params.labelledTitle ?? linkText(publicBookTitle(params.book, params.bookMeta?.title));
     const subtitle = sharedText(params.bookMeta?.subtitle);
     const author = sharedText(params.bookMeta?.author);
     return {

@@ -2,6 +2,7 @@
 // Release preflight (`npm run release:prep`), run by the release script while
 // finishing a draft. One line per check; full output in the log folder named
 // on the first line. `--verbose` streams every step's output as well.
+import { deepAuditCommand } from './lib/audit-commands.mjs';
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
 import { formatCount, isMain, runSteps, summaries } from './lib/step-runner.mjs';
@@ -21,6 +22,9 @@ function isBiweeklyDeepAuditDue(reference = new Date()) {
 
 const now = new Date();
 const primaryAudit = isFriday(now) ? 'auditFriday' : 'auditDaily';
+// The audit normally commits its report and pushes main. The release script
+// runs this once the tag is set, when nothing may commit: it passes --logs-only.
+const auditOptions = process.argv.includes('--logs-only') ? ' -- --logs-only' : '';
 
 // The release script bumps package.json before this runs, so its version is the
 // one being released. Point releases may show new strings in English; a major
@@ -53,7 +57,7 @@ export const steps = [
   {
     id: primaryAudit,
     label: isFriday(now) ? 'Friday Release Gate audit' : 'Daily Control Tower audit',
-    command: `npm run --silent ${primaryAudit}`,
+    command: `npm run --silent ${primaryAudit}${auditOptions}`,
     summary: output => {
       const report = /\[audit\] Saved report: (\S+)/.exec(output)?.[1];
       const ship = /- Ship Readiness: (.+)/.exec(output)?.[1];
@@ -85,7 +89,7 @@ export const steps = [
 if (isMain(import.meta.url)) {
   const result = await runSteps('Release preflight', 'release-preflight', steps);
   if (result.ok && isBiweeklyDeepAuditDue(now)) {
-    console.log('Biweekly Deep Audit is due or overdue: npm run auditDeep');
+    console.log('Biweekly Deep Audit is due or overdue. Run', deepAuditCommand);
   }
   process.exitCode = result.code;
 }

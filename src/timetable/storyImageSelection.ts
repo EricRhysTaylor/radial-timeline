@@ -32,7 +32,7 @@ export function storyCharacterSelections(plugin: RadialTimelinePlugin, images: r
         scenes.sort((a, b) => a.act - b.act || compareNaturalCased(a.prefix, b.prefix) || a.path.localeCompare(b.path));
         let previous: string | null = null;
         for (const scene of scenes) {
-            const candidates = scene.names.filter((name, index) => !!resolveStoryPortrait(app, scene.path, scene.links[index], images));
+            const candidates = scene.names.filter((_name, index) => !!resolveStoryPortrait(app, scene.path, scene.links[index], images));
             // In this project the POV character is the first entry in Character.
             const selected = chooseImageSubject(candidates, strategy, counts, scene.names[0] ?? null, previous, scene.names[1] ?? null);
             if (selected) { result.set(scene.path, selected); previous = selected; }

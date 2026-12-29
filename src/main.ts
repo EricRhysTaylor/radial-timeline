@@ -805,10 +805,7 @@ export default class RadialTimelinePlugin extends Plugin {
             registerSceneIdCopies(this);
             void this.cleanOldSettingsCopiesOnce();
             void (async () => {
-                const sceneIdsMigrated = await migrateSceneFrontmatterIds(this);
-                if (sceneIdsMigrated > 0) {
-                    new Notice(t('ui.main.sceneIdsAdded', { scenes: tCount('scene', sceneIdsMigrated) }));
-                }
+                await this.addMissingSceneIds();
                 // Fresh-vault beat adoption: load+activate beats already present in
                 // the manuscript. Safe here — metadata cache is populated at layout-ready.
                 if (this.maybeAutoAdoptBeatSystems()) {
@@ -2416,6 +2413,21 @@ export default class RadialTimelinePlugin extends Plugin {
             this.settingsFileSeen = null;
             console.error('[Radial Timeline] Could not look at the settings file:', error);
         }
+    }
+
+    /**
+     * Give the active book's scenes without an ID one, as the plugin starts. A tablet leaves this to the vault's other
+     * device: a scene that hasn't synced yet would get a different ID on each. If the tablet is the only device, it
+     * adds them. While saving is held the settings are defaults, so whether another device exists is unknown.
+     */
+    private async addMissingSceneIds(): Promise<void> {
+        if (!hasDesktopFeatures()) {
+            if (this.settingsHold !== null) return;
+            const here = this.settingsComputer();
+            if (Object.keys(savedByOf({ savedBy: this.settings.savedBy })).some(device => device !== here)) return;
+        }
+        const added = await migrateSceneFrontmatterIds(this);
+        if (added > 0) new Notice(t('ui.main.sceneIdsAdded', { scenes: tCount('scene', added) }));
     }
 
     /** This computer's name in `savedBy`. */

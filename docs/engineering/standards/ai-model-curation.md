@@ -76,7 +76,7 @@ RT_CERT_FEATURES=onboarding npm run certify:features
 
 The import check hides chapter headings and metadata, checks unmarked scene transitions, surveys the book with the standard 30 openings, reads four chapters and builds one character and one place profile. Review the returned details in the JSON report. Each Haiku request must have thinking disabled. Only a complete pass qualifies for import. A run against a different book replaces the existing report.
 
-### 6. Run `npm run gates` — all 11 must pass
+### 6. Run `CI=true npm run gates` — all gates must pass
 
 The catalog dispatch contract test auto-iterates `BUILTIN_MODELS` so the new model is exercised through the sanitizer immediately. The model coverage gate enforces cross-file consistency.
 
@@ -86,7 +86,7 @@ Do not rely on provider rejection to discover unsupported parameters in producti
 
 Do not silently fall back to a heuristic when a provider call fails. Per [`code-doctrine.md`](code-doctrine.md) §2 and [`inquiry-critical-path-rules.md`](inquiry-critical-path-rules.md) §8: throw, surface the error, show "unavailable" — never substitute a fabricated number labeled as authoritative.
 
-Do not clear release-watch alerts for a new model until smoke passes, all 11 gates pass, and the model has been exercised on a real corpus.
+Do not clear release-watch alerts for a new model until smoke passes, all gates pass, and the model has been exercised on a real corpus.
 
 ## See also
 

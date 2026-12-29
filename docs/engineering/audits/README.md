@@ -37,12 +37,11 @@ For the recurring shortcut audits in this repo, the agent is also responsible
 for executing and recording them rather than telling Eric to run shell
 commands manually:
 
-- `npm run auditDaily`
-- `npm run auditFriday`
-- `npm run auditDeep`
+- `CI=true npm run auditDaily -- --no-record`
+- `CI=true RT_RELEASE_BUILD=1 node esbuild.config.mjs production && CI=true npm run auditFriday -- --no-record`
+- `CI=true RT_RELEASE_BUILD=1 node esbuild.config.mjs production && CI=true npm run auditDeep -- --no-record`
 
-When preserving one of those runs as a backup note, the agent should also run
-`npm run backup -- --note "<Audit Name>"` itself.
+Keep private reports in Command Center. Put public reports through the task PR. The Friday and Deep commands build a fresh local release bundle before checking translations.
 
 The `package.json` audit shortcuts simply echo the prompt path:
 

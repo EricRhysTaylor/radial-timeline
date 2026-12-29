@@ -4,9 +4,11 @@ import { resolve } from 'node:path';
 import { Component, Platform } from 'obsidian';
 import { dirtyState } from './sections/beats/dirtyState';
 import { renderBeatPropertiesSection } from './sections/BeatPropertiesSection';
+import { renderPublishSection } from './sections/PublishSection';
 import { renderProgressSection } from './sections/ProgressSection';
 import { renderBonusVaultsSection } from './sections/BonusVaultsSection';
 import { FakeElement } from '../../tests/mocks/fakeDom';
+import { revealPublishWorkspace } from '../utils/publishingProgress';
 import { RadialTimelineSettingsTab } from './SettingsTab';
 
 vi.mock('./FolderSuggest', () => ({ FolderSuggest: class {} }));
@@ -343,7 +345,7 @@ describe('opening Settings at a section', () => {
         // SAFE: supply only the dashboard and Publish host the reveal reads.
         Object.assign(tab as unknown as Record<string, unknown>, {
             dashboardEl: { querySelector: () => target },
-            publishHost: { contains: () => true },
+            publishHost: { contains: () => true, dataset: {} },
         });
         // SAFE: exercise the private reveal step used by every "Open export tools" button.
         (tab as unknown as { scrollToSettingsSection(key: string, mode: string): string }).scrollToSettingsSection('export-check', 'jump');
@@ -370,7 +372,7 @@ describe('opening Settings at a section', () => {
         // SAFE: supply only the dashboard and Publish host the reveal reads.
         Object.assign(tab as unknown as Record<string, unknown>, {
             dashboardEl: { querySelector: () => target },
-            publishHost: { contains: () => inPublish },
+            publishHost: { contains: () => inPublish, dataset: {} },
         });
         // SAFE: exercise the private reveal step the retry loop runs.
         const check = () => (tab as unknown as { scrollToSettingsSection(key: string, mode: string): string }).scrollToSettingsSection('pandoc-paths', 'check');
@@ -423,7 +425,7 @@ describe('opening Settings at a section', () => {
             // SAFE: supply only the dashboard and Publish host the reveal reads.
             Object.assign(tab as unknown as Record<string, unknown>, {
                 dashboardEl: { querySelector: () => target, ownerDocument: settingsWindow },
-                publishHost: { contains: () => true },
+                publishHost: { contains: () => true, dataset: {} },
             });
             tab.revealSettingsSection('publishing', 'pandoc-paths', { force: true });
             vi.advanceTimersByTime(180);
@@ -541,5 +543,76 @@ describe('opening Settings at a section', () => {
         expect(visible(section(700), host(2100, 900, 3000))).toBe(true);
         // Scrolled past: not shown.
         expect(visible(section(-200), host(2100, 900, 3000))).toBe(false);
+    });
+});
+
+describe("Publish's open tab", () => {
+    /** The Mac-only tabs drawn as a settings redraw does; Publish starts on Styles unless its panel names another tab, as PublishSection does. */
+    function openSettings() {
+        const { tab } = mountPanels();
+        const page = new FakeElement();
+        vi.mocked(renderPublishSection).mockImplementation(({ containerEl }) => {
+            containerEl.dataset.workspace ??= 'pdf-style';
+            const activate = (key: string) => { containerEl.dataset.workspace = key; };
+            const panel = containerEl.createDiv({ attr: { 'data-ert-section': 'export-check' } });
+            // SAFE: the fake element has only what a link reads: PublishSection answers its event by opening the tab.
+            Object.assign(panel, {
+                dispatchEvent: () => revealPublishWorkspace('export-check', false, { activate } as never),
+                closest: () => null, isShown: () => true, ownerDocument: { activeElement: null },
+            });
+        });
+        // SAFE: call the private steps every settings draw takes, and read Publish's panel.
+        const internal = tab as unknown as {
+            publishHost: HTMLElement; _settingsShown: boolean;
+            renderDesktopOnlyTabs(inquiry: unknown, publish: unknown, ai: unknown): void;
+            scrollToSettingsSection(key: string, mode: string): string;
+            markSettingsSectionRevealed(target: unknown): void;
+        };
+        vi.spyOn(internal, 'markSettingsSectionRevealed').mockImplementation(() => {});
+        Object.assign(tab, { dashboardEl: page });
+        const draw = () => {
+            tab.disposeAsyncWork();
+            internal._settingsShown = true;
+            page.empty();
+            internal.renderDesktopOnlyTabs(new FakeElement(), page, new FakeElement());
+        };
+        draw();
+        return { tab, internal, draw };
+    }
+    it('stays open when Obsidian draws Settings again', () => {
+        const { internal, draw } = openSettings();
+        const before = internal.publishHost;
+        expect(before.dataset.workspace).toBe('pdf-style');
+        before.dataset.workspace = 'book-details';
+        draw();
+        expect(internal.publishHost).not.toBe(before);
+        expect(internal.publishHost.dataset.workspace).toBe('book-details');
+    });
+    it('gives way to a link that opens Publish at another tab', () => {
+        const { internal, draw } = openSettings();
+        internal.publishHost.dataset.workspace = 'book-details';
+        draw();
+        internal.scrollToSettingsSection('export-check', 'force');
+        expect(internal.publishHost.dataset.workspace).toBe('export-check');
+        // Obsidian draws Settings twice on open: the linked tab stays.
+        draw();
+        expect(internal.publishHost.dataset.workspace).toBe('export-check');
+    });
+    it('stays open when Obsidian hides Settings to draw it again, and is forgotten once Settings closes', () => {
+        vi.useFakeTimers();
+        try {
+            const { tab, internal, draw } = openSettings();
+            internal.publishHost.dataset.workspace = 'book-details';
+            tab.hide();
+            draw();
+            vi.advanceTimersByTime(0);
+            expect(internal.publishHost.dataset.workspace).toBe('book-details');
+            tab.hide();
+            vi.advanceTimersByTime(0);
+            draw();
+            expect(internal.publishHost.dataset.workspace).toBe('pdf-style');
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

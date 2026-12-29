@@ -1,6 +1,6 @@
 {
   "schema": "rt-local-models/1",
-  "updated": "2026-12-24",
+  "updated": "2026-12-29",
   "note": "Local models Radial Timeline recommends, by memory size. Edit only after Eric approves; see docs/engineering/plans/local-model-curation-plan.md. Memory figures are 4-bit downloads plus about 32k tokens of context, estimated. developerCountry and baseCountry are ISO 3166-1 alpha-2 codes for the developer's headquarters: a fact, never a rating. lastTested is the date of our last test run (YYYY-MM-DD, or YYYY-MM when only the month is on record); it is present exactly when evidence is tested.",
   "models": [
     {
@@ -210,7 +210,7 @@
       "evidence": "researched",
       "match": ["mistral-medium-3.5"],
       "get": { "ollama": "mistral-medium-3.5:128b", "huggingFace": "mistralai/Mistral-Medium-3.5-128B" },
-      "recommendedFor": [{ "tierGB": 128, "rank": 2 }, { "tierGB": 256, "rank": 2 }],
+      "recommendedFor": [{ "tierGB": 128, "rank": 2 }],
       "released": "2026-05",
       "added": "2026-12-06",
       "source": "https://huggingface.co/mistralai/Mistral-Medium-3.5-128B"
@@ -279,6 +279,27 @@
       "source": "https://huggingface.co/Qwen/Qwen3.5-397B-A17B"
     },
     {
+      "id": "mistral-5-flash",
+      "name": "Mistral 5 Flash (preview)",
+      "developer": "Mistral AI",
+      "developerCountry": "FR",
+      "baseCountry": "FR",
+      "license": "Modified MIT (revenue exception)",
+      "params": { "totalB": 422.1, "activeB": 24.1 },
+      "contextNative": 1048576,
+      "memoryGB": 240,
+      "tier": 4,
+      "strengths": ["longContext"],
+      "editorialist": "fair",
+      "evidence": "researched",
+      "match": ["mistral-5-flash", "nemochonk-flash-422b"],
+      "get": { "ollama": "mistral-5-flash:422b-a24b", "huggingFace": "mistralai/NemoChonk-Flash-422B-A24B-Preview" },
+      "recommendedFor": [{ "tierGB": 256, "rank": 2 }],
+      "released": "2026-12",
+      "added": "2026-12-29",
+      "source": "https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview"
+    },
+    {
       "id": "mimo-v2.6-flash",
       "name": "MiMo-V2.6-Flash 309B",
       "developer": "Xiaomi",
@@ -321,6 +342,27 @@
       "source": "https://huggingface.co/zai-org/GLM-5.3"
     },
     {
+      "id": "glm-5.4",
+      "name": "GLM-5.4",
+      "developer": "Z.ai",
+      "developerCountry": "CN",
+      "baseCountry": "CN",
+      "license": "GLM-5.4 licence (see model page)",
+      "params": { "totalB": 754, "activeB": null },
+      "contextNative": 1048576,
+      "memoryGB": 435,
+      "tier": 4,
+      "strengths": ["prose", "longContext"],
+      "editorialist": "fair",
+      "evidence": "researched",
+      "match": ["glm-5.4"],
+      "get": { "huggingFace": "zai-org/GLM-5.4" },
+      "recommendedFor": [{ "tierGB": 512, "rank": 2 }],
+      "released": "2026-12",
+      "added": "2026-12-29",
+      "source": "https://huggingface.co/zai-org/GLM-5.4"
+    },
+    {
       "id": "inkling-2-small",
       "name": "Inkling-2-Small",
       "developer": "Thinking Machines Lab",
@@ -336,7 +378,7 @@
       "evidence": "researched",
       "match": ["inkling-2-small"],
       "get": { "huggingFace": "thinkingmachines/Inkling-2-Small" },
-      "recommendedFor": [{ "tierGB": 512, "rank": 2 }],
+      "recommendedFor": [{ "tierGB": 512, "rank": 3 }],
       "released": "2026-11",
       "added": "2026-12-06",
       "source": "https://huggingface.co/thinkingmachines/Inkling-2-Small"
@@ -357,7 +399,7 @@
       "evidence": "researched",
       "match": ["deepseek-v4.1-flash"],
       "get": { "huggingFace": "deepseek-ai/DeepSeek-V4.1-Flash-1214" },
-      "recommendedFor": [{ "tierGB": 512, "rank": 3 }],
+      "recommendedFor": [{ "tierGB": 512, "rank": 4 }],
       "released": "2026-12",
       "added": "2026-12-06",
       "source": "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214"

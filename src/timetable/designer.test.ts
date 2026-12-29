@@ -130,6 +130,27 @@ describe('Per-book marker folders', () => {
         expect([...f.files.keys()]).toEqual([sourcePath]);
     });
 
+    it('uses a folder already there under other capitals, and still refuses an unclear or shared one', async () => {
+        const f = setup();
+        f.vault.getAllLoadedFiles = () => [...f.files.keys(), ...f.folders].map(file);
+        f.folders.add('First/markers');
+        expect(captureDestination(f.plugin, 'one')).toEqual({ markerFolder: 'Markers' });
+        await f.store.create('one', 'Marker', 'Bell');
+        const record = { ...marker, markerFolder: 'Markers' };
+        f.files.set(sourcePath, JSON.stringify(record));
+        await f.store.adopt(record);
+        expect([...f.files.keys()].filter(path => path.endsWith('.md'))).toEqual(['First/markers/Bell.md', 'First/markers/Remember the key.md']);
+        expect(f.folders.has('First/Markers')).toBe(false);
+        f.plugin.settings.books[1].sourceFolder = 'First/markers';
+        expect(() => captureDestination(f.plugin, 'one')).toThrow();
+        f.plugin.settings.books[1].sourceFolder = 'Second';
+        f.folders.add('First/MARKERS');
+        expect(() => captureDestination(f.plugin, 'one')).toThrow();
+        f.folders.add('First/Markers');
+        await f.store.create('one', 'Marker', 'Exact');
+        expect(f.files.has('First/Markers/Exact.md')).toBe(true);
+    });
+
     it('refuses nested books, missing directories and a file in place of the new folder', async () => {
         const f = setup();
         f.files.set('First/Markers', 'unrelated');

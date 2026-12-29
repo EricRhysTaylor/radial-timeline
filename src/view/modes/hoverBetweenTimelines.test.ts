@@ -203,6 +203,34 @@ describe('a mouse press that moves a pixel or two', () => {
             expect(classes.has('scene-hover')).toBe(true);
         });
 
+    // Beside a seam the hovered scene can hold only the pointer's own spot, so any move lands on its neighbor.
+    // Folding puts the pressed scene back under the pointer; enlarging the neighbor would lose the click.
+    it.each([['narrative', 'outer'], ['progress', 'subplot'], ['chronologue', 'outer'], ['chronologue', 'subplot']] as const)(
+        'folds %s, pressed on the %s ring, when the press slips onto the next scene, until the button is up', (mode, ring) => {
+            const { scenes, press, send } = timeline(mode);
+            send('pointerover', scenes[0]);
+            calls.length = 0;
+            if (ring === 'subplot') subplotDrag = true;
+            else outerPress = true;
+            press('pointerout', scenes[0], scenes[1]);
+            press('pointerover', scenes[1], scenes[0]);
+            press('pointerout', scenes[1], scenes[0]);
+            press('pointerover', scenes[0], scenes[1]);
+            expect(new Set(calls)).toEqual(new Set(['leave']));
+            subplotDrag = false;
+            outerPress = false;
+            send('pointerover', scenes[1], scenes[0]);
+            expect(calls.at(-1)).toBe('hover');
+        });
+
+    it('shows a scene a pen touches, though a pen on the screen counts as pressed', () => {
+        const { scenes, press, send } = timeline('chronologue', 'pen');
+        send('pointerover', scenes[0]);
+        calls.length = 0;
+        press('pointerover', scenes[1]);
+        expect(calls).toEqual(['leave', 'hover']);
+    });
+
     it.each(['narrative', 'progress', 'chronologue'] as const)('still clears %s once the press is a drag', mode => {
         const { scenes, classes, press, send } = timeline(mode);
         send('pointerover', scenes[0]);

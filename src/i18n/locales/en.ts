@@ -2514,6 +2514,12 @@ export const en = {
     },
     markers: {
         title: 'Markers',
+        privateTask: 'Create private task in Editorialist',
+        taskPrompt: 'What do you want to revise?',
+        taskCreate: 'Create task',
+        taskDone: 'You already completed this task in Editorialist.',
+        taskChanged: 'The marker or its task changed. Check Pending edits in Editorialist.',
+        taskSaved: 'Task saved in Editorialist. Open Pending edits to see it.',
         add: 'Add marker',
         options: 'Markers options',
         folder: 'Marker folder',

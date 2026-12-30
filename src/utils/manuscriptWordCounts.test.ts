@@ -108,4 +108,25 @@ describe('updateSceneWordCounts', () => {
         expect(updated).toBe(1);
         expect(frontmatterByPath[sceneFile.path].Words).toBe(345);
     });
+
+    it('writes the count to the property the author mapped to Words', async () => {
+        const file = makeFile('Story/1 Scene.md');
+        const notes: Record<string, Record<string, unknown>> = { [file.path]: { Class: 'Scene', Count: 5 } };
+        const updated = await updateSceneWordCounts(makeApp(notes), [file], [{ title: 'scene', bodyText: '', wordCount: 22 }], { Count: 'Words' });
+        expect(updated).toBe(1);
+        expect(notes[file.path]).toEqual({ Class: 'Scene', Count: 22 });
+    });
+
+    it('leaves a Words property that the author uses for another field', async () => {
+        const file = makeFile('Story/1 Scene.md');
+        const writes: string[] = [];
+        const notes: Record<string, Record<string, unknown>> = { [file.path]: { Class: 'Scene', Words: 'She opens the letter.' } };
+        const scene = [{ title: 'scene', bodyText: '', wordCount: 22 }];
+        expect(await updateSceneWordCounts(makeApp(notes, writes), [file], scene, { Words: 'Synopsis' })).toBe(0);
+        expect(notes[file.path]).toEqual({ Class: 'Scene', Words: 'She opens the letter.' });
+        expect(writes).toEqual([]);
+        const mapped: Record<string, Record<string, unknown>> = { [file.path]: { Class: 'Scene', Words: 'She opens the letter.', Count: 5 } };
+        expect(await updateSceneWordCounts(makeApp(mapped), [file], scene, { Words: 'Synopsis', Count: 'Words' })).toBe(1);
+        expect(mapped[file.path]).toEqual({ Class: 'Scene', Words: 'She opens the letter.', Count: 22 });
+    });
 });

@@ -13,6 +13,7 @@ import { checkExportDelivery, ensureExportDestination } from '../publishing/expo
 import type RadialTimelinePlugin from '../main';
 import type { BookLayoutOptions, BookProfile, ManuscriptExportCleanupOptions, PublishingValidationSnapshot } from '../types';
 import { assembleManuscript, countStoryWords, prependWordTitlePage, getSceneFilesByOrder, ManuscriptSceneSelection, type AssembledManuscript, type ManuscriptSceneHeadingMode, updateSceneWordCounts } from '../utils/manuscript';
+import { getActiveFrontmatterMappings } from '../utils/frontmatter';
 import { openGossamerScoreEntry, runGossamerAiAnalysis } from '../GossamerCommands';
 import { DevToolsPicker } from './DevToolsPicker';
 import { registerRuntimeCommands } from '../RuntimeCommands';
@@ -653,7 +654,7 @@ export class CommandRegistrar {
                     savedPaths.push(vaultPath);
                     // After the save, so an export the author turns down changes no scene note.
                     if (!isProof && result.updateWordCounts && !plainSource) {
-                        await updateSceneWordCounts(this.app, partSelection.files, assembled.scenes);
+                        await updateSceneWordCounts(this.app, partSelection.files, assembled.scenes, getActiveFrontmatterMappings(this.plugin.settings));
                     }
                 }
 
@@ -740,7 +741,7 @@ export class CommandRegistrar {
                     this.assertNoSceneReadFailures(assembled);
 
                     if (!isProof && result.updateWordCounts && !plainSource) {
-                        await updateSceneWordCounts(this.app, partSelection.files, assembled.scenes);
+                        await updateSceneWordCounts(this.app, partSelection.files, assembled.scenes, getActiveFrontmatterMappings(this.plugin.settings));
                     }
                     bookStoryWords += countStoryWords(assembled.scenes);
                     assembledParts.push({ range, text: assembled.text });
@@ -930,7 +931,7 @@ export class CommandRegistrar {
                 }
 
                 if (!isProof && result.updateWordCounts && !plainSource) {
-                    await updateSceneWordCounts(this.app, partSelection.files, assembled.scenes);
+                    await updateSceneWordCounts(this.app, partSelection.files, assembled.scenes, getActiveFrontmatterMappings(this.plugin.settings));
                 }
 
                 const compiledMarkdown = assembled.text;

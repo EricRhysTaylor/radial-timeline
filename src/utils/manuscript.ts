@@ -10,7 +10,8 @@ import { getScenePrefixNumber, countWords } from './text';
 import { compareNatural } from './prefixOrder';
 import { getActiveBookExportContext } from './exportContext';
 import { normalizeMatterBodyMode, parseMatterMetaFromFrontmatter, type MatterBodyMode } from './matterMeta';
-import { extractFrontmatterObject } from './frontmatter';
+import { authoredKeyOf, authorKeyFromMappings, extractFrontmatterObject } from './frontmatter';
+import { isMappedElsewhere } from './pulseUpdate';
 import { bookChapterContext, groupTimelineChapterMarkersByScenePath, resolveTimelineChapterMarkers, type TimelineChapterMarker } from './timelineChapters';
 import { readPartMarker, resolveTimelinePartMarkers } from './timelineParts';
 import { cleanEvidenceBody } from '../inquiry/utils/evidenceCleaning';
@@ -1554,12 +1555,14 @@ export function prependWordTitlePage(
  * @param app - Obsidian App instance
  * @param sceneFiles - Array of TFile objects that were processed
  * @param scenes - Array of SceneContent with word counts
+ * @param mappings - The author's own property names, so the count goes where they keep it
  * @returns Number of files successfully updated
  */
 export async function updateSceneWordCounts(
   app: App,
   sceneFiles: TFile[],
-  scenes: SceneContent[]
+  scenes: SceneContent[],
+  mappings?: Record<string, string>
 ): Promise<number> {
   // Returning normally would let Obsidian serialize unchanged YAML.
   const skipWrite = Symbol('skip word count');
@@ -1581,10 +1584,12 @@ export async function updateSceneWordCounts(
         const fmObj = fm as Record<string, unknown>;
         const rawClass = fmObj['Class'] ?? fmObj['class'];
         const classValue = typeof rawClass === 'string' ? rawClass.trim().toLowerCase() : '';
-        const wordsKey = Object.keys(fmObj).find(key => key.toLowerCase() === 'words') ?? 'Words';
+        const wordsKey = authoredKeyOf(fmObj, 'Words', mappings) ?? authorKeyFromMappings('Words', mappings);
 
         // Only scene notes should receive word-count writes.
         if (classValue && classValue !== 'scene') throw skipWrite;
+        // The author uses this name for another field, so it holds their words.
+        if (isMappedElsewhere(wordsKey, 'Words', mappings)) throw skipWrite;
 
         const scene = hasPathMetadata
           ? scenesByPath.get(file.path)

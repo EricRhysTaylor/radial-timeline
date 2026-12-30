@@ -157,6 +157,76 @@ it('closing a new book on a tablet starts word counts on, as on the computer, an
     }
 });
 
+describe('the Words switch on a tablet', () => {
+    async function openOnTablet(counts: { a: boolean; b?: boolean }) {
+        const { settings, save } = harness();
+        const saved = (updateWordCounts: boolean) => normalizeExportProfile({
+            id: 'snapshot', name: 'Computer', exportType: 'manuscript', outputFormat: 'markdown', updateWordCounts,
+        });
+        Object.assign(settings, {
+            manuscriptOutputFolder: 'Export', exportProfiles: [], lastUsedExportProfileId: undefined,
+            bookPublishingPreferences: [
+                { bookId: 'a', lastUsedExportProfileSnapshot: saved(counts.a) },
+                ...(counts.b === undefined ? [] : [{ bookId: 'b', lastUsedExportProfileSnapshot: saved(counts.b) }]),
+            ],
+        });
+        const modal = new ManuscriptOptionsModal({} as App,
+            { settings, saveSettings: save } as unknown as ConstructorParameters<typeof ManuscriptOptionsModal>[1], vi.fn());
+        // Like Obsidian's own switch, setting it reports the value back.
+        const toggle = { shown: true, setValue(value: boolean) { this.shown = value; modal['exportWordCounts'] = value; return this; } };
+        Object.assign(modal, { desktop: false, loadScenesForOrder: vi.fn(), updateWordCountsToggle: toggle });
+        const layOut = modal['syncExportUi'];
+        Object.assign(modal, { syncExportUi: vi.fn() });
+        Object.assign(modal.contentEl, { empty: vi.fn() });
+        modal['refreshExportProfileState']();
+        await modal['restoreLastUsedTemplate']();
+        const openBook = (bookId: string) => {
+            Object.assign(modal, { source: { kind: 'book', bookId } });
+            modal['followBookWordCounts']();
+        };
+        return { modal, settings, toggle, openBook, layOut };
+    }
+
+    it('stays off when the author turns it off and then picks AI review', async () => {
+        const { modal, toggle } = await openOnTablet({ a: true });
+        toggle.setValue(false);
+        await modal['applyTemplateById']('builtin:ai-review');
+        expect(modal['exportWordCounts']).toBe(false);
+        expect(toggle.shown).toBe(false);
+        expect(modal['updateWordCounts']).toBe(true);
+    });
+
+    it.each([[true, false], [false, true]])('takes the next book\'s saved choice (%s, then %s)', async (a, b) => {
+        const { modal, settings, toggle, openBook } = await openOnTablet({ a, b });
+        openBook('b');
+        expect(modal['exportWordCounts']).toBe(b);
+        expect(toggle.shown).toBe(b);
+        modal.onClose();
+        expect(settings.bookPublishingPreferences?.map(book => book.lastUsedExportProfileSnapshot?.updateWordCounts)).toEqual([a, b]);
+    });
+
+    it('starts on for a next book with nothing saved, unless the author turned it off', async () => {
+        const first = await openOnTablet({ a: false });
+        first.openBook('b');
+        expect(first.modal['exportWordCounts']).toBe(true);
+        const second = await openOnTablet({ a: true, b: true });
+        second.toggle.setValue(false);
+        second.openBook('b');
+        expect(second.modal['exportWordCounts']).toBe(false);
+    });
+
+    it('keeps the choice and the switch together after a single file and back to the book', async () => {
+        const { modal, toggle, openBook, layOut } = await openOnTablet({ a: true });
+        Object.assign(modal, { source: { kind: 'file', path: 'Note.md', paths: ['Note.md'], title: 'Note', author: '' } });
+        Object.assign(modal, { refreshValidationSnapshot: vi.fn() });
+        layOut.call(modal);
+        expect(modal['exportWordCounts']).toBe(toggle.shown);
+        openBook('a');
+        expect(toggle.shown).toBe(true);
+        expect(modal['exportWordCounts']).toBe(true);
+    });
+});
+
 it('opens the export folder inside Obsidian on tablets without asking for a desktop path', async () => {
     const folder = { path: 'Export' };
     const reveal = vi.fn();

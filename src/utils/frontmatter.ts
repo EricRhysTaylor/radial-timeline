@@ -321,10 +321,14 @@ function canonicalKeysOf(fm: Record<string, unknown>, customMappings?: Record<st
   // Mapped to Pulse Update and to another field too: it is read as neither, as nothing writes it.
   const disputed = (key: string) => mappedTargetOf(key, customMappings) === 'Pulse Update' && isMappedElsewhere(key, 'Pulse Update', customMappings);
   const pulseKey = pulseUpdateKeyOf(fm, [...names.keys()].filter(key => names.get(key) === 'Pulse Update' && !disputed(key)));
+  const builtInNames = buildFrontmatterKeyMappings();
   const found = new Map<string, string>();
   for (const [key, canonical] of names) {
     // An analysis list's name the author mapped, holding their words: no Pulse.
     if (canonical === key && isMappedAnalysisField(key, customMappings)) continue;
+    // Named like one field and mapped to Pulse Update, holding the author's words: it is neither, and must not
+    // stand in for the field it is named like, which has another name in this note.
+    if (canonical === key && builtInNames[compact(key)] && isMappedElsewhere(key, builtInNames[compact(key)], customMappings)) continue;
     if (disputed(key) || (canonical === 'Pulse Update' && key !== pulseKey)) continue;
     const first = found.get(canonical);
     if (first === undefined || (canonical === 'Pulse Last Updated' && oldStampRank(fm[key]) > oldStampRank(fm[first]))) found.set(canonical, key);

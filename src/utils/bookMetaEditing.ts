@@ -206,7 +206,7 @@ export async function updateBookMetaField(
 export function withBookTitle(content: string, title: string, mappings?: Record<string, string>): string {
     const text = readFrontmatterText(content);
     if (!text) throw new Error(t('ui.timetable.noteDropInvalidYaml'));
-    const value = yamlScalar(title);
+    let value = yamlScalar(title);
     const before = frontmatterValues(text);
     // The group as the note spells it: the one the Title is read from.
     const groupKey = authoredKeyOf(before, 'Book', mappings) ?? 'Book';
@@ -217,6 +217,8 @@ export function withBookTitle(content: string, title: string, mappings?: Record<
     } else {
         const root = parseDocument(text.raw).contents;
         const group = isMap(root) ? root.get(groupKey, true) : undefined;
+        // Between braces, a comma or a bracket in plain text would end the Title there.
+        if (isMap(group) && group.flow && value === title && /[,[\]{}]/.test(title)) value = JSON.stringify(title);
         const pair = isMap(group) ? group.items.find(item => isScalar(item.key) && item.key.value === 'title') : undefined;
         if (isMap(group) && pair && isScalar(pair.key) && isScalar(pair.value) && pair.value.range && pair.key.range) {
             const [start] = pair.value.range;

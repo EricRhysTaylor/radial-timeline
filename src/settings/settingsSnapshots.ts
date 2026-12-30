@@ -42,7 +42,7 @@
 import { looksLikeRawApiKey } from '../ai/credentials/rawKeyShape';
 import { normalizePath } from 'obsidian';
 import { t } from '../i18n';
-import { recoveryData as snapshotData, formatRecovery, parseRecovery, restoreRecoveryData } from './recoveryFormat';
+import { recoveryData as snapshotData, formatRecovery, isNewerRecovery, parseRecovery, restoreRecoveryData } from './recoveryFormat';
 import { LEGACY_KEY_FIELDS, LOCAL_KEY_SERVER_FIELD } from '../ai/settings/migrateAiSettings';
 import { systemFolderPath } from '../utils/systemFolder';
 import { sameAuthorSettings } from './externalSettingsChange';
@@ -373,7 +373,8 @@ async function preserveDisplacedSettings(files: SnapshotFiles, data: Record<stri
 }
 
 /** Never apply current.json automatically. Protect a different copy arriving through Git
- * or Sync before replacing it. A future format or an unrecognized file stays untouched. */
+ * or Sync before replacing it. A newer version's copy stays as it is, and nothing is wrong:
+ * that version keeps it up to date. An unrecognized file stays untouched too, and is reported. */
 export async function refreshCurrentSettings(files: SnapshotFiles, data: Record<string, unknown>, prior: string | null): Promise<void> {
     const text = formatRecovery(data);
     const exists = await files.exists(CURRENT_SETTINGS);
@@ -382,6 +383,7 @@ export async function refreshCurrentSettings(files: SnapshotFiles, data: Record<
     if (normalized === text) return;
     if (exists) {
         if (!files.process) throw new Error(t('ui.main.settingsWriteNotConfirmed'));
+        if (isNewerRecovery(normalized)) return;
         const other = parseRecovery(old, true);
         if (normalized !== formatRecovery(other)) throw new Error(t('ui.main.settingsCopyNotSettings'));
         let priorCopy: string | undefined;

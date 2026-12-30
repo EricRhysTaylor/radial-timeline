@@ -3,6 +3,8 @@ import type { LegacyPersistedSettings, RadialTimelineSettings } from '../types';
 
 // A positive list is intentional. New caches, connection details and device state must
 // never start travelling with a copy just because a setting was added to data.json.
+// Names are only added here. isNewerRecovery takes a name that is not here for a newer
+// version's, so dropping one would leave every copy that holds it out of date for good.
 const portable = [
     'books', 'canvasSubplotMemory', 'canvasPendingSubplots', 'narrationDefaultsMigration', 'globalPovMode',
     'pandocFolder', 'showSourcePathAsTitle', 'manuscriptOutputFolder',
@@ -55,9 +57,13 @@ function sorted(value: unknown): unknown {
         .map(([key, item]) => [key, sorted(item)]));
 }
 
+function writtenRecovery(settings: Data): string {
+    return JSON.stringify({ rtSettingsSnapshot: 1, ...sorted(settings) as Data }, null, 2) + '\n';
+}
+
 export function formatRecovery(data: Data): string {
     if (!Array.isArray(data.books)) invalid();
-    const text = JSON.stringify({ rtSettingsSnapshot: 1, ...sorted(recoveryData(data)) as Data }, null, 2) + '\n';
+    const text = writtenRecovery(recoveryData(data));
     parseRecovery(text, true);
     return text;
 }
@@ -65,6 +71,25 @@ export function formatRecovery(data: Data): string {
 export function sameProjectForRecovery(a: Data, b: Data): boolean {
     try { return formatRecovery(a) === formatRecovery(b); }
     catch { return true; } // SAFE: preserve the tracked file if comparison fails.
+}
+
+/**
+ * Whether a newer version of the plugin wrote this current.json: it has a later format number, or it is exactly as the
+ * plugin writes it but holds a setting this version doesn't know. A file with a merge conflict, a typing slip or
+ * damaged books is neither, so it is still reported.
+ */
+export function isNewerRecovery(text: string): boolean {
+    let data: Data;
+    try { data = JSON.parse(text) as Data; } // SAFE: every field used is checked below
+    catch { return false; } // SAFE: not JSON, so no version of the plugin wrote it
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return false;
+    const { rtSettingsSnapshot: format, ...settings } = data;
+    if (typeof format !== 'number' || !Number.isInteger(format) || format < 1) return false;
+    if (format > 1) return true;
+    const known: readonly string[] = portable;
+    if (Object.keys(settings).every(key => known.includes(key)) || text !== writtenRecovery(settings)) return false;
+    try { parseRecovery(text, true); return true; }
+    catch { return false; } // SAFE: its books are damaged, so refreshCurrentSettings reads it again and reports it
 }
 
 export function parseRecovery(text: string, requireVersion = false): Data {

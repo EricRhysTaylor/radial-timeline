@@ -23,6 +23,7 @@ import { getCredential } from '../ai/credentials/credentials';
 import type { AIProviderId } from '../ai/types';
 import { getLocalLlmClient } from '../ai/localLlm/client';
 import { inferLocalLlmCapability } from '../ai/localLlm/capabilityInference';
+import { getConfiguredActCount } from '../utils/acts';
 import { getOverlappingBook } from '../utils/books';
 import type { BookProfile } from '../types/settings';
 import { addBookToManager } from './addBook';
@@ -33,13 +34,13 @@ import {
   titleFromFileName,
   type MarkdownIngestResult,
 } from './adapters/mdAdapter';
+import { detectFlow, isProseFileName, type FlowDetection, type ImportFlow } from './importFlow';
 import { ingestSingleFile } from './adapters/singleFileAdapter';
 import { ingestDocxFile, DocxParseError } from './adapters/docxAdapter';
 import {
   createObsidianScrivenerSource,
   findScrivenerOutline,
   ingestScrivenerFolder,
-  isScrivenerAuxiliaryFile,
   isSnapshotFolderName,
   type ScrivenerIngestResult,
 } from './adapters/scrivenerAdapter';
@@ -101,9 +102,6 @@ export interface PreflightResult {
   advice?: string;
 }
 
-/** The four import lanes (see the plan's "Import flows" section). */
-export type ImportFlow = 'single' | 'docx' | 'scrivener' | 'folder';
-
 /**
  * Which AI runs the onboarding calls. `local` (default) forces the local-model
  * path — the zero-cost author route. `cloud` drops the override so the router
@@ -136,15 +134,6 @@ const CLOUD_PROVIDER_LABELS: Partial<Record<AIProviderId, string>> = {
   openai: 'OpenAI',
   google: 'Google',
 };
-
-export interface FlowDetection {
-  /** The lane the folder's contents suggest. */
-  flow: ImportFlow;
-  /** Human-readable evidence, e.g. "24 scene files + outline sidecar (Outline.csv)". */
-  evidence: string;
-  /** Other lanes these contents could plausibly support (author may override). */
-  alternatives: ImportFlow[];
-}
 
 export interface SceneProposal {
   sourceRef: string;
@@ -342,39 +331,7 @@ export class OnboardingService {
     // Same search the ingest uses: inside the book folder, then ancestor
     // folders — Scrivener drops the outline CSV BESIDE the exported tree.
     const csv = await findScrivenerOutline(this.plugin.app, folderPath);
-    const txtCount = proseFiles.filter((file) => file.extension.toLowerCase() === 'txt').length;
-    const mdCount = proseFiles.filter((file) => file.extension.toLowerCase() === 'md').length;
-
-    if (csv && (proseFiles.length === 0 || txtCount + mdCount > 0)) {
-      return { flow: 'scrivener', evidence: `${proseFiles.length} scene files + outline sidecar (${csv.name})`, alternatives: ['folder'] };
-    }
-
-    if (proseFiles.length === 0) return null;
-
-    if (proseFiles.length === 1) {
-      const only = proseFiles[0];
-      if (only.extension.toLowerCase() === 'docx') {
-        return { flow: 'docx', evidence: `one Word file (${only.name})`, alternatives: [] };
-      }
-      return { flow: 'single', evidence: `one manuscript file (${only.name})`, alternatives: [] };
-    }
-
-    if (csv || txtCount > 0) {
-      const bits = [`${proseFiles.length} scene files`];
-      if (csv) bits.push(`outline sidecar (${csv.name})`);
-      return {
-        flow: 'scrivener',
-        evidence: bits.join(' + '),
-        // With .md notes present the folder also reads as a vault-native book.
-        alternatives: mdCount > 0 ? ['folder'] : [],
-      };
-    }
-
-    return {
-      flow: 'folder',
-      evidence: `${proseFiles.length} notes`,
-      alternatives: ['scrivener'],
-    };
+    return detectFlow(proseFiles.map((file) => file.name), csv ? csv.name : null);
   }
 
   /**
@@ -428,7 +385,7 @@ export class OnboardingService {
       for (const child of folder.children) {
         if (child instanceof TFolder) {
           if (!isSnapshotFolderName(child.name)) walk(child);
-        } else if (child instanceof TFile && !isScrivenerAuxiliaryFile(child.name)) {
+        } else if (child instanceof TFile && isProseFileName(child.name)) {
           files.push(child);
         }
       }
@@ -437,10 +394,7 @@ export class OnboardingService {
     // NOTE: .docx participates in the count but only the SINGLE-file path reads
     // it (a mixed folder falls to the md adapter, which reads .md only — the
     // folder-of-docx variant is a later slice).
-    const proseExts = new Set(['md', 'txt', 'html', 'htm', 'docx']);
-    return files.filter(
-      (file) => proseExts.has(file.extension.toLowerCase()) && file.name.toLowerCase() !== 'toc.md'
-    );
+    return files;
   }
 
   /** One structured survey call establishing acts, subplot vocabulary, and scene classification. */
@@ -492,8 +446,8 @@ export class OnboardingService {
    * subplot is kept), and acts from a mapped Act column, ACT export folders,
    * or an even split by position. Fields the source did not carry stay empty.
    */
-  buildStructureOnlyProposals(model: ManuscriptModel, options: { publishStage?: Stage } = {}): StructureOnlyImport {
-    const actCount = Math.max(3, this.plugin.settings.actCount ?? 3); // SAFE: three acts is the plugin's structural minimum and its shipped default
+  buildStructureOnlyProposals(model: ManuscriptModel, options: { publishStage?: Stage; actCount?: number } = {}): StructureOnlyImport {
+    const actCount = getConfiguredActCount({ actCount: options.actCount ?? this.plugin.settings.actCount }); // SAFE: without a count of its own, the import uses the vault's
     const scenes = flattenScenes(model);
     const acts = resolveImportActs(scenes, actCount);
     const proposals: SceneProposal[] = scenes.map((scene, index) => {

@@ -67,3 +67,17 @@ export function toSagaMainPlot<T extends { subplot?: string }>(scenes: T[], book
 export function syncMainPlotName(settings: MainPlotSettings): void {
     mainPlotName = resolveMainPlotName(settings);
 }
+
+/**
+ * Work on a book that is not in Book Manager yet, whose main plot has its own
+ * name. Synchronous only: the open book's name is back before anything else runs.
+ */
+export function withMainPlotName<T>(name: string, work: () => T): T {
+    const open = mainPlotName;
+    mainPlotName = name;
+    try {
+        return work();
+    } finally {
+        mainPlotName = open;
+    }
+}

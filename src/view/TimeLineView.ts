@@ -45,6 +45,7 @@ import { BugReportModal } from '../modals/BugReportModal';
 import { ModeInteractionController, createInteractionController } from '../modes/ModeInteractionController';
 import { renderWelcomeScreen } from './WelcomeScreen';
 import { shouldShowWelcomeScreen, welcomeBookKey } from './welcomeScreenState';
+import { applySubplotLabelSizes } from '../renderer/dom/subplotLabelSizes';
 import { ZERO_STATE_CENTER_HALF } from '../renderer/layout/LayoutConstants';
 import {
     MONTH_LABEL_RADIUS,
@@ -3698,14 +3699,7 @@ export class RadialTimelineView extends ItemView {
 
                     // Setup interactions based on current mode
                     this.setupInteractionsForMode(svgElement);
-                // Set CSS variables for subplot labels based on data attributes
-                const subplotLabelGroups = svgElement.querySelectorAll('.subplot-label-group[data-font-size]');
-                subplotLabelGroups.forEach((group) => {
-                    const fontSize = group.getAttribute('data-font-size');
-                    if (fontSize) {
-                        (group as SVGElement).style.setProperty('--rt-subplot-font-size', `${fontSize}px`);
-                    }
-                });
+                applySubplotLabelSizes(svgElement);
                 
                 // Attach mode toggle behavior
                 setupModeToggleController(this, svgElement);

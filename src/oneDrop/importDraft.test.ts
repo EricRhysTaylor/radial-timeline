@@ -1,0 +1,137 @@
+/* The review's edits: each one changes the book as the author asked, and Undo takes it back. */
+import { describe, expect, it } from 'vitest';
+import { ingestScrivenerFolder, proposeScrivenerAutomap } from '../onboarding/adapters/scrivenerAdapter';
+import type { ManuscriptModel } from '../onboarding/adapters/manuscriptModel';
+import { OnboardingService } from '../onboarding/OnboardingService';
+import type RadialTimelinePlugin from '../main';
+import { DEFAULT_SETTINGS } from '../settings/defaults';
+import {
+    addSubplot, draftBook, editScene, EditHistory, moveScene, setActCount, setSubplotColumn, startingEdits, startNextActAt, subplotColumn, toggleSubplot,
+    type ImportEdits, type Propose,
+} from './importDraft';
+
+const service = new OnboardingService({ settings: { ...DEFAULT_SETTINGS } } as unknown as RadialTimelinePlugin); // SAFE: structure-only proposals read the settings alone
+const propose: Propose = (model, options) => service.buildStructureOnlyProposals(model, options);
+const book = (model: ManuscriptModel, edits: ImportEdits) => draftBook(model, edits, propose);
+
+const TITLES = ['Bingley Arrives', 'First Ball', 'Refusal', 'Pemberley', 'The Letter', 'Happy Marriages'];
+
+async function read(outline = true): Promise<{ model: ManuscriptModel; edits: ImportEdits }> {
+    const result = await ingestScrivenerFolder({
+        listSceneFiles: () => Promise.resolve(TITLES.map((title, i) => ({ path: `Draft/${i + 1} ${title}.txt`, fileName: `${i + 1} ${title}.txt`, content: 'one two three' }))),
+        readSidecar: () => Promise.resolve(outline ? {
+            name: 'Outline.csv',
+            text: ['Title,Synopsis,Keywords,Setting', ...TITLES.map((title, i) => `${title},About ${title},${i % 2 ? 'Courtship' : 'Main Plot'},${i < 3 ? 'Hertfordshire' : 'Derbyshire'}`)].join('\n'),
+        } : null),
+    }, 'Draft');
+    if (result.kind !== 'ok') throw new Error(result.kind);
+    return { model: result.model, edits: startingEdits(result.model, { title: 'Pride and Prejudice', actCount: 3, mapping: proposeScrivenerAutomap(result.model.customFields) }) };
+}
+
+describe('the import draft', () => {
+    it('starts as the files have it, in thirds when they name no acts', async () => {
+        const { model, edits } = await read(false);
+        const draft = book(model, edits);
+        expect(draft.scenes.map(scene => [scene.number, scene.title, scene.act])).toEqual(TITLES.map((title, i) => [i + 1, title, Math.floor(i / 2) + 1]));
+        expect(draft.subplots).toEqual([{ name: 'Main Plot', scenes: 6 }]);
+        expect(draft.words).toBe(18);
+    });
+
+    it('carries a title, synopsis, subplot and chapter into the scene note', async () => {
+        const { model, edits } = await read(false);
+        let next = editScene(edits, 1, { title: 'The Assembly', synopsis: 'They dance.', chapter: 'Two' });
+        next = toggleSubplot(next, book(model, next).scenes[1], 'Courtship');
+        const { proposals, scenes } = book(model, next);
+        expect(proposals[1].title).toBe('The Assembly');
+        expect(proposals[1].frontmatter).toMatchObject({ Synopsis: 'They dance.', Chapter: 'Two', Subplot: ['Main Plot', 'Courtship'], Act: 1 });
+        expect(proposals[0].title).toBe('Bingley Arrives');
+        expect(scenes[1].subplots).toEqual(['Main Plot', 'Courtship']);
+    });
+
+    it('puts a scene taken off its last subplot on the main plot', async () => {
+        const { model, edits } = await read(false);
+        const on = editScene(edits, 0, { subplots: ['Courtship'] });
+        expect(toggleSubplot(on, book(model, on).scenes[0], 'Courtship').scenes[0].subplots).toEqual(['Main Plot']);
+    });
+
+    it('moves a scene past its neighbor, and across an act without changing places', async () => {
+        const { model, edits } = await read(false);
+        const swapped = moveScene(edits, book(model, edits), book(model, edits).scenes[0], 1);
+        if (!swapped) throw new Error('did not move');
+        expect(book(model, swapped).scenes.slice(0, 2).map(scene => [scene.title, scene.act])).toEqual([['First Ball', 1], ['Bingley Arrives', 1]]);
+        const across = moveScene(swapped, book(model, swapped), book(model, swapped).scenes[1], 1);
+        if (!across) throw new Error('did not cross');
+        expect(book(model, across).scenes.slice(0, 3).map(scene => [scene.title, scene.act])).toEqual([['First Ball', 1], ['Bingley Arrives', 2], ['Refusal', 2]]);
+    });
+
+    it('keeps the first scene of the first act and the last of the last where they are', async () => {
+        const { model, edits } = await read(false);
+        const { scenes } = book(model, edits);
+        expect(moveScene(edits, book(model, edits), scenes[0], -1)).toBeNull();
+        expect(moveScene(edits, book(model, edits), scenes[5], 1)).toBeNull();
+    });
+
+    it('starts the next act at a scene, and never leaves acts out of order', async () => {
+        const { model, edits } = await read(false);
+        const next = startNextActAt(edits, book(model, edits), book(model, edits).scenes[1]);
+        expect(book(model, next).scenes.map(scene => scene.act)).toEqual([1, 2, 2, 2, 3, 3]);
+    });
+
+    it('divides the book again for a new number of acts', async () => {
+        const { model, edits } = await read(false);
+        const byHand = startNextActAt(edits, book(model, edits), book(model, edits).scenes[1]);
+        const six = book(model, setActCount(byHand, 6));
+        expect(six.actCount).toBe(6);
+        expect(six.scenes.map(scene => scene.act)).toEqual([1, 2, 3, 4, 5, 6]);
+    });
+
+    it('takes subplots from one column, and keeps the one it replaces under its own name', async () => {
+        const { model, edits } = await read();
+        const [keywords, setting] = ['Keywords', 'Setting'].map(name => model.customFields.find(field => field.includes(name)) ?? '');
+        const first = setSubplotColumn(edits, keywords);
+        expect(subplotColumn(first.mapping)).toBe(keywords);
+        const byHand = toggleSubplot(first, book(model, first).scenes[0], 'Courtship');
+        const second = setSubplotColumn(byHand, setting);
+        expect(subplotColumn(second.mapping)).toBe(setting);
+        expect(second.mapping[keywords]).toEqual({ target: 'custom' });
+        expect(book(model, second).subplots).toEqual([{ name: 'Derbyshire', scenes: 3 }, { name: 'Hertfordshire', scenes: 3 }]);
+    });
+
+    it('adds a subplot once, without the comma that would split it', async () => {
+        const { model, edits } = await read(false);
+        const next = addSubplot(edits, book(model, edits), ' Money, marriage ');
+        if (!next) throw new Error('not added');
+        expect(book(model, next).subplots).toEqual([{ name: 'Main Plot', scenes: 6 }, { name: 'Money marriage', scenes: 0 }]);
+        expect(addSubplot(next, book(model, next), 'money marriage')).toBeNull();
+        expect(addSubplot(next, book(model, next), '  ')).toBeNull();
+    });
+});
+
+describe('Undo and Redo', () => {
+    it('takes back typing in one box as one step, and the next box as another', async () => {
+        const { edits } = await read(false);
+        const history = new EditHistory(edits);
+        for (const title of ['P', 'Pr', 'Pri']) history.commit({ ...history.current, title }, 'title');
+        history.commit(editScene(history.current, 0, { title: 'A' }), 'title-0');
+        history.undo();
+        expect(history.current.title).toBe('Pri');
+        expect(history.current.scenes).toEqual({});
+        history.undo();
+        expect(history.current).toBe(edits);
+        expect(history.canUndo).toBe(false);
+        history.redo();
+        expect(history.current.title).toBe('Pri');
+    });
+
+    it('starts a new step after the author leaves the box, and drops what was undone once they change something', async () => {
+        const { edits } = await read(false);
+        const history = new EditHistory(edits);
+        history.commit({ ...history.current, title: 'One' }, 'title');
+        history.endTyping();
+        history.commit({ ...history.current, title: 'Two' }, 'title');
+        history.undo();
+        expect(history.current.title).toBe('One');
+        history.commit({ ...history.current, stage: 'Author' });
+        expect(history.canRedo).toBe(false);
+    });
+});

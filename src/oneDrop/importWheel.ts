@@ -1,0 +1,125 @@
+/*
+ * Radial Timeline (tm) Plugin for Obsidian
+ * Copyright (c) 2025 Eric Rhys Taylor
+ * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
+ *
+ * The timeline of a book that has no notes yet, drawn by the timeline's own
+ * renderer: the starter timeline with its three empty rings before a drop, and
+ * the book's real Narrative timeline in the author's colors after it. The
+ * renderer gets settings of its own, so it neither reads nor marks the open book.
+ */
+
+import type RadialTimelinePlugin from '../main';
+import { applySubplotLabelSizes } from '../renderer/dom/subplotLabelSizes';
+import { ZERO_STATE_CENTER_HALF } from '../renderer/layout/LayoutConstants';
+import { createTimelineSVG } from '../renderer/TimelineRenderer';
+import { assignSubplotColors, subplotColorCss, subplotColorOn } from '../renderer/utils/subplotColors';
+import type { TimelineItem } from '../types';
+import type { BookProfile, RadialTimelineSettings } from '../types/settings';
+import { setAccessibleLabel } from '../utils/domTooltip';
+import { DEFAULT_MAIN_PLOT_NAME, withMainPlotName } from '../utils/mainPlot';
+import type { PluginRendererFacade } from '../utils/sceneHelpers';
+import { ownWheelIds, renderSvgFromString } from '../utils/svgDom';
+import type { DraftBook, DraftScene } from './importDraft';
+
+const pathOf = (scene: DraftScene): string => `import/${scene.id}`;
+
+/** One item per scene per subplot, numbered as the notes will be: the timeline orders scenes by that number. */
+export function timelineItems(book: DraftBook, stage: string): TimelineItem[] {
+    return book.scenes.flatMap(scene => scene.subplots.map((subplot): TimelineItem => ({
+        itemType: 'Scene', path: pathOf(scene), title: `${scene.number} ${scene.title}`, date: '', subplot,
+        act: String(scene.act), actNumber: scene.act, synopsis: scene.synopsis, status: 'Complete', 'Publish Stage': stage,
+        ...(scene.chapter ? { Chapter: scene.chapter } : {}),
+    })));
+}
+
+/** Each subplot's ring color, given out as the timeline gives them. */
+export function draftSubplotColors(book: DraftBook): (subplot: string) => string {
+    return withMainPlotName(DEFAULT_MAIN_PLOT_NAME, () => {
+        const colors = assignSubplotColors(book.subplots.filter(subplot => subplot.scenes > 0).map(subplot => subplot.name), new Map());
+        return (subplot: string) => subplotColorCss(subplotColorOn(colors, subplot));
+    });
+}
+
+export function importWheelSettings(settings: RadialTimelineSettings, title: string, actCount: number): RadialTimelineSettings {
+    const book: BookProfile = { id: 'import', title, sourceFolder: '' };
+    return {
+        ...settings, books: [book], activeBookId: book.id, timelineScope: 'book', currentMode: 'narrative', actCount,
+        sortByWhenDate: false, pulseHeatmap: false, showCharacterLanes: false, showCompletionEstimate: false,
+        dominantSubplots: {}, timelapseYearSimulation: undefined,
+    };
+}
+
+export interface ImportWheel {
+    /** The hub's box, for the invitation or the book's title. */
+    center: HTMLElement;
+    /** Light one scene and quiet the rest; null lights them all. */
+    light: (sceneId: number | null) => void;
+    /** The scene under a pointer event, or null. */
+    sceneAt: (event: UIEvent) => number | null;
+}
+
+/** Draw the wheel in `host`, replacing what it held. With no book it is the starter timeline. */
+export function drawImportWheel(plugin: RadialTimelinePlugin, host: HTMLElement, book: DraftBook | null, options: { title: string; stage: string; openScene: number | null; label: string }): ImportWheel {
+    const doc = host.ownerDocument;
+    const settings = importWheelSettings(plugin.settings, options.title, book ? book.actCount : 3);
+    const facade: PluginRendererFacade = {
+        settings: settings as unknown as PluginRendererFacade['settings'], // SAFE: the renderer reads the plugin's settings through this narrower type, as RendererService passes them
+        searchState: { ...plugin.searchState, active: false },
+        openScenePaths: new Set(options.openScene === null ? [] : [`import/${options.openScene}`]),
+        desaturateColor: (hex, amount) => plugin.desaturateColor(hex, amount),
+        calculateCompletionEstimate: () => null,
+    };
+    const { svgString, maxStageColor } = withMainPlotName(DEFAULT_MAIN_PLOT_NAME, () =>
+        createTimelineSVG(facade, book ? timelineItems(book, options.stage) : [], { doc, viewMode: 'narrative', wheelOnly: true }));
+    host.empty();
+    const frame = host.createDiv({ cls: 'radial-timeline-container' });
+    frame.setCssProps({ '--rt-max-publish-stage-color': maxStageColor });
+    // The month ring's colors too: a timeline in a hidden tab has the same names first, and hidden colors don't paint.
+    const own = ownWheelIds(svgString).replace(/(id="|url\(#)(linearColors\d+)/g, '$1import-$2');
+    const svg = renderSvgFromString(own, frame);
+    if (!svg) throw new Error('The import timeline is not well-formed, so nothing could be drawn.');
+    svg.setAttribute('data-mode', 'narrative');
+    svg.setAttribute('role', 'img');
+    setAccessibleLabel(svg, options.label);
+    applySubplotLabelSizes(svg);
+
+    const size = 2 * ZERO_STATE_CENTER_HALF;
+    const hub = doc.win.createSvg('foreignObject', {
+        cls: 'ert-timeline-zero-host', attr: { x: -ZERO_STATE_CENTER_HALF, y: -ZERO_STATE_CENTER_HALF, width: size, height: size },
+    });
+    const center = doc.win.createDiv({ cls: 'ert-one-drop-hub' });
+    hub.appendChild(center);
+    svg.querySelector('#timeline-root')?.appendChild(hub);
+
+    const groups = Array.from(svg.querySelectorAll('.rt-scene-group'));
+    const idOf = (group: Element | null): number | null => {
+        const path = decodeURIComponent(group?.getAttribute('data-path') ?? ''); // SAFE: not on a scene, so there is no path to read
+        return path.startsWith('import/') ? Number(path.slice('import/'.length)) : null;
+    };
+    // Each scene's wedges, title and number square, found once per drawing.
+    const parts = new Map<number, Element[]>();
+    for (const group of groups) {
+        const id = idOf(group);
+        if (id === null) continue;
+        const pathId = group.querySelector('.rt-scene-path')?.id ?? ''; // SAFE: a group without a wedge has no number square either
+        const squares = pathId ? Array.from(svg.querySelectorAll(`[data-scene-id="${CSS.escape(pathId)}"]`)) : [];
+        parts.set(id, [...(parts.get(id) ?? []), ...Array.from(group.querySelectorAll('.rt-scene-path, .rt-scene-title')), ...squares]); // SAFE: a scene's first ring starts its list
+    }
+    const all = Array.from(svg.querySelectorAll('.rt-scene-path, .rt-scene-title, .rt-number-square, .rt-number-text'));
+    return {
+        center,
+        light: (sceneId) => {
+            const lit = new Set(sceneId === null ? [] : parts.get(sceneId));
+            svg.classList.toggle('scene-hover', sceneId !== null);
+            for (const part of all) {
+                part.classList.toggle('rt-selected', lit.has(part));
+                part.classList.toggle('rt-non-selected', sceneId !== null && !lit.has(part));
+            }
+        },
+        sceneAt: (event) => {
+            const node = event.targetNode;
+            return idOf(node?.instanceOf(Element) ? node.closest('.rt-scene-group') : null);
+        },
+    };
+}

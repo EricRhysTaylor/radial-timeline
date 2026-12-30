@@ -144,7 +144,7 @@ function decode(value: string): ScrivenerFieldTarget {
 }
 
 /** A field's target select: scene fields first, then the column's own options. */
-function renderTargetSelect(parent: HTMLElement, field: string, decision: ScrivenerFieldTarget, onPick: (decision: ScrivenerFieldTarget) => void): void {
+export function renderTargetSelect(parent: HTMLElement, field: string, decision: ScrivenerFieldTarget, onPick: (decision: ScrivenerFieldTarget) => void): void {
   const dropdown = new DropdownComponent(parent);
   const select = dropdown.selectEl;
   setAccessibleLabel(select, t('ui.onboardingScrivenerReview.targetAria', { field: bareFieldName(field) }));
@@ -166,7 +166,7 @@ function renderTargetSelect(parent: HTMLElement, field: string, decision: Scrive
   dropdown.setValue(encode(decision)).onChange((value) => onPick(decode(value)));
 }
 
-function truncate(text: string, max: number): string {
+export function truncate(text: string, max: number): string {
   const collapsed = text.replace(/\s+/g, ' ').trim();
   return collapsed.length > max ? `${collapsed.slice(0, max).trimEnd()}…` : collapsed;
 }

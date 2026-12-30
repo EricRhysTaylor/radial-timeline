@@ -332,10 +332,10 @@ export class ManuscriptOptionsModal extends Modal {
     private manuscriptPreset: ManuscriptPreset = 'novel';
     private outlinePreset: OutlinePreset = 'beat-sheet';
     private outputFormat: ExportFormat = 'markdown';
-    // On tablets a saved desktop profile must not turn an export into a vault edit.
-    // Closing an unconfigured book saves this desktop preference even on a tablet.
+    // The computer's choice, saved with presets and with the book.
     private updateWordCounts = true;
-    private tabletWordCounts = false;
+    // A tablet starts from the computer's choice. Changing it there is for this export only.
+    private tabletWordCounts = true;
 
     private refreshTabletWordCountHelp(): void {
         this.tabletWordCountHelp?.setText(this.updateWordCounts
@@ -2365,7 +2365,7 @@ export class ManuscriptOptionsModal extends Modal {
     ): Promise<void> {
         // Keep the computer preference even when the tablet cannot load the format.
         this.updateWordCounts = !!template.updateWordCounts;
-        this.tabletWordCounts = false;
+        this.tabletWordCounts = this.updateWordCounts;
         this.refreshTabletWordCountHelp();
         this.updateWordCountsToggle?.setValue(this.exportWordCounts);
         // Last used on the computer for a Word or PDF file: start here as a new Markdown export.

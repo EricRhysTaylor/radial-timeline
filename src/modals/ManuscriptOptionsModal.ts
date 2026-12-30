@@ -337,6 +337,7 @@ export class ManuscriptOptionsModal extends Modal {
     // Set only when the author changes the switch on a tablet, for this export. Until then the tablet follows the computer's choice.
     private tabletWordCounts?: boolean;
     private wordCountBookId?: string;
+    private savedChoicesLoading = false;
 
     private refreshTabletWordCountHelp(): void {
         this.tabletWordCountHelp?.setText(this.updateWordCounts
@@ -671,6 +672,7 @@ export class ManuscriptOptionsModal extends Modal {
     /** The controls wait for the saved choices, which would undo a change made before them. */
     private async loadSavedChoices(): Promise<void> {
         if (this.controlsEl) this.controlsEl.inert = true;
+        this.savedChoicesLoading = true;
         try {
             await this.loadSubplots();
             if (this.proofClosed) return;
@@ -680,6 +682,7 @@ export class ManuscriptOptionsModal extends Modal {
             else await this.restoreLastUsedTemplate();
             if (this.initialFilePath) await this.chooseSource('file', this.initialFilePath);
         } finally {
+            this.savedChoicesLoading = false;
             if (this.controlsEl) this.controlsEl.inert = false;
         }
     }
@@ -2390,7 +2393,10 @@ export class ManuscriptOptionsModal extends Modal {
             new Notice(t('ui.manuscriptOptionsModal.presetNotFound'));
             return;
         }
+        const bookId = this.getSourceBook()?.id;
         await this.applyTemplate(template);
+        // The author changed book while the preset was loading, so it isn't that book's choice.
+        if (this.getSourceBook()?.id !== bookId) return;
         await this.rememberLastUsedTemplate(template.id);
     }
 
@@ -2527,6 +2533,8 @@ export class ManuscriptOptionsModal extends Modal {
     }
 
     private async persistCurrentSnapshot(): Promise<void> {
+        // Closed before the saved choices were in: the window still holds only its own defaults.
+        if (this.savedChoicesLoading) return;
         if ((this.publishStart && !this.exportCompleted) || this.bookLastUsedBelongsToComputer()) return;
         const activeBook = this.getSourceBook();
         if (!activeBook) return;

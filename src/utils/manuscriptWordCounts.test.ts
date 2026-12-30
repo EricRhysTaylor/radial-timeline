@@ -18,7 +18,7 @@ function makeApp(frontmatterByPath: Record<string, Record<string, unknown>>, wri
 }
 
 /** One scene note as text: what it holds after an export counts 22 words in it. */
-async function noteAfter(content: string, mappings?: Record<string, string>): Promise<string> {
+async function noteAfter(content: string, mappings?: Record<string, string>, savedMappings?: Record<string, string>): Promise<string> {
     let note = content;
     const file = makeFile('Story/1 Scene.md');
     const app = {
@@ -34,7 +34,7 @@ async function noteAfter(content: string, mappings?: Record<string, string>): Pr
             },
         },
     } as unknown as App;
-    await updateSceneWordCounts(app, [file], [{ title: 'scene', bodyText: '', wordCount: 22 }], mappings);
+    await updateSceneWordCounts(app, [file], [{ title: 'scene', bodyText: '', wordCount: 22 }], mappings, savedMappings);
     return note;
 }
 
@@ -159,14 +159,24 @@ describe('updateSceneWordCounts', () => {
         expect(await noteAfter(without)).toBe(without.replace('Kept\n', 'Kept\nWords: 22\n'));
     });
 
-    it.each(['She opens the letter.', '12 letters arrive', '[letter, storm]', 'true', '|\n  She opens\n  the letter.'])('leaves the author\'s own text in Words, even with no mapping (%s)', async words => {
+    it.each(['She opens the letter.', '12 letters arrive', '[letter, storm]', 'true', '|\n  She opens\n  the letter.', '3, 2, 1...', '3.4.2025', '3.5', '-4', '|- # do not shorten\n  12', '|- # to come'])('leaves the author\'s own text in Words, even with no mapping (%s)', async words => {
         const note = `---\nClass: Scene\nWords: ${words}\n---\nProse.\n`;
         expect(await noteAfter(note)).toBe(note);
         const mapped = note.replace('Words:', 'Count:');
         expect(await noteAfter(mapped, { Count: 'Words' })).toBe(mapped);
     });
 
-    it.each(['', '"5"', '3,412', '0'])('updates an empty or number count (%s)', async words => {
+    it('leaves a number in Words that a switched-off mapping gives to another field', async () => {
+        const note = '---\nClass: Scene\nWords: 2\n---\nProse.\n';
+        expect(await noteAfter(note, undefined, { Words: 'Chapter' })).toBe(note);
+        expect(await noteAfter(note, undefined, { Count: 'Words' })).toBe(note.replace('2', '22'));
+    });
+
+    it('fills an empty count that has a comment', async () => {
+        expect(await noteAfter('---\nClass: Scene\nWords: # to come\n---\nProse.\n')).toBe('---\nClass: Scene\nWords: 22 # to come\n---\nProse.\n');
+    });
+
+    it.each(['', '""', 'null', '5', '"5"', '3,412', '0'])('updates an empty or number count (%s)', async words => {
         expect(await noteAfter(`---\nClass: Scene\nWords: ${words}\n---\nProse.\n`)).toBe('---\nClass: Scene\nWords: 22\n---\nProse.\n');
     });
 });

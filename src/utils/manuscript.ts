@@ -11,7 +11,7 @@ import { compareNatural } from './prefixOrder';
 import { getActiveBookExportContext } from './exportContext';
 import { normalizeMatterBodyMode, parseMatterMetaFromFrontmatter, type MatterBodyMode } from './matterMeta';
 import { authoredKeyOf, authorKeyFromMappings, extractFrontmatterObject } from './frontmatter';
-import { applyFrontmatterEdits, frontmatterValues, insertFieldEdits, isBlankFrontmatterValue, readFrontmatterText, replaceValueEdit, yamlKey } from './frontmatterText';
+import { applyFrontmatterEdits, frontmatterValues, insertFieldEdits, readFrontmatterText, replaceValueEdit, yamlKey } from './frontmatterText';
 import { isMappedElsewhere } from './pulseUpdate';
 import { bookChapterContext, groupTimelineChapterMarkersByScenePath, resolveTimelineChapterMarkers, type TimelineChapterMarker } from './timelineChapters';
 import { readPartMarker, resolveTimelinePartMarkers } from './timelineParts';
@@ -1551,16 +1551,19 @@ export function prependWordTitlePage(
   }) + body;
 }
 
-/** A count, as a number or typed as one ("3,412"). Anything else in the property is the author's own text. */
-function isWordCount(value: unknown): boolean {
-  return typeof value === 'number' || (typeof value === 'string' && /^\d[\d,.\s]*$/.test(value.trim()));
-}
+/** The property as typed is empty or a whole number ("3412", "3,412"). Anything else is the author's own text. */
+const EMPTY_OR_COUNT = /^(?:|""|''|~|null|(["']?)(?:\d+|\d{1,3}(?:,\d{3})+)\1)$/;
 
 /**
  * The scene note with its new word count, or null when there is nothing to
  * change. Only the count changes: comments and formatting stay as typed.
  */
-function withSceneWordCount(content: string, wordCount: number, mappings?: Record<string, string>): string | null {
+function withSceneWordCount(
+  content: string,
+  wordCount: number,
+  mappings: Record<string, string> | undefined,
+  savedMappings: Record<string, string> | undefined
+): string | null {
   const text = readFrontmatterText(content);
   if (!text) return null;
   const fm = frontmatterValues(text);
@@ -1570,12 +1573,12 @@ function withSceneWordCount(content: string, wordCount: number, mappings?: Recor
   if (classValue && classValue !== 'scene') return null;
 
   const key = authoredKeyOf(fm, 'Words', mappings) ?? authorKeyFromMappings('Words', mappings);
-  // The author uses this name for another field, so it holds their words.
-  if (isMappedElsewhere(key, 'Words', mappings)) return null;
+  // The author uses this name for another field, or did before switching mapping off, so it holds their words.
+  if (isMappedElsewhere(key, 'Words', mappings) || isMappedElsewhere(key, 'Words', savedMappings)) return null;
 
   const field = text.fields.find(item => item.key === key);
   if (!field) return applyFrontmatterEdits(text, insertFieldEdits(text, [{ key, lines: `${yamlKey(key)}: ${wordCount}` }]));
-  if (field.value === wordCount || !(isBlankFrontmatterValue(field.value) || isWordCount(field.value))) return null;
+  if (field.value === wordCount || !EMPTY_OR_COUNT.test(text.raw.slice(field.valueStart, field.valueEnd).trim())) return null;
   return applyFrontmatterEdits(text, [replaceValueEdit(text, field, String(wordCount))]);
 }
 
@@ -1591,7 +1594,8 @@ export async function updateSceneWordCounts(
   app: App,
   sceneFiles: TFile[],
   scenes: SceneContent[],
-  mappings?: Record<string, string>
+  mappings?: Record<string, string>,
+  savedMappings?: Record<string, string>
 ): Promise<number> {
   // Returning normally would let Obsidian save an unchanged note.
   const skipWrite = Symbol('skip word count');
@@ -1613,7 +1617,7 @@ export async function updateSceneWordCounts(
         : scenes[i];
       if (!scene) continue;
       await app.vault.process(file, content => {
-        const updated = withSceneWordCount(content, scene.wordCount, mappings);
+        const updated = withSceneWordCount(content, scene.wordCount, mappings, savedMappings);
         if (updated === null) throw skipWrite;
         return updated;
       });

@@ -654,7 +654,7 @@ export class CommandRegistrar {
                     savedPaths.push(vaultPath);
                     // After the save, so an export the author turns down changes no scene note.
                     if (!isProof && result.updateWordCounts && !plainSource) {
-                        await updateSceneWordCounts(this.app, partSelection.files, assembled.scenes, getActiveFrontmatterMappings(this.plugin.settings));
+                        await updateSceneWordCounts(this.app, partSelection.files, assembled.scenes, getActiveFrontmatterMappings(this.plugin.settings), this.plugin.settings.frontmatterMappings);
                     }
                 }
 
@@ -741,7 +741,7 @@ export class CommandRegistrar {
                     this.assertNoSceneReadFailures(assembled);
 
                     if (!isProof && result.updateWordCounts && !plainSource) {
-                        await updateSceneWordCounts(this.app, partSelection.files, assembled.scenes, getActiveFrontmatterMappings(this.plugin.settings));
+                        await updateSceneWordCounts(this.app, partSelection.files, assembled.scenes, getActiveFrontmatterMappings(this.plugin.settings), this.plugin.settings.frontmatterMappings);
                     }
                     bookStoryWords += countStoryWords(assembled.scenes);
                     assembledParts.push({ range, text: assembled.text });
@@ -931,7 +931,7 @@ export class CommandRegistrar {
                 }
 
                 if (!isProof && result.updateWordCounts && !plainSource) {
-                    await updateSceneWordCounts(this.app, partSelection.files, assembled.scenes, getActiveFrontmatterMappings(this.plugin.settings));
+                    await updateSceneWordCounts(this.app, partSelection.files, assembled.scenes, getActiveFrontmatterMappings(this.plugin.settings), this.plugin.settings.frontmatterMappings);
                 }
 
                 const compiledMarkdown = assembled.text;

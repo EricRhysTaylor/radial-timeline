@@ -243,6 +243,32 @@ describe('the Words switch on a tablet', () => {
         expect(controls.inert).toBe(false);
     });
 
+    it('saves nothing when the window closes before the saved choices are in', async () => {
+        const { modal, settings } = await openOnTablet({ a: false });
+        modal['updateWordCounts'] = true;
+        let finish = () => {};
+        Object.assign(modal, { loadSubplots: () => new Promise<void>(done => { finish = done; }) });
+        const loading = modal['loadSavedChoices']();
+        modal.onClose();
+        finish();
+        await loading;
+        expect(settings.bookPublishingPreferences?.[0]?.lastUsedExportProfileSnapshot?.updateWordCounts).toBe(false);
+    });
+
+    it('does not remember a preset for a book the author switched to while it was loading', async () => {
+        const { modal, settings, openBook } = await openOnTablet({ a: true, b: false });
+        await modal['saveTemplate']('Draft');
+        const id = settings.exportProfiles?.[0]?.id ?? '';
+        let finish = () => {};
+        Object.assign(modal, { loadScenesForOrder: () => new Promise<void>(done => { finish = done; }) });
+        const applying = modal['applyTemplateById'](id);
+        openBook('b');
+        finish();
+        await applying;
+        expect(settings.bookPublishingPreferences?.map(book => book.lastUsedExportProfileId)).toEqual([id, undefined]);
+        expect(modal['exportWordCounts']).toBe(false);
+    });
+
     it('keeps the choice and the switch together after a single file and back to the book', async () => {
         const { modal, toggle, openBook, layOut } = await openOnTablet({ a: true });
         Object.assign(modal, { source: { kind: 'file', path: 'Note.md', paths: ['Note.md'], title: 'Note', author: '' } });

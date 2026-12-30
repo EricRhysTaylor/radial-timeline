@@ -626,11 +626,11 @@ function byPath(files: ScrivenerFile[]): ScrivenerFile[] {
  * ones are per-folder, so the folders must be numbered too, and the path is
  * compared segment by segment.
  */
-function orderNumberedFiles(files: ScrivenerFile[], folderPath: string):
-  | { kind: 'ok'; files: ScrivenerFile[] }
+export function orderNumberedFiles<T extends ScrivenerFile>(files: T[], folderPath: string):
+  | { kind: 'ok'; files: T[] }
   | { kind: 'unclear'; problem: ScrivenerProblem } {
   const prefix = folderPath.replace(/\/+$/, '') + '/';
-  const segmentsOf = (file: ScrivenerFile): string[] =>
+  const segmentsOf = (file: T): string[] =>
     (file.path.startsWith(prefix) ? file.path.slice(prefix.length) : file.fileName).split('/');
   const fileNumbers = files.map((file) => segmentNumber(file.fileName));
   if (fileNumbers.some((n) => n === null)) {
@@ -748,36 +748,31 @@ function filesUnder(folder: TFolder): TFile[] {
 }
 
 /** Which CSV to try first: one named after the export folder, then one named "outline…". */
-export function outlineRank(csvName: string, exportName: string | undefined): number {
+function outlineRank(csvName: string, exportName: string | undefined): number {
   return exportName && csvName.toLowerCase().replace(/\.csv$/, '').includes(exportName.toLowerCase()) ? 0 : /outlin/i.test(csvName) ? 1 : 2;
 }
 
+/** A file that may be the outline, from the vault or from the computer. */
+export interface OutlineCandidate {
+  name: string;
+  read: () => Promise<string>;
+}
+
 /**
- * Locate the export's Outliner CSV. Scrivener writes it wherever the author
- * saves it — usually BESIDE the exported folder — so search under the export
- * folder first, then each ancestor's direct children up to the vault root.
- * Within a level, a CSV named after the export folder wins, then one named
+ * Pick the export's Outliner CSV. The first level is the export's own folder,
+ * and each later one is further away. Within a level, a CSV named after the export folder wins, then one named
  * "outline…". Only a CSV with a Title column counts, and one outside the
  * export folder must list every scene file: an unrelated spreadsheet, or
  * another export's outline, is never taken for this export's.
  */
-export async function findScrivenerOutline(app: App, folderPath: string): Promise<OutlineFile | null> {
-  const root = app.vault.getAbstractFileByPath(normalizePath(folderPath));
-  if (!(root instanceof TFolder)) return null;
-  const inside = filesUnder(root);
-  const sceneNames = inside
-    .filter((file) => SCENE_EXTENSIONS.has(file.extension.toLowerCase()) && !isScrivenerAuxiliaryFile(file.name))
-    .map((file) => file.name);
-  const levels: TFile[][] = [inside];
-  for (let parent = root.parent; parent; parent = parent.parent) {
-    levels.push(parent.children.filter((child): child is TFile => child instanceof TFile));
-  }
+export async function pickOutline(levels: OutlineCandidate[][], exportName: string | undefined, sceneFileNames: string[]): Promise<OutlineFile | null> {
+  const sceneNames = sceneFileNames.filter((name) => /\.(md|txt)$/i.test(name) && !isScrivenerAuxiliaryFile(name));
   for (const [depth, level] of levels.entries()) {
     const csvs = level
-      .filter((file) => file.extension.toLowerCase() === 'csv')
-      .sort((a, b) => outlineRank(a.name, root.name) - outlineRank(b.name, root.name) || a.name.localeCompare(b.name));
+      .filter((file) => /\.csv$/i.test(file.name))
+      .sort((a, b) => outlineRank(a.name, exportName) - outlineRank(b.name, exportName) || a.name.localeCompare(b.name));
     for (const csv of csvs) {
-      const text = await app.vault.cachedRead(csv);
+      const text = await csv.read();
       const outline = parseOutlineSidecar(text);
       if (outline && hasTitleColumn(outline) && (depth === 0 || outlineListsAll(outline, sceneNames))) {
         return { name: csv.name, text };
@@ -785,6 +780,24 @@ export async function findScrivenerOutline(app: App, folderPath: string): Promis
     }
   }
   return null;
+}
+
+/**
+ * Locate the export's Outliner CSV in the vault. Scrivener writes it wherever
+ * the author saves it — usually BESIDE the exported folder — so search under
+ * the export folder first, then each ancestor's direct children up to the
+ * vault root.
+ */
+export async function findScrivenerOutline(app: App, folderPath: string): Promise<OutlineFile | null> {
+  const root = app.vault.getAbstractFileByPath(normalizePath(folderPath));
+  if (!(root instanceof TFolder)) return null;
+  const inside = filesUnder(root);
+  const levels: TFile[][] = [inside];
+  for (let parent = root.parent; parent; parent = parent.parent) {
+    levels.push(parent.children.filter((child): child is TFile => child instanceof TFile));
+  }
+  const candidates = levels.map((level) => level.map((file) => ({ name: file.name, read: () => app.vault.cachedRead(file) })));
+  return pickOutline(candidates, root.name, inside.map((file) => file.name));
 }
 
 /** Adapt a live Obsidian App to the `ScrivenerSource` surface. */

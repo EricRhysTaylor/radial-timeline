@@ -6,7 +6,7 @@ import { OnboardingService } from '../onboarding/OnboardingService';
 import type RadialTimelinePlugin from '../main';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import {
-    addSubplot, draftBook, editScene, EditHistory, moveScene, restoreActs, setColumnTarget, setSubplotColumn, spreadOver, startingEdits, startNextActAt, subplotColumn, toggleSubplot,
+    addSubplot, draftBook, editScene, EditHistory, moveScene, restoreActs, setColumnTarget, setSubplotColumn, spreadOver, startingEdits, startingMapping, startNextActAt, subplotColumn, toggleSubplot,
     type ImportEdits, type Propose,
 } from './importDraft';
 
@@ -16,12 +16,12 @@ const book = (model: ManuscriptModel, edits: ImportEdits) => draftBook(model, ed
 
 const TITLES = ['Bingley Arrives', 'First Ball', 'Refusal', 'Pemberley', 'The Letter', 'Happy Marriages'];
 
-async function read(outline = true, acts?: number[]): Promise<{ model: ManuscriptModel; edits: ImportEdits }> {
+async function read(outline = true, acts?: number[], settings?: string[]): Promise<{ model: ManuscriptModel; edits: ImportEdits }> {
     const result = await ingestScrivenerFolder({
         listSceneFiles: () => Promise.resolve(TITLES.map((title, i) => ({ path: `Draft/${acts ? `ACT ${acts[i]}/` : ''}${i + 1} ${title}.txt`, fileName: `${i + 1} ${title}.txt`, content: 'one two three' }))),
         readSidecar: () => Promise.resolve(outline ? {
             name: 'Outline.csv',
-            text: ['Title,Synopsis,Keywords,Setting', ...TITLES.map((title, i) => `${title},About ${title},${i % 2 ? 'Courtship' : 'Main Plot'},${i < 3 ? 'Hertfordshire' : 'Derbyshire'}`)].join('\n'),
+            text: ['Title,Synopsis,Keywords,Setting', ...TITLES.map((title, i) => `${title},About ${title},${i % 2 ? 'Courtship' : 'Main Plot'},${settings ? settings[i] : i < 3 ? 'Hertfordshire' : 'Derbyshire'}`)].join('\n'),
         } : null),
     }, 'Draft');
     if (result.kind !== 'ok') throw new Error(result.kind);
@@ -122,6 +122,26 @@ describe('the import draft', () => {
         expect(book(model, moved).scenes.find(scene => scene.id === 1)).toMatchObject({ act: 2, number: 4 });
         const back = book(model, restoreActs(moved));
         expect(back.scenes.map(scene => [scene.id, scene.act])).toEqual([[0, 1], [1, 1], [2, 2], [3, 2], [4, 3], [5, 3]]);
+        // The next change starts from the order on screen, not from where the scene had been moved.
+        const six = book(model, spreadOver(restoreActs(moved), back, 6, 'length'));
+        expect(six.scenes.map(scene => [scene.id, scene.act])).toEqual([[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]]);
+        expect(book(model, startNextActAt(restoreActs(moved), back, back.scenes[3])).scenes.map(scene => [scene.id, scene.act])).toEqual([[0, 1], [1, 1], [2, 2], [3, 3], [4, 3], [5, 3]]);
+    });
+
+    it('does not take a date in the Act column for an act', async () => {
+        const { model, edits } = await read(true, undefined, ['1', '1', '20261015 - Act 2', '2', '3', '4']);
+        const setting = model.customFields.find(field => field.includes('Setting')) ?? '';
+        const draft = book(model, setColumnTarget(edits, setting, { target: 'rt-key', key: 'Act' }));
+        expect(draft.scenes.map(scene => scene.act)).toEqual([1, 1, 1, 2, 3, 4]);
+        expect(draft.fileActCount).toBe(4);
+    });
+
+    it('keeps every property of a note under its own name, and sends an export’s columns to scene fields', () => {
+        const model: ManuscriptModel = { sourceKind: 'md', chapters: [{ title: null, scenes: [{ title: 'One', rawText: 'a', knownSynopsis: null, sourceRef: 'One.md',
+            knownMetadata: { Date: 'May 1', 'Story Date': 'May 2', Theme: 'Pride', Target: '900' } }] }], customFields: ['Date', 'Story Date', 'Target', 'Theme'] };
+        const [note] = book(model, startingEdits(model, { title: 'Book', mapping: startingMapping(model, false) })).proposals;
+        expect(note.frontmatter).toMatchObject({ Date: 'May 1', 'Story Date': 'May 2', Theme: 'Pride', Target: '900', Subplot: ['Main Plot'] });
+        expect(startingMapping(model, true)).toMatchObject({ Date: { key: 'When' }, Theme: { key: 'Subplot' }, Target: { target: 'ignore' } });
     });
 
     it('numbers the acts by the new order after a scene has moved', async () => {

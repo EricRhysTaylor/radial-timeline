@@ -12,14 +12,14 @@
 import { getFrontMatterInfo, parseYaml, TFile, TFolder, type App } from 'obsidian';
 import { DocxParseError, ingestDocxFile } from '../onboarding/adapters/docxAdapter';
 import { flattenScenes, type ManuscriptModel } from '../onboarding/adapters/manuscriptModel';
-import { collectCustomFields, ingestMarkdownFolder, noteToScene } from '../onboarding/adapters/mdAdapter';
+import { collectCustomFields, ingestMarkdownFolder, noteToScene, type MarkdownNote } from '../onboarding/adapters/mdAdapter';
 import {
+    deriveSourceAct,
     findScrivenerOutline,
-    hasTitleColumn,
     ingestScrivenerFolder,
     isSnapshotFolderName,
-    outlineRank,
-    parseOutlineSidecar,
+    orderNumberedFiles,
+    pickOutline,
     type OutlineFile,
     type ScrivenerProblem,
 } from '../onboarding/adapters/scrivenerAdapter';
@@ -71,7 +71,7 @@ export function titleFromSource(name: string): string {
     return name.replace(/\.(docx|md|txt|html?)$/i, '').trim();
 }
 
-export function vaultManuscript(app: App, folder: TFolder): ManuscriptFiles {
+function vaultManuscript(app: App, folder: TFolder): ManuscriptFiles {
     const files: ManuscriptFile[] = [];
     const walk = (current: TFolder): void => {
         for (const child of current.children) {
@@ -87,12 +87,23 @@ export function vaultManuscript(app: App, folder: TFolder): ManuscriptFiles {
 }
 
 /** One document that sits in the vault. */
-export function vaultDocument(app: App, file: TFile): ManuscriptFiles {
+function vaultDocument(app: App, file: TFile): ManuscriptFiles {
     return {
         name: file.name, vaultFolder: file.parent?.isRoot() === false ? file.parent.path : '',
         files: [{ path: file.path, text: () => app.vault.cachedRead(file), bytes: () => app.vault.readBinary(file) }],
         outline: () => Promise.resolve(null), scrivenerProject: false,
     };
+}
+
+/** A folder or document in the vault. It is looked up again each time, so a new export put in its place is found. */
+export function vaultChoice(app: App, item: TFolder | TFile): ManuscriptChoice {
+    const load = (): Promise<ManuscriptFiles> => {
+        const now = app.vault.getAbstractFileByPath(item.path);
+        if (now instanceof TFolder) return Promise.resolve(vaultManuscript(app, now));
+        if (now instanceof TFile) return Promise.resolve(vaultDocument(app, now));
+        return Promise.reject(new Error(t('ui.oneDrop.notInVault')));
+    };
+    return { name: item.name, load, canReload: true };
 }
 
 /** Files from the computer. `scrivenerProject` is set when a .scriv was dropped, which is never walked. */
@@ -103,15 +114,12 @@ export function computerManuscript(entries: Array<{ path: string; file: File }>,
     return {
         name: top ?? (files.length > 0 ? files[0].path : ''), // SAFE: loose files carry no folder, so the first file names the book
         vaultFolder: '', files,
-        outline: async () => {
-            const csvs = files.filter(file => fileExtension(file.path) === 'csv' && !inSnapshots(file.path))
-                .sort((a, b) => outlineRank(fileName(a.path), top) - outlineRank(fileName(b.path), top) || a.path.localeCompare(b.path));
-            for (const file of csvs) {
-                const text = await file.text();
-                const outline = parseOutlineSidecar(text);
-                if (outline && hasTitleColumn(outline)) return { name: fileName(file.path), text };
-            }
-            return null;
+        outline: () => {
+            const own = files.filter(file => !inSnapshots(file.path));
+            const inside = own.filter(file => !top || file.path.startsWith(`${top}/`));
+            const beside = own.filter(file => !inside.includes(file));
+            const candidates = [inside, beside].map(level => level.map(file => ({ name: fileName(file.path), read: file.text })));
+            return pickOutline(candidates, top, inside.map(file => fileName(file.path)));
         },
         scrivenerProject: scrivenerProject || entries.some(({ path }) => isScrivenerProject(path)),
     };
@@ -133,7 +141,39 @@ const stopped = (message: string, showExportHelp = false): ManuscriptReading => 
 /** A line such as *** starts a new scene, as in today's import. */
 function splitAtBreaks(model: ManuscriptModel): ManuscriptModel {
     const plans = flattenScenes(model).map(planSceneSplit).filter(plan => plan.breaks.length > 0);
-    return applySplitsToModel(model, new Map(plans.map(plan => [plan.sourceRef, plan])));
+    const split = applySplitsToModel(model, new Map(plans.map(plan => [plan.sourceRef, plan])));
+    // Each part stays in the act of the note it came from.
+    const acts = new Map(flattenScenes(model).map(scene => [scene.sourceRef, scene.sourceAct]));
+    return {
+        ...split,
+        chapters: split.chapters.map(chapter => ({
+            ...chapter, scenes: chapter.scenes.map(scene => ({ ...scene, sourceAct: scene.sourceAct ?? acts.get(scene.sourceRef.replace(/#\d+$/, '')) })), // SAFE: a split scene has no act of its own yet
+        })),
+    };
+}
+
+/**
+ * Notes in subfolders are read in number order, folders and all. Where their
+ * numbers don't settle it, the notes beside the subfolders are the book when a
+ * TOC.md or their own numbers put them in order, and the rest is named.
+ */
+async function readNestedNotes(notes: MarkdownNote[], source: ManuscriptFiles): Promise<{ model: ManuscriptModel; leftOut: string[] } | null> {
+    const folder = source.vaultFolder || source.name;
+    const ordered = orderNumberedFiles(notes, folder);
+    if (ordered.kind === 'ok') {
+        const scenes = ordered.files.map(note => ({ ...noteToScene(note), sourceAct: deriveSourceAct(note.path) }));
+        return { model: { sourceKind: 'md', chapters: [{ title: null, scenes }], customFields: collectCustomFields(scenes) }, leftOut: [] };
+    }
+    const isBeside = (path: string): boolean => path === `${folder}/${fileName(path)}`;
+    const nested = notes.filter(note => !isBeside(note.path));
+    const toc = source.files.find(file => isBeside(file.path) && fileName(file.path).toLowerCase() === 'toc.md');
+    // Numbered notes in the subfolders are part of the book, so leaving them out would be wrong.
+    if (!toc && nested.some(note => /^\s*\d/.test(note.fileName))) return null;
+    const result = await ingestMarkdownFolder({
+        listNotes: () => Promise.resolve(notes.filter(note => isBeside(note.path))),
+        readToc: () => toc ? toc.text() : Promise.resolve(null),
+    }, folder);
+    return result.kind === 'ok' ? { model: result.model, leftOut: nested.map(note => note.fileName) } : null;
 }
 
 /** Read the chosen files into a manuscript. */
@@ -161,12 +201,17 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
     if (notes.length === 0) return stopped(t('ui.oneDrop.oneWordFile'));
     const others = prose.filter(file => !notes.includes(file)).map(file => fileName(file.path));
     const leftOut = others.length > 0 ? [t('ui.oneDrop.leftOut', { names: nameList(others) })] : [];
-    // Notes in subfolders are read in folder order, as an export is.
     const nested = new Set(notes.map(file => file.path.slice(0, file.path.lastIndexOf('/') + 1))).size > 1;
     const read = await Promise.all(notes.map(async file => ({ path: file.path, fileName: fileName(file.path), content: await file.text() })));
     if (read.some(file => isSceneClassFrontmatter(frontmatterOf(file.content) ?? undefined))) return stopped(t('ui.oneDrop.alreadyScenes'));
     const markdown = read.map(file => ({ ...file, frontmatter: frontmatterOf(file.content) }));
-    if (flow === 'folder' && !nested) {
+    if (flow === 'folder' && nested) {
+        const result = await readNestedNotes(markdown, source);
+        if (!result) return stopped(t('ui.oneDrop.needsOrder'));
+        if (result.leftOut.length > 0) leftOut.push(t('ui.oneDrop.leftOutNested', { names: nameList(result.leftOut) }));
+        return { kind: 'read', model: splitAtBreaks(result.model), outlineName: null, warnings: leftOut, fromScrivener: false };
+    }
+    if (flow === 'folder') {
         const toc = source.files.find(file => fileName(file.path).toLowerCase() === 'toc.md');
         const result = await ingestMarkdownFolder({
             listNotes: () => Promise.resolve(markdown),
@@ -181,17 +226,6 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
         readSidecar: () => Promise.resolve(outline),
     }, source.vaultFolder || source.name, options);
     if (result.kind === 'empty') return stopped(t('ui.oneDrop.nothingToRead'), true);
-    if (flow === 'folder') {
-        // The export's reader only puts nested notes in order. Each note keeps its own properties.
-        if (result.kind === 'problems') return stopped(t('ui.oneDrop.needsOrder'));
-        const byPath = new Map(markdown.map(note => [note.path, note]));
-        const scenes = flattenScenes(result.model).map(scene => {
-            const note = byPath.get(scene.sourceRef);
-            return note ? { ...noteToScene(note), sourceAct: scene.sourceAct } : scene;
-        });
-        const model: ManuscriptModel = { sourceKind: 'md', chapters: [{ title: null, scenes }], customFields: collectCustomFields(scenes) };
-        return { kind: 'read', model: splitAtBreaks(model), outlineName: null, warnings: [...result.warnings, ...leftOut], fromScrivener: false };
-    }
     if (result.kind === 'problems') return result;
     return { kind: 'read', model: result.model, outlineName: result.outlineName, warnings: [...result.warnings, ...leftOut], fromScrivener: true };
 }

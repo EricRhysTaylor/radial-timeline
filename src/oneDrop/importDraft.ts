@@ -8,11 +8,11 @@
  * record, so Undo and Redo step between whole records.
  */
 
-import { applyMetadataMappingToModel, type ScrivenerFieldTarget } from '../onboarding/adapters/scrivenerAdapter';
+import { applyMetadataMappingToModel, proposeScrivenerAutomap, type ScrivenerFieldTarget } from '../onboarding/adapters/scrivenerAdapter';
 import { flattenScenes, type ManuscriptModel } from '../onboarding/adapters/manuscriptModel';
 import type { SceneProposal, StructureOnlyImport } from '../onboarding/OnboardingService';
 import type { Stage } from '../utils/constants';
-import { resolveImportActs } from '../onboarding/extraction';
+import { parseActValue, resolveImportActs } from '../onboarding/extraction';
 import { DEFAULT_MAIN_PLOT_NAME } from '../utils/mainPlot';
 import { countWords } from '../utils/text';
 import { spreadActs, SPREADS, type Spread } from './spreadActs';
@@ -79,6 +79,15 @@ export type Propose = (model: ManuscriptModel, options: { publishStage: Stage })
 const textOf = (value: unknown): string => typeof value === 'string' ? value : '';
 const namesOf = (value: unknown): string[] => Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : [];
 
+/**
+ * What each column becomes at first. An export's columns get their usual scene
+ * fields. A note's properties are the author's own, so each keeps its name.
+ */
+export function startingMapping(model: ManuscriptModel, fromScrivener: boolean): ImportEdits['mapping'] {
+    if (fromScrivener) return proposeScrivenerAutomap(model.customFields);
+    return Object.fromEntries(model.customFields.map(field => [field, { target: 'custom' }]));
+}
+
 export function startingEdits(model: ManuscriptModel, start: Pick<ImportEdits, 'title' | 'mapping'>): ImportEdits {
     return {
         ...start, stage: 'Zero', actCount: null, spread: 'length', order: flattenScenes(model).map((_, id) => id), scenes: {}, addedSubplots: [],
@@ -94,14 +103,27 @@ function wordsOf(model: ManuscriptModel): number[] {
     return counts;
 }
 
+/** The highest act a file can name. A date in the Act column is no act, and a tab with millions of acts would never open. */
+const MAX_NAMED_ACT = 99;
+
+/** What the files say about acts, without numbers that can't be one. */
+function scenesNamingActs(model: ManuscriptModel): Array<{ knownMetadata: Record<string, string>; sourceAct?: number }> {
+    return flattenScenes(model).map(({ knownMetadata, sourceAct }) => {
+        const act = parseActValue(knownMetadata.Act);
+        const named: Record<string, string> = act !== undefined && act <= MAX_NAMED_ACT ? { Act: knownMetadata.Act } : {};
+        return { knownMetadata: named, sourceAct };
+    });
+}
+
 /** The book the import would make now. */
 export function draftBook(model: ManuscriptModel, edits: ImportEdits, propose: Propose): DraftBook {
     const mapped = applyMetadataMappingToModel(model, edits.mapping);
     const base = propose(mapped, { publishStage: edits.stage });
     const words = wordsOf(model);
-    const fileActCount = Math.max(base.actCount, base.highestSourceAct);
+    const naming = scenesNamingActs(mapped);
+    const fileActCount = Math.max(base.actCount, resolveImportActs(naming, base.actCount).highest);
     const actCount = edits.actCount ?? fileActCount; // SAFE: no number picked yet, so the book keeps the one it came with
-    const named = resolveImportActs(flattenScenes(mapped), fileActCount);
+    const named = resolveImportActs(naming, fileActCount);
     let fileActs = named.acts;
     if (named.source === 'position') {
         const spread = spreadActs(edits.order.map(id => ({ words: words[id], chapter: textOf(base.proposals[id].frontmatter?.Chapter) })), fileActCount, 'length');
@@ -167,9 +189,10 @@ export function addSubplot(edits: ImportEdits, book: DraftBook, name: string): I
     return { ...edits, addedSubplots: [...edits.addedSubplots, clean] };
 }
 
-/** Pin every scene's act as it stands, so changing one act start leaves the rest alone. */
+/** Pin every scene's act and place as they stand on screen, so changing one act start leaves the rest alone. */
 function withActs(edits: ImportEdits, book: DraftBook, act: (scene: DraftScene) => number): ImportEdits {
-    return book.scenes.reduce((next, scene) => editScene(next, scene.id, { act: act(scene) }), edits);
+    const order = book.scenes.map(scene => scene.id);
+    return book.scenes.reduce((next, scene) => editScene(next, scene.id, { act: act(scene) }), { ...edits, order });
 }
 
 /** This scene and the rest of its act go to the next act. */

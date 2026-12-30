@@ -21,7 +21,7 @@ import { withAccessibleLabel } from '../utils/domTooltip';
 import { internalDraggedFiles } from '../utils/obsidianInternals';
 import { droppedManuscript, pickedManuscript } from './droppedFiles';
 import { drawImportWheel } from './importWheel';
-import { vaultDocument, vaultManuscript, type ManuscriptChoice } from './readManuscript';
+import { vaultChoice, type ManuscriptChoice } from './readManuscript';
 
 export interface DropScreenHost {
     app: App;
@@ -35,9 +35,8 @@ export interface DropScreenHost {
 
 /** A folder or document in the vault. Scene notes are a book already, so today's dialog takes those. */
 function chooseFromVault(host: DropScreenHost, item: TFolder | TFile): void {
-    if (item instanceof TFile) { host.choose({ name: item.name, load: () => Promise.resolve(vaultDocument(host.app, item)), canReload: true }); return; }
-    if (countSceneNotes(host.app, item.path) > 0) { new OnboardingModal(host.app, host.plugin, { folder: item.path }).open(); return; }
-    host.choose({ name: item.name, load: () => Promise.resolve(vaultManuscript(host.app, item)), canReload: true });
+    if (item instanceof TFolder && countSceneNotes(host.app, item.path) > 0) { new OnboardingModal(host.app, host.plugin, { folder: item.path }).open(); return; }
+    host.choose(vaultChoice(host.app, item));
 }
 
 export function renderDropWheel(host: DropScreenHost, wheelHost: HTMLElement): void {

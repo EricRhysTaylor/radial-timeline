@@ -54,9 +54,11 @@ describe('detectDivisions', () => {
     expect(divisions).toEqual([{ title: 'Book I — Canto IIII', body: 'i\n\nVerse.\n\nii\n\nMore verse.' }]);
   });
 
-  it('splits on headings and drops pre-first-heading front matter', () => {
+  it('splits on headings and drops a title page before the first one', () => {
     const text = [
-      'Translator preface and table of contents.',
+      'THE ODYSSEY',
+      '',
+      'Translated by Samuel Butler',
       '',
       'BOOK I.',
       '',
@@ -72,7 +74,7 @@ describe('detectDivisions', () => {
     expect(divisions.map((d) => d.title)).toEqual(['Book I', 'Book II']);
     expect(divisions[0].body).toContain('THE GODS IN COUNCIL.');
     expect(divisions[0].body).toContain('Tell me, O Muse.');
-    expect(divisions[0].body).not.toContain('Translator preface');
+    expect(divisions[0].body).not.toContain('Samuel Butler');
     expect(divisions[1].body).toBe('Now when the child of morning appeared.');
   });
 
@@ -81,6 +83,125 @@ describe('detectDivisions', () => {
     expect(divisions).toHaveLength(1);
     expect(divisions[0].title).toBeNull();
     expect(divisions[0].body).toContain('one continuous run');
+  });
+});
+
+describe('detectDivisions keeps the prose before the first heading', () => {
+  const titles = (text: string) => detectDivisions(text).map((division) => division.title);
+
+  it('makes an opening its own first scene', () => {
+    expect(detectDivisions('It was a dark night and she left home.\n\nChapter One\n\nRain.\n\nChapter Two\n\nSun.')).toEqual([
+      { title: 'Opening', body: 'It was a dark night and she left home.' },
+      { title: 'Chapter One', body: 'Rain.' },
+      { title: 'Chapter Two', body: 'Sun.' },
+    ]);
+  });
+
+  it('keeps the whole opening, title page included, when any of it is prose', () => {
+    const opening = 'My Novel\n\nby Ann Author\n\nPrologue\n\nBy morning she was gone.';
+    expect(detectDivisions(`${opening}\n\nChapter One\n\nRain.`)[0]).toEqual({ title: 'Opening', body: opening });
+  });
+
+  it('keeps an opening that has no closing punctuation, and long unpunctuated verse', () => {
+    expect(titles('It was a dark night and she left home\n\nChapter One\n\nRain.')).toEqual(['Opening', 'Chapter One']);
+    const verse = Array.from({ length: 14 }, () => 'Slow River Under Stone').join('\n');
+    expect(titles(`${verse}\n\nChapter One\n\nRain.`)).toEqual(['Opening', 'Chapter One']);
+    expect(titles('Run.\n\nRun.\n\nChapter One\n\nRain.')).toEqual(['Opening', 'Chapter One']);
+  });
+
+  it('keeps a short opening line that a later chapter repeats further in', () => {
+    expect(titles('The clock ticked.\n\nChapter One\n\nRain.\n\nMore.\n\nEven more.\n\nThe clock ticked.')).toEqual(['Opening', 'Chapter One']);
+  });
+
+  it('drops a manuscript title page and a contents list with page numbers', () => {
+    const text = [
+      'Ann Author', '12 High Street', 'ann@example.com', 'About 90,000 words', '', 'MY NOVEL', '', 'by Ann Author', '',
+      '© 2026 Ann Author. All rights reserved.', '', 'Contents', '',
+      'Chapter One\t1', 'Chapter Two ........ 14', 'Chapter 3. The Long Way Home. 29', '',
+      'Chapter One', '', 'Rain.', '', 'Chapter Two', '', 'Sun.', '', 'Chapter 3', '', 'The Long Way Home.', '', 'Snow.',
+    ].join('\n');
+    expect(titles(text)).toEqual(['Chapter One', 'Chapter Two', 'Chapter 3']);
+  });
+});
+
+describe('detectDivisions keeps every chapter that shares a heading', () => {
+  it('keeps both chapters named for the same character, in order', () => {
+    expect(detectDivisions('# Jo\n\nFirst Jo.\n\n# Ann\n\nAnn.\n\n# Jo\n\nSecond Jo.')).toEqual([
+      { title: 'Jo', body: 'First Jo.' },
+      { title: 'Ann', body: 'Ann.' },
+      { title: 'Jo', body: 'Second Jo.' },
+    ]);
+  });
+
+  it('keeps chapters whose numbers restart in each volume', () => {
+    const volume = (n: number) => `VOLUME ${n}\n\nCHAPTER I.\n\nFirst of ${n}.\n\nCHAPTER II.\n\nSecond of ${n}.`;
+    const bodies = detectDivisions([1, 2, 3].map(volume).join('\n\n')).map((division) => division.body).join('\n');
+    for (const n of [1, 2, 3]) {
+      expect(bodies).toContain(`First of ${n}.`);
+      expect(bodies).toContain(`Second of ${n}.`);
+    }
+  });
+
+  it('keeps the chapter names when an unwritten first chapter shares its number with a later part', () => {
+    const text = 'Chapter One\n\nChapter Two\n\nRain fell.\n\nChapter One\n\nSun rose.\n\nChapter Two\n\nSnow came.';
+    expect(detectDivisions(text)).toEqual([
+      { title: 'Chapter Two', body: 'Rain fell.' },
+      { title: 'Chapter One', body: 'Sun rose.' },
+      { title: 'Chapter Two', body: 'Snow came.' },
+    ]);
+  });
+
+  it('keeps a one-line chapter even when its later namesake opens with the same line', () => {
+    const text = '# Jo\n\nThe clock ticked.\n\n# Ann\n\nAnn slept.\n\n# Jo\n\nThe clock ticked.\n\nThen it stopped.';
+    expect(detectDivisions(text).map((division) => division.title)).toEqual(['Jo', 'Ann', 'Jo']);
+  });
+});
+
+describe('a Project Gutenberg file', () => {
+  const file = (contents: string[], beforeText: string[] = []) => [
+    'The Project Gutenberg eBook of A Tale', '', 'This eBook is for the use of anyone anywhere.', '',
+    '*** START OF THE PROJECT GUTENBERG EBOOK A TALE ***', '',
+    'Produced by A. Volunteer and the Online Distributed Proofreading Team at https://www.pgdp.net', '',
+    '[Illustration: The harbor.]', '', 'A TALE', '', 'By A. Writer', '', 'CONTENTS', '',
+    ...contents, '', ...beforeText, '',
+    'CHAPTER I.', '', 'THE HARBOR.', '', 'The boats were out.', '',
+    'CHAPTER II.', '', 'THE STORM.', '', 'The boats came back.', '',
+    'CHAPTER III.', '', 'THE CALM.', '', 'Nobody spoke.', '',
+    '*** END OF THE PROJECT GUTENBERG EBOOK A TALE ***', '', 'Section 1. General Terms of Use.',
+  ].join('\n');
+  const contents = [
+    ['bare headings', ['CHAPTER I.', 'CHAPTER II.', 'CHAPTER III.']],
+    ['chapter titles', ['CHAPTER I.', 'THE HARBOR.', 'CHAPTER II.', 'THE STORM.', 'CHAPTER III.', 'THE CALM.']],
+    ['page numbers', ['CHAPTER I.', '1', 'CHAPTER II.', '20', 'CHAPTER III.', '41']],
+    ['titles on the heading line', ['CHAPTER I. THE HARBOR.', 'CHAPTER II. THE STORM.', 'CHAPTER III. THE CALM.']],
+  ] as const;
+
+  it.each(contents)('drops the license, title page and a contents list of %s', (_name, entries) => {
+    const scenes = ingestSingleFile('tale.txt', file([...entries])).chapters[0].scenes;
+    expect(scenes.map((scene) => scene.title)).toEqual(['Chapter I', 'Chapter II', 'Chapter III']);
+    expect(scenes.map((scene) => scene.rawText)).toEqual([
+      'THE HARBOR.\n\nThe boats were out.', 'THE STORM.\n\nThe boats came back.', 'THE CALM.\n\nNobody spoke.',
+    ]);
+  });
+
+  it.each(contents)('keeps a preface that follows a contents list of %s, not as a chapter', (_name, entries) => {
+    const divisions = detectDivisions(trimGutenbergBoilerplate(file([...entries], ['PREFACE', '', 'I wrote this at sea.'])));
+    expect(divisions.map((division) => division.title)).toEqual(['Opening', 'Chapter I', 'Chapter II', 'Chapter III']);
+    expect(divisions[0].body).toContain('PREFACE\n\nI wrote this at sea.');
+    expect(divisions.map((division) => division.body).join('\n')).not.toContain('General Terms');
+  });
+});
+
+describe('a contents list that names a part and lists its chapters under it', () => {
+  it('is dropped, along with the book title repeated above it', () => {
+    const text = [
+      'A TALE', '', 'By A. Writer', '', 'CONTENTS', '', 'A TALE.', '',
+      'PART I.', '', 'CHAPTER I. THE HARBOR.', '', 'CHAPTER II. THE STORM.', '', 'A TALE.', '',
+      'PART I.', '', '(Being the first half of the story.)', '',
+      'CHAPTER I.', '', 'THE HARBOR.', '', 'The boats were out.', '', 'CHAPTER II.', '', 'THE STORM.', '', 'The boats came back.',
+    ].join('\n');
+    expect(detectDivisions(text).map((division) => division.title)).toEqual(['Part I', 'Part I — Chapter I', 'Part I — Chapter II']);
+    expect(detectDivisions(text)[0].body).toBe('(Being the first half of the story.)');
   });
 });
 

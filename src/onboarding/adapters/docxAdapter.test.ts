@@ -155,6 +155,33 @@ describe('ingestDocxFile', () => {
     expect(scenes.every((s) => s.knownSynopsis === null)).toBe(true);
   });
 
+  it('keeps an opening before the first heading and every chapter that shares a heading', () => {
+    const scenes = ingestDocxFile('novel.docx', docxBytes(documentXml(
+      para('It was a dark night and she left home.'),
+      para('Jo', 'Heading1'), para('First Jo.'),
+      para('Ann', 'Heading1'), para('Ann slept.'),
+      para('Jo', 'Heading1'), para('Second Jo.')
+    ))).chapters[0].scenes;
+    expect(scenes.map((s) => [s.title, s.rawText, s.sourceRef])).toEqual([
+      ['Opening', 'It was a dark night and she left home.', 'novel.docx#1'],
+      ['Jo', 'First Jo.', 'novel.docx#2'],
+      ['Ann', 'Ann slept.', 'novel.docx#3'],
+      ['Jo', 'Second Jo.', 'novel.docx#4'],
+    ]);
+  });
+
+  it('drops a title page and the contents table Word builds', () => {
+    const entry = (text: string, page: string): string =>
+      `<w:p><w:pPr><w:pStyle w:val="TOC1"/></w:pPr><w:r><w:t>${text}</w:t></w:r><w:r><w:tab/></w:r><w:r><w:t>${page}</w:t></w:r></w:p>`;
+    const scenes = ingestDocxFile('novel.docx', docxBytes(documentXml(
+      para('My Novel'), para('by Ann Author'), para('Contents', 'TOCHeading'),
+      entry('Leaving Home', '1'), entry('The Road', '14'),
+      para('Leaving Home', 'Heading1'), para('Rain.'),
+      para('The Road', 'Heading1'), para('Sun.')
+    ))).chapters[0].scenes;
+    expect(scenes.map((s) => s.title)).toEqual(['Leaving Home', 'The Road']);
+  });
+
   it('yields a single undivided scene when the document has no headings', () => {
     const model = ingestDocxFile(
       'flat.docx',

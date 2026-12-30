@@ -80,6 +80,12 @@ function getCurrentLocale(): string {
     return locale;
 }
 
+/** Whether a text saved earlier is this string, in any language the plugin has: Obsidian's language may have changed since. */
+export function isTextInAnyLanguage(text: string, key: string): boolean {
+    return Object.values(locales).some(locale => key.split('.')
+        .reduce<unknown>((node, part) => (node as Record<string, unknown> | undefined)?.[part], locale) === text);
+}
+
 /**
  * Deep merge translations, with source overriding target for defined values.
  * Uses loose typing since we know the structures are compatible at runtime.

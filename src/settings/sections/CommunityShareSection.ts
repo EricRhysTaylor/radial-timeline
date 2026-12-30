@@ -382,7 +382,13 @@ function renderSharingAction(
                 idleText, busyText: t('ui.communityShareSection.startingButton'), enabled: canBegin,
                 failed: t('ui.communityShareSection.beginFailed'),
                 work: () => beginCommunitySharing(plugin),
-                done: () => { new Notice(t('ui.communityShareSection.sharingOnNotice')); redraw(); },
+                done: () => {
+                    // Not when the author paused or changed the connection or level while the first report was sent.
+                    if (normalizeCommunityShareSettings(plugin.settings.communityShare).scheduledPublishEnabled) {
+                        new Notice(t('ui.communityShareSection.sharingOnNotice'));
+                    }
+                    redraw();
+                },
             }));
         }
     });
@@ -1032,7 +1038,8 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
         } catch (error) {
             const message = error instanceof Error ? error.message : t('ui.communityShareSection.previewBuildFailed');
             const live = normalizeCommunityShareSettings(plugin.settings.communityShare);
-            if (live.preview.status === 'blocked' && live.lastError === message) return;
+            const aboutKey = error instanceof CommunityShareError && isThisComputersKeyProblem(error.code);
+            if (live.preview.status === 'blocked' && (aboutKey || live.lastError === message)) return;
             commitCommunityShare(plugin, state => ({
                 ...state,
                 preview: {
@@ -1041,7 +1048,7 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
                     previewHash: undefined,
                     payloadHash: undefined
                 },
-                lastError: message
+                lastError: aboutKey ? state.lastError : message
             }));
             await plugin.saveSettings();
             redraw();

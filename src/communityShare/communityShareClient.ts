@@ -1561,18 +1561,26 @@ export function cancelPendingCommunityProjectSync(): void {
 }
 
 export async function beginCommunitySharing(plugin: RadialTimelinePlugin): Promise<PublishSuccess> {
-    const { connection } = normalizeCommunityShareSettings(plugin.settings.communityShare);
+    const begun = normalizeCommunityShareSettings(plugin.settings.communityShare);
+    const agreed = (share: CommunityShareSettings) => JSON.stringify([share.audience, share.tier, share.fieldPolicy]);
     const result = await publishCommunityShareReport(plugin, 'manual');
     const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
-    // The author chose standing sharing for the connection the report went to. If they disconnected, connected
-    // another account or paused while it was on its way, that newer choice stands.
-    if (!isStillSendable(current, connection)) return result;
+    // The author chose standing sharing of this much, on the connection the report went to. If they disconnected,
+    // connected another account, paused or chose another level while it was on its way, that newer choice stands.
+    if (!isStillSendable(current, begun.connection) || agreed(current) !== agreed(begun)) return result;
     plugin.settings.communityShare = normalizeCommunityShareSettings({
         ...current,
         scheduledPublishEnabled: true,
         sharingPaused: false
     });
     await plugin.saveSettings();
+    // Another account can have finished connecting during that save, and would have taken over the schedule.
+    const saved = normalizeCommunityShareSettings(plugin.settings.communityShare);
+    if (!isSameConnection(saved.connection, begun.connection)) {
+        commitCommunityShare(plugin, live => ({ ...live, scheduledPublishEnabled: false }));
+        await plugin.saveSettings();
+        return result;
+    }
     // Companion daily-aggregate sync rides along with the successful publish;
     // it never blocks or fails the publish itself.
     await syncCommunityDailyIfEligible(plugin);

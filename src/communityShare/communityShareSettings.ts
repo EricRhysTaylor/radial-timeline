@@ -12,6 +12,7 @@ import type {
     CommunitySharingNoticeOwed,
     CommunityTimelineShareRecord
 } from '../types/settings';
+import { isTextInAnyLanguage } from '../i18n';
 
 export const COMMUNITY_SHARE_SCHEMA_VERSION = 1;
 
@@ -533,7 +534,8 @@ export function normalizeCommunityShareSettings(raw?: Partial<CommunityShareSett
             summary: preview.summary
         },
         publishHistory,
-        lastError: input?.lastError,
+        // Up to 9.6.0 a missing key was saved here, though the key is one computer's own and this travels to the others.
+        lastError: input?.lastError && isTextInAnyLanguage(input.lastError, 'ui.communityShareClient.secretMissing') ? undefined : input?.lastError,
         dailyBackfill: normalizeDailyBackfill(input?.dailyBackfill),
         deskLamps: normalizeDeskLamps(input?.deskLamps),
         timelineShares: normalizeTimelineShares(input?.timelineShares),

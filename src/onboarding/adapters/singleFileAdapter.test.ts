@@ -113,6 +113,39 @@ describe('detectDivisions keeps the prose before the first heading', () => {
     expect(titles('The clock ticked.\n\nChapter One\n\nRain.\n\nMore.\n\nEven more.\n\nThe clock ticked.')).toEqual(['Opening', 'Chapter One']);
   });
 
+  it.each([
+    ['Chinese', '那天夜里下着大雨，她离开了家，再也没有回来。\n\n村里的人都说她疯了。'],
+    ['Japanese', '「行かないで」\n\n彼女は家を出た。'],
+    ['Thai', 'คืนนั้นฝนตกหนักและเธอออกจากบ้าน'],
+    ['Arabic', 'أين أنت؟'],
+    ['Hindi', 'वह चली गई।'],
+    ['Russian', 'Она ушла'],
+    ['German', 'Der Hund frisst Fleisch und Brot mit Freude im Garten'],
+    ['French', '« Où vas-tu ? »'],
+    ['verse', 'the river keeps\nits own counsel\nwe drown\nin what we call it'],
+    ['a text exchange', 'Where are you\n\nHome\n\nStay there'],
+    ['a diary entry', 'June 4, 1944\n\nStill raining'],
+    ['italics', '*She was gone.*'],
+    ['a dash', 'And then –'],
+    ['a sentence naming Project Gutenberg', 'I found the first of these letters on Project Gutenberg in the winter my mother died.'],
+    ['a sentence naming a notice', 'The sign on the gate said All Rights Reserved, which made no sense to Tom.'],
+  ])('keeps a short opening: %s', (_name, opening) => {
+    expect(detectDivisions(`${opening}\n\nChapter One\n\nRain.`)[0]).toEqual({ title: 'Opening', body: opening });
+  });
+
+  it('leaves out note properties but not the opening under them', () => {
+    const properties = '---\ntitle: My Novel\nsynopsis: She leaves home. He follows.\ntags:\n  - draft\n---\n';
+    expect(titles(`${properties}\n# One\n\nRain.`)).toEqual(['One']);
+    expect(detectDivisions(`${properties}\nShe left.\n\n# One\n\nRain.`)[0]).toEqual({ title: 'Opening', body: 'She left.' });
+    expect(titles('---\nShe left.\n---\n\n# One\n\nRain.')).toEqual(['Opening', 'One']);
+  });
+
+  it('reads a very long run of tabs or dots quickly', () => {
+    const started = performance.now();
+    titles(`a${'\t'.repeat(30000)}b\n${'. '.repeat(30000)}c\n\nChapter One\n\nRain.`);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
   it('drops a manuscript title page and a contents list with page numbers', () => {
     const text = [
       'Ann Author', '12 High Street', 'ann@example.com', 'About 90,000 words', '', 'MY NOVEL', '', 'by Ann Author', '',
@@ -151,6 +184,11 @@ describe('detectDivisions keeps every chapter that shares a heading', () => {
     ]);
   });
 
+  it('keeps a written chapter under its own name when the chapters before it are empty', () => {
+    const text = '# Anna\n\n# Ben\n\n# Cass\n\nShe ran\n\n# Anna\n\nAnna slept.\n\n# Ben\n\nBen woke.\n\n# Cass\n\nCass hid.';
+    expect(detectDivisions(text)[0]).toEqual({ title: 'Cass', body: 'She ran' });
+  });
+
   it('keeps a one-line chapter even when its later namesake opens with the same line', () => {
     const text = '# Jo\n\nThe clock ticked.\n\n# Ann\n\nAnn slept.\n\n# Jo\n\nThe clock ticked.\n\nThen it stopped.';
     expect(detectDivisions(text).map((division) => division.title)).toEqual(['Jo', 'Ann', 'Jo']);
@@ -172,6 +210,7 @@ describe('a Project Gutenberg file', () => {
   const contents = [
     ['bare headings', ['CHAPTER I.', 'CHAPTER II.', 'CHAPTER III.']],
     ['chapter titles', ['CHAPTER I.', 'THE HARBOR.', 'CHAPTER II.', 'THE STORM.', 'CHAPTER III.', 'THE CALM.']],
+    ['titles that wrap', ['CHAPTER I.', 'THE', 'HARBOR.', 'CHAPTER II.', 'THE STORM.', 'CHAPTER III.', 'THE CALM.']],
     ['page numbers', ['CHAPTER I.', '1', 'CHAPTER II.', '20', 'CHAPTER III.', '41']],
     ['titles on the heading line', ['CHAPTER I. THE HARBOR.', 'CHAPTER II. THE STORM.', 'CHAPTER III. THE CALM.']],
   ] as const;
@@ -229,6 +268,19 @@ describe('htmlToText', () => {
 });
 
 describe('trimGutenbergBoilerplate', () => {
+  it('cuts nothing at a marker with chapters on its far side', () => {
+    const excerpt = '*** START OF THE PROJECT GUTENBERG EBOOK A TALE ***\n\nCHAPTER I.\n\nSource.\n\n*** END OF THE PROJECT GUTENBERG EBOOK A TALE ***';
+    const text = extractPlainText('mine.txt', `CHAPTER 1\n\nMine one.\n\n${excerpt}\n\nCHAPTER 3\n\nMine three.`);
+    expect(text).toContain('Mine one.');
+    expect(text).toContain('Mine three.');
+    expect(extractPlainText('two.txt', `${excerpt}\n\n${excerpt.replace('Source.', 'Second book.')}`)).toContain('Second book.');
+  });
+
+  it('drops the credit under the marker, never a heading that follows it', () => {
+    const start = '*** START OF THE PROJECT GUTENBERG EBOOK A TALE ***\n\nProduced by A. Volunteer\n';
+    expect(trimGutenbergBoilerplate(`${start}CHAPTER I.\n\nThe boats.`)).toBe('CHAPTER I.\n\nThe boats.');
+  });
+
   it('keeps only the text between the START and END markers', () => {
     const raw = 'LICENSE HEADER\n*** START OF THE PROJECT GUTENBERG EBOOK THE ODYSSEY ***\nReal text.\n*** END OF THE PROJECT GUTENBERG EBOOK THE ODYSSEY ***\nLICENSE FOOTER';
     expect(trimGutenbergBoilerplate(raw)).toBe('Real text.');

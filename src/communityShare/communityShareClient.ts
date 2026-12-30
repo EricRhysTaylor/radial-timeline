@@ -1561,8 +1561,12 @@ export function cancelPendingCommunityProjectSync(): void {
 }
 
 export async function beginCommunitySharing(plugin: RadialTimelinePlugin): Promise<PublishSuccess> {
+    const { connection } = normalizeCommunityShareSettings(plugin.settings.communityShare);
     const result = await publishCommunityShareReport(plugin, 'manual');
     const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
+    // The author chose standing sharing for the connection the report went to. If they disconnected, connected
+    // another account or paused while it was on its way, that newer choice stands.
+    if (!isStillSendable(current, connection)) return result;
     plugin.settings.communityShare = normalizeCommunityShareSettings({
         ...current,
         scheduledPublishEnabled: true,

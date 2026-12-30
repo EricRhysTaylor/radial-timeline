@@ -1144,6 +1144,10 @@ export class InquiryRunnerService implements InquiryRunner {
             providerReuseKey
         });
         if (!executionPrecheck.ok) {
+            const { refusal } = executionPrecheck;
+            if (refusal !== undefined) {
+                return { ...this.buildMultiPassFailedResult(ai, refusal, 'preflight', false), error: refusal };
+            }
             const reason = t('inquiry.runner.executionPrecheckFailed', { reason: executionPrecheck.reason }).trim();
             return this.buildMultiPassFailedResult(
                 ai,
@@ -1383,6 +1387,8 @@ export class InquiryRunnerService implements InquiryRunner {
             cacheableUserInput?: string;
             providerReuseKey?: string;
             forceMaxOutputCeiling?: boolean;
+            /** Told why the chosen model can't take this request, in the sentence the author reads. */
+            onRefused?: (message: string) => void;
         }
     ): Promise<AIRunPreparedEstimate | null> {
         const effectiveUserInput = this.resolveProviderUserInput(
@@ -1411,7 +1417,10 @@ export class InquiryRunnerService implements InquiryRunner {
                 }))
                 : undefined
         });
-        if (!prepared.ok) return null;
+        if (!prepared.ok) {
+            if (prepared.result.error) options.onRefused?.(prepared.result.error);
+            return null;
+        }
         return prepared.estimate;
     }
 
@@ -1516,8 +1525,11 @@ export class InquiryRunnerService implements InquiryRunner {
         | {
             ok: false;
             reason: string;
+            /** The chosen model can't take this request: what the author reads. */
+            refusal?: string;
         }
     > {
+        let refusal: string | undefined;
         try {
             const preparedEstimate = await this.prepareInquiryRunEstimate(options.aiClient, {
                 task: 'InquiryExecutionPrecheck',
@@ -1536,8 +1548,10 @@ export class InquiryRunnerService implements InquiryRunner {
                 // tier-clamped cap saves nothing (billing is per token
                 // generated) and only truncates large structured findings;
                 // the prepared estimate drives the first pass's output cap.
-                forceMaxOutputCeiling: true
+                forceMaxOutputCeiling: true,
+                onRefused: message => { refusal = message; }
             });
+            if (refusal !== undefined) return { ok: false, reason: refusal, refusal };
             if (!preparedEstimate) {
                 throw new Error('prepareRunEstimate unavailable');
             }
@@ -3418,6 +3432,7 @@ export class InquiryRunnerService implements InquiryRunner {
         if (cached) return cached;
 
         const aiClient = getAIClient(this.plugin);
+        let refusal: string | undefined;
         const prepared = await this.prepareInquiryRunEstimate(aiClient, {
             task: 'InquiryTraceEstimate',
             systemPrompt,
@@ -3431,8 +3446,10 @@ export class InquiryRunnerService implements InquiryRunner {
             evidenceBlocks,
             instructionPrompt,
             cacheableUserInput,
-            providerReuseKey
+            providerReuseKey,
+            onRefused: message => { refusal = message; }
         });
+        if (refusal !== undefined) throw new Error(refusal);
         if (!prepared) {
             throw new Error(t('inquiry.runner.tokenEstimateUnavailable'));
         }

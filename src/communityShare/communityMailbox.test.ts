@@ -554,6 +554,30 @@ describe('Community sync row', () => {
             mailbox.destroy();
         });
 
+        it('keeps Reconnect when the key goes while an earlier check is still on its way', async () => {
+            const removed = new CommunityShareError('computer_removed', 'This computer was removed.');
+            const early = deferred<CommunityMailboxAnswer>();
+            fetchMock.mockReset().mockReturnValueOnce(early.promise);
+            const plugin = connectedPlugin();
+            plugin.settings.communityShare.connection.bookListSyncedAt = new Date().toISOString();
+            const mailbox = new CommunityMailbox(plugin as never);
+            mailbox.subscribe(() => undefined);
+            const reconnect = () => communitySyncRow(mailbox.view().sync!, Date.now()).reconnect;
+            syncMock.mockReset().mockRejectedValue(removed);
+            await mailbox.syncNow();
+            expect(reconnect()).toBe(true);
+            // The check that left with the key ends well, after the key has gone.
+            early.resolve(EMPTY);
+            await new Promise(resolve => setTimeout(resolve));
+            expect(reconnect()).toBe(true);
+            // The next check goes ahead, and still finds no key.
+            fetchMock.mockRejectedValue(removed);
+            mailbox.studioChanged();
+            await vi.waitFor(() => expect(mailbox.view().error).toBe(removed.message));
+            expect(reconnect()).toBe(true);
+            mailbox.destroy();
+        });
+
         describe.each([
             ['as a new connection', (plugin: ReturnType<typeof connectedPlugin>) => { plugin.settings.communityShare.connection.connectionId = 'conn-2'; }],
             // Adding this computer to the vault again changes nothing in the settings: only its key is new.

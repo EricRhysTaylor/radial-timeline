@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { parse, stringify } from 'yaml';
 import type { App, TFile } from 'obsidian';
 import { normalizeFrontmatterKeys } from './frontmatter';
+import { reorderFrontmatterContent } from './yamlManager';
 import { normalizeDefault, planDeprecatedFieldMigration, planFillEmptyValues, runBackdropSynopsisToContextMigration, runBeatDescriptionToPurposeMigration, runYamlBackfill, runYamlFillEmptyValues } from './yamlBackfill';
 
 function makeApp(frontmatterByPath: Record<string, Record<string, unknown>>): App {
@@ -291,6 +292,15 @@ describe('backfill keeps the author\'s YAML', () => {
         expect((await run(content, { fieldsToInsert, mappings })).content).toBe(content);
         const fields = { [name]: 'Redo by Friday', 'Pulse Update': 'Todo' };
         expect(normalizeFrontmatterKeys(fields, mappings)).toEqual({ Status: 'Todo' });
+        // Reordering isn't refused, and keeps both.
+        const reordered = reorderFrontmatterContent(content, ['Class', 'Act', 'Status', 'Pulse Update'], () => false, mappings);
+        expect(reordered).not.toBe(content);
+        expect(parse(reordered.split('---')[1])).toEqual({ Class: 'Scene', [name]: 'Redo by Friday', 'Pulse Update': 'Todo', Act: null });
+    });
+
+    it('still reads a property mapped to Pulse Update whose own field has no other name', () => {
+        const Book = { title: 'Original', author: 'A' };
+        expect(normalizeFrontmatterKeys({ Class: 'BookMeta', Book }, { Book: 'Pulse Update', Class: 'Pulse Update' })).toEqual({ Class: 'BookMeta', Book });
     });
 
     it.each(['Review_Note', 'review-note', 'ReviewNote'])('counts the mapped name as used in another spelling: %s', async name => {

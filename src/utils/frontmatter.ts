@@ -296,7 +296,9 @@ export function findCanonicalAliasConflicts(fm: Record<string, unknown>, customM
     return names.get(key) ?? key;
   };
 
+  const builtInNames = buildFrontmatterKeyMappings();
   for (const key of Object.keys(fm)) {
+    if (names.get(key) === key && isOnlyNamedLikeAField(key, builtInNames, customMappings)) continue;
     const canonicalKey = legacyConflictCanonical(key);
     const keys = seen.get(canonicalKey) ?? [];
     keys.push(key);
@@ -309,6 +311,17 @@ export function findCanonicalAliasConflicts(fm: Record<string, unknown>, customM
 }
 
 const oldStampRank = (value: unknown) => (isPulseStamp(value) ? 2 : isFlagged(value) ? 1 : 0);
+
+/**
+ * Whether a property that keeps its own name is a field in name only: the
+ * author mapped it to another field and gave the field it is named like another
+ * name. Say Status and Pulse Update are named after each other, and Status holds
+ * the author's words: it is not Pulse Update, and must not stand in for Status.
+ */
+function isOnlyNamedLikeAField(key: string, builtInNames: Record<string, string>, mappings: Record<string, string> | undefined): boolean {
+  const field = builtInNames[compact(key)];
+  return field !== undefined && isMappedElsewhere(key, field, mappings) && authorKeyFromMappings(field, mappings) !== field;
+}
 
 /**
  * Each canonical name a note has, with the raw property that holds it. When
@@ -326,9 +339,7 @@ function canonicalKeysOf(fm: Record<string, unknown>, customMappings?: Record<st
   for (const [key, canonical] of names) {
     // An analysis list's name the author mapped, holding their words: no Pulse.
     if (canonical === key && isMappedAnalysisField(key, customMappings)) continue;
-    // Named like one field and mapped to Pulse Update, holding the author's words: it is neither, and must not
-    // stand in for the field it is named like, which has another name in this note.
-    if (canonical === key && builtInNames[compact(key)] && isMappedElsewhere(key, builtInNames[compact(key)], customMappings)) continue;
+    if (canonical === key && isOnlyNamedLikeAField(key, builtInNames, customMappings)) continue;
     if (disputed(key) || (canonical === 'Pulse Update' && key !== pulseKey)) continue;
     const first = found.get(canonical);
     if (first === undefined || (canonical === 'Pulse Last Updated' && oldStampRank(fm[key]) > oldStampRank(fm[first]))) found.set(canonical, key);

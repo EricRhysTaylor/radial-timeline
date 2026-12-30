@@ -11,6 +11,7 @@ import { compareNatural } from './prefixOrder';
 import { getActiveBookExportContext } from './exportContext';
 import { normalizeMatterBodyMode, parseMatterMetaFromFrontmatter, type MatterBodyMode } from './matterMeta';
 import { authoredKeyOf, authorKeyFromMappings, extractFrontmatterObject } from './frontmatter';
+import { applyFrontmatterEdits, frontmatterValues, insertFieldEdits, isBlankFrontmatterValue, readFrontmatterText, replaceValueEdit, yamlKey } from './frontmatterText';
 import { isMappedElsewhere } from './pulseUpdate';
 import { bookChapterContext, groupTimelineChapterMarkersByScenePath, resolveTimelineChapterMarkers, type TimelineChapterMarker } from './timelineChapters';
 import { readPartMarker, resolveTimelinePartMarkers } from './timelineParts';
@@ -1550,6 +1551,34 @@ export function prependWordTitlePage(
   }) + body;
 }
 
+/** A count, as a number or typed as one ("3,412"). Anything else in the property is the author's own text. */
+function isWordCount(value: unknown): boolean {
+  return typeof value === 'number' || (typeof value === 'string' && /^\d[\d,.\s]*$/.test(value.trim()));
+}
+
+/**
+ * The scene note with its new word count, or null when there is nothing to
+ * change. Only the count changes: comments and formatting stay as typed.
+ */
+function withSceneWordCount(content: string, wordCount: number, mappings?: Record<string, string>): string | null {
+  const text = readFrontmatterText(content);
+  if (!text) return null;
+  const fm = frontmatterValues(text);
+  const rawClass = fm['Class'] ?? fm['class'];
+  const classValue = typeof rawClass === 'string' ? rawClass.trim().toLowerCase() : '';
+  // Only scene notes should receive word-count writes.
+  if (classValue && classValue !== 'scene') return null;
+
+  const key = authoredKeyOf(fm, 'Words', mappings) ?? authorKeyFromMappings('Words', mappings);
+  // The author uses this name for another field, so it holds their words.
+  if (isMappedElsewhere(key, 'Words', mappings)) return null;
+
+  const field = text.fields.find(item => item.key === key);
+  if (!field) return applyFrontmatterEdits(text, insertFieldEdits(text, [{ key, lines: `${yamlKey(key)}: ${wordCount}` }]));
+  if (field.value === wordCount || !(isBlankFrontmatterValue(field.value) || isWordCount(field.value))) return null;
+  return applyFrontmatterEdits(text, [replaceValueEdit(text, field, String(wordCount))]);
+}
+
 /**
  * Update the Words field in scene YAML frontmatter for each processed scene
  * @param app - Obsidian App instance
@@ -1564,7 +1593,7 @@ export async function updateSceneWordCounts(
   scenes: SceneContent[],
   mappings?: Record<string, string>
 ): Promise<number> {
-  // Returning normally would let Obsidian serialize unchanged YAML.
+  // Returning normally would let Obsidian save an unchanged note.
   const skipWrite = Symbol('skip word count');
   let updatedCount = 0;
   const scenesByPath = new Map<string, SceneContent>();
@@ -1579,27 +1608,16 @@ export async function updateSceneWordCounts(
     if (!file) continue;
 
     try {
-      let didUpdate = false;
-      await app.fileManager.processFrontMatter(file, (fm) => {
-        const fmObj = fm as Record<string, unknown>;
-        const rawClass = fmObj['Class'] ?? fmObj['class'];
-        const classValue = typeof rawClass === 'string' ? rawClass.trim().toLowerCase() : '';
-        const wordsKey = authoredKeyOf(fmObj, 'Words', mappings) ?? authorKeyFromMappings('Words', mappings);
-
-        // Only scene notes should receive word-count writes.
-        if (classValue && classValue !== 'scene') throw skipWrite;
-        // The author uses this name for another field, so it holds their words.
-        if (isMappedElsewhere(wordsKey, 'Words', mappings)) throw skipWrite;
-
-        const scene = hasPathMetadata
-          ? scenesByPath.get(file.path)
-          : scenes[i];
-        if (!scene || fmObj[wordsKey] === scene.wordCount) throw skipWrite;
-
-        fmObj[wordsKey] = scene.wordCount;
-        didUpdate = true;
+      const scene = hasPathMetadata
+        ? scenesByPath.get(file.path)
+        : scenes[i];
+      if (!scene) continue;
+      await app.vault.process(file, content => {
+        const updated = withSceneWordCount(content, scene.wordCount, mappings);
+        if (updated === null) throw skipWrite;
+        return updated;
       });
-      if (didUpdate) updatedCount++;
+      updatedCount++;
     } catch (error) {
       if (error === skipWrite) continue;
       console.error(`[updateSceneWordCounts] Error updating ${file.path}:`, error);

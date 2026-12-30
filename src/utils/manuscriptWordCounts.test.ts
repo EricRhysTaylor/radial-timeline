@@ -2,18 +2,40 @@ import { makeFile } from '../../tests/helpers/obsidianFixtures';
 import { describe, expect, it } from 'vitest';
 import type { App, TFile } from 'obsidian';
 import { updateSceneWordCounts } from './manuscript';
+import { frontmatterValues, readFrontmatterText } from './frontmatterText';
 
 function makeApp(frontmatterByPath: Record<string, Record<string, unknown>>, writes: string[] = []): App {
     return {
-        fileManager: {
-            processFrontMatter: async (file: TFile, cb: (fm: Record<string, unknown>) => void) => {
-                const fm = frontmatterByPath[file.path] ?? {};
-                frontmatterByPath[file.path] = fm;
-                cb(fm);
+        vault: {
+            process: async (file: TFile, change: (content: string) => string) => {
+                const lines = Object.entries(frontmatterByPath[file.path] ?? {}).map(([key, value]) => `${key}: ${String(value)}\n`);
+                const text = readFrontmatterText(change(`---\n${lines.join('')}---\nProse.\n`));
+                frontmatterByPath[file.path] = text ? frontmatterValues(text) : {};
                 writes.push(file.path);
             }
         }
     } as unknown as App;
+}
+
+/** One scene note as text: what it holds after an export counts 22 words in it. */
+async function noteAfter(content: string, mappings?: Record<string, string>): Promise<string> {
+    let note = content;
+    const file = makeFile('Story/1 Scene.md');
+    const app = {
+        vault: { process: async (_file: TFile, change: (text: string) => string) => { note = change(note); } },
+        // Obsidian's own property writer drops comments, as this one does.
+        fileManager: {
+            processFrontMatter: async (_file: TFile, change: (fm: Record<string, unknown>) => void) => {
+                const text = readFrontmatterText(note);
+                if (!text) return;
+                const values = frontmatterValues(text);
+                change(values);
+                note = text.open + Object.entries(values).map(([key, value]) => `${key}: ${String(value)}\n`).join('') + text.tail;
+            },
+        },
+    } as unknown as App;
+    await updateSceneWordCounts(app, [file], [{ title: 'scene', bodyText: '', wordCount: 22 }], mappings);
+    return note;
 }
 
 describe('updateSceneWordCounts', () => {
@@ -128,5 +150,23 @@ describe('updateSceneWordCounts', () => {
         const mapped: Record<string, Record<string, unknown>> = { [file.path]: { Class: 'Scene', Words: 'She opens the letter.', Count: 5 } };
         expect(await updateSceneWordCounts(makeApp(mapped), [file], scene, { Words: 'Synopsis', Count: 'Words' })).toBe(1);
         expect(mapped[file.path]).toEqual({ Class: 'Scene', Words: 'She opens the letter.', Count: 22 });
+    });
+
+    it('changes only the count and keeps every comment in the properties', async () => {
+        const note = '---\nClass: Scene\n# ask Ana about the letter\nWords: 5 # last count\nSynopsis: "Kept, as typed"\n---\nProse.\n';
+        expect(await noteAfter(note)).toBe(note.replace('Words: 5', 'Words: 22'));
+        const without = '---\nClass: Scene\n# ask Ana about the letter\nSynopsis: Kept\n---\nProse.\n';
+        expect(await noteAfter(without)).toBe(without.replace('Kept\n', 'Kept\nWords: 22\n'));
+    });
+
+    it.each(['She opens the letter.', '12 letters arrive', '[letter, storm]', 'true', '|\n  She opens\n  the letter.'])('leaves the author\'s own text in Words, even with no mapping (%s)', async words => {
+        const note = `---\nClass: Scene\nWords: ${words}\n---\nProse.\n`;
+        expect(await noteAfter(note)).toBe(note);
+        const mapped = note.replace('Words:', 'Count:');
+        expect(await noteAfter(mapped, { Count: 'Words' })).toBe(mapped);
+    });
+
+    it.each(['', '"5"', '3,412', '0'])('updates an empty or number count (%s)', async words => {
+        expect(await noteAfter(`---\nClass: Scene\nWords: ${words}\n---\nProse.\n`)).toBe('---\nClass: Scene\nWords: 22\n---\nProse.\n');
     });
 });

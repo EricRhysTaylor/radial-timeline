@@ -215,6 +215,34 @@ describe('the Words switch on a tablet', () => {
         expect(second.modal['exportWordCounts']).toBe(false);
     });
 
+    it('keeps the controls locked until the saved choices are in, even when loading fails', async () => {
+        const { modal } = await openOnTablet({ a: true });
+        const controls = { inert: false };
+        let finish = () => {};
+        const locked: boolean[] = [];
+        const restore = modal['restoreLastUsedTemplate'].bind(modal);
+        Object.assign(modal, {
+            controlsEl: controls,
+            loadSubplots: vi.fn(),
+            loadScenesForOrder: () => new Promise<void>(done => { finish = done; }),
+            restoreLastUsedTemplate: async () => {
+                Object.assign(modal, { loadScenesForOrder: vi.fn() });
+                await restore();
+                locked.push(controls.inert);
+            },
+        });
+        const loading = modal['loadSavedChoices']();
+        await Promise.resolve();
+        expect(controls.inert).toBe(true);
+        finish();
+        await loading;
+        expect(locked).toEqual([true]);
+        expect(controls.inert).toBe(false);
+        Object.assign(modal, { loadSubplots: () => Promise.reject(new Error('unreadable')) });
+        await expect(modal['loadSavedChoices']()).rejects.toThrow('unreadable');
+        expect(controls.inert).toBe(false);
+    });
+
     it('keeps the choice and the switch together after a single file and back to the book', async () => {
         const { modal, toggle, openBook, layOut } = await openOnTablet({ a: true });
         Object.assign(modal, { source: { kind: 'file', path: 'Note.md', paths: ['Note.md'], title: 'Note', author: '' } });

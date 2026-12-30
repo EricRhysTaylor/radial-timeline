@@ -665,13 +665,23 @@ export class ManuscriptOptionsModal extends Modal {
         ];
         const metadataRef = this.app.metadataCache.on('changed', onSourceChange);
         this.detachProofEvents = () => { refs.forEach(ref => this.app.vault.offref(ref)); this.app.metadataCache.offref(metadataRef); };
-        await this.loadSubplots();
-        if (this.proofClosed) return;
-        await this.loadScenesForOrder();
-        if (this.proofClosed) return;
-        if (this.publishStart) { this.followBookWordCounts(); this.syncExportUi(); }
-        else await this.restoreLastUsedTemplate();
-        if (this.initialFilePath) await this.chooseSource('file', this.initialFilePath);
+        await this.loadSavedChoices();
+    }
+
+    /** The controls wait for the saved choices, which would undo a change made before them. */
+    private async loadSavedChoices(): Promise<void> {
+        if (this.controlsEl) this.controlsEl.inert = true;
+        try {
+            await this.loadSubplots();
+            if (this.proofClosed) return;
+            await this.loadScenesForOrder();
+            if (this.proofClosed) return;
+            if (this.publishStart) { this.followBookWordCounts(); this.syncExportUi(); }
+            else await this.restoreLastUsedTemplate();
+            if (this.initialFilePath) await this.chooseSource('file', this.initialFilePath);
+        } finally {
+            if (this.controlsEl) this.controlsEl.inert = false;
+        }
     }
 
     onClose(): void {

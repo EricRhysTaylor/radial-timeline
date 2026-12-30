@@ -11,7 +11,7 @@ import { clearKeyRefusedHere, recordKeyRefusedHere, warnIfCommunityNotConnectedH
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { deleteSecret, getSecret, isSecretStorageAvailable, setSecret } from '../ai/credentials/secretStorage';
-import { COMMUNITY_UUID_RE, canShareAprToCommunity, canShareSceneText, canShareTimelineToCommunity, deriveCommunityShareMode, expectsBookListSync, modeIncludesActivity, hasActiveCommunityConnection, hasCommunityConnection, normalizeCommunityShareSettings, timelineShareFor } from './communityShareSettings';
+import { COMMUNITY_UUID_RE, canShareAprToCommunity, canShareSceneText, canShareTimelineToCommunity, deriveCommunityShareMode, expectsBookListSync, modeIncludesActivity, hasActiveCommunityConnection, hasCommunityConnection, isCommunityVaultId, normalizeCommunityShareSettings, timelineShareFor } from './communityShareSettings';
 import { buildTimelineSharePayload, hasAmbiguousSceneIdHolders, sceneIdHolders, timelinePayloadFingerprint } from './timelineSharePayload';
 import type { SceneTextProblem } from './sceneReleaseText';
 import { readBookSharingState, readServerDisconnect, readVaultSharingState, type BookSharingState, type VaultSharingState } from './sharingState';
@@ -46,6 +46,8 @@ import type { SessionFeedPost } from '../services/WritingSessionLog';
 const FUNCTIONS_BASE_URL = 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/functions/v1';
 const INSTALLATION_SECRET_ID = 'rt.community-share.installation-id';
 const CONNECTION_SECRET_ID = 'rt.community-share.connection-secret';
+/** This computer's copy of the vault's ID (settings.vaultId). See vaultIdToSend. */
+const VAULT_ID_SECRET_ID = 'rt.community-share.vault-id';
 
 export interface ActivationConfirmSuccess {
     connection_id: string;
@@ -426,6 +428,34 @@ async function getOrCreateInstallationId(plugin: RadialTimelinePlugin): Promise<
         throw new CommunityShareError('secret_storage_unavailable', t('ui.communityShareClient.secretStorageUnavailable'));
     }
     return next;
+}
+
+/**
+ * The vault's ID, sent with its writing days so Community counts them once.
+ * The settings decide: Sync gives the vault's computers the same ones. This
+ * computer keeps a copy, for two cases:
+ * - the settings were lost or started again: the vault gets its ID back;
+ * - two computers each made an ID before their settings met: the one whose ID
+ *   the settings don't hold names it once more as `former`, and Community puts
+ *   what was sent under it together with the rest.
+ */
+async function vaultIdToSend(plugin: RadialTimelinePlugin): Promise<{ id: string; former?: string }> {
+    const copy = await getSecret(plugin.app, VAULT_ID_SECRET_ID);
+    const kept = isCommunityVaultId(copy) ? copy : undefined;
+    const inSettings = normalizeCommunityShareSettings(plugin.settings.communityShare).vaultId;
+    if (inSettings) return { id: inSettings, former: kept === inSettings ? undefined : kept };
+
+    const id = kept ?? `rtv_${randomBase64Url(24)}`;
+    commitCommunityShare(plugin, live => ({ ...live, vaultId: id }));
+    if (!kept) await keepVaultId(plugin, id);
+    await plugin.saveSettings();
+    return { id };
+}
+
+async function keepVaultId(plugin: RadialTimelinePlugin, id: string): Promise<void> {
+    if (!await setSecret(plugin.app, VAULT_ID_SECRET_ID, id)) {
+        console.warn('Community Share: this computer could not keep its copy of the vault\'s ID.');
+    }
 }
 
 async function cleanupUnstoredConnection(plugin: RadialTimelinePlugin, connectionId: string, currentSecret: string): Promise<void> {
@@ -1787,7 +1817,9 @@ export async function syncCommunityDailyIfEligible(plugin: RadialTimelinePlugin)
         const currentSecret = await getSecret(plugin.app, current.connection.secretId);
         if (!currentSecret) return;
 
-        const backfillDue = isDailyBackfillDue(current);
+        const vault = await vaultIdToSend(plugin);
+        // An ID this vault gave up: every day sent under it is sent again, not the last two weeks only.
+        const backfillDue = isDailyBackfillDue(current) || vault.former !== undefined;
         // Resolves to what was delivered (null when nothing was sent).
         const sendDays = async (windowDays: number): Promise<{ wordsIncluded: boolean } | null> => {
             const days = await buildCommunityDailyEntries(plugin, windowDays);
@@ -1807,6 +1839,8 @@ export async function syncCommunityDailyIfEligible(plugin: RadialTimelinePlugin)
                 {
                     connection_id: current.connection.connectionId,
                     current_secret: currentSecret,
+                    vault_id: vault.id,
+                    ...(vault.former ? { former_vault_id: vault.former } : {}),
                     days,
                     hour_mode_mix: hourModeMix
                 },
@@ -1838,6 +1872,7 @@ export async function syncCommunityDailyIfEligible(plugin: RadialTimelinePlugin)
         }
         const sentConnectionId = current.connection.connectionId;
         const sentProfileId = current.connection.profileId;
+        if (backfill && vault.former) await keepVaultId(plugin, vault.id);
         if (!backfill || !sentProfileId) return;
         // The response confirms delivery to the connection the request was
         // sent over. If a reconnect/activation replaced it while the request

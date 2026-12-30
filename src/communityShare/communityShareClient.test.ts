@@ -1668,6 +1668,7 @@ describe('Community Share activation client', () => {
         settings.tier = 4;
         settings.audience = 'public';
         settings.scheduledPublishEnabled = true;
+        settings.vaultId = `rtv_${'v'.repeat(32)}`;
         settings.connection = {
             status: 'connected',
             connectionId: 'conn-1',
@@ -2559,6 +2560,7 @@ describe('Community daily season backfill', () => {
         settings.scheduledPublishEnabled = true;
         settings.fieldPolicy['activity.words_added'] = options.wordsOn !== false;
         settings.dailyBackfill = options.backfill;
+        settings.vaultId = `rtv_${'v'.repeat(32)}`;
         settings.connection = {
             status: 'connected',
             connectionId: 'conn-1',
@@ -2588,6 +2590,67 @@ describe('Community daily season backfill', () => {
     function sentDays(mock: { mock: { calls: unknown[][] } }): Array<Array<Record<string, unknown>>> {
         return mock.mock.calls.map(call => (JSON.parse((call[0] as { body: string }).body) as { days: Array<Record<string, unknown>> }).days);
     }
+
+    describe('the vault\'s own ID', () => {
+        const COPY = 'rt-community-share-vault-id';
+        const ID_A = `rtv_${'a'.repeat(32)}`;
+        const ID_B = `rtv_${'B'.repeat(32)}`;
+        type SentIds = { vault_id?: string; former_vault_id?: string; days: unknown[] };
+        function arm(vaultId?: string, copy?: string) {
+            const harness = armDailySync({ backfill: CONFIRMED_CONN_1 });
+            harness.plugin.settings.communityShare.vaultId = vaultId;
+            if (copy) harness.secrets.set(COPY, copy);
+            const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({ status: 200, text: JSON.stringify({ ok: true }) } as never);
+            return { ...harness, request, sent: () => request.mock.calls.map(call => JSON.parse((call[0] as { body: string }).body) as SentIds) };
+        }
+
+        it('is made once, saved in the settings, and sent every time', async () => {
+            const { plugin, secrets, sent } = arm();
+            await syncCommunityDailyIfEligible(plugin as never);
+            await syncCommunityDailyIfEligible(plugin as never);
+            const id = plugin.settings.communityShare.vaultId;
+            expect(id).toMatch(/^rtv_[A-Za-z0-9_-]{32}$/);
+            expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+            expect(secrets.get(COPY)).toBe(id);
+            expect(sent().map(body => [body.vault_id, body.former_vault_id])).toEqual([[id, undefined], [id, undefined]]);
+        });
+
+        it('comes from the settings on a computer that has never sent', async () => {
+            const { plugin, sent } = arm(ID_A);
+            await syncCommunityDailyIfEligible(plugin as never);
+            expect(sent()[0]).toMatchObject({ vault_id: ID_A });
+            expect(plugin.saveSettings).not.toHaveBeenCalled();
+        });
+
+        it('comes back after the settings were lost', async () => {
+            const { plugin, sent } = arm(undefined, ID_A);
+            await syncCommunityDailyIfEligible(plugin as never);
+            expect(plugin.settings.communityShare.vaultId).toBe(ID_A);
+            expect(sent()[0]).toMatchObject({ vault_id: ID_A });
+        });
+
+        it('settles on the one in the settings, naming the other until Community has the whole season', async () => {
+            const { plugin, secrets, request, sent } = arm(ID_A, ID_B);
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+            request.mockResolvedValueOnce({ status: 503, text: JSON.stringify({ error: { code: 'unavailable', message: 'Try later.' } }) } as never);
+            await syncCommunityDailyIfEligible(plugin as never);
+            expect(secrets.get(COPY)).toBe(ID_B);
+            await syncCommunityDailyIfEligible(plugin as never);
+            expect(secrets.get(COPY)).toBe(ID_A);
+            await syncCommunityDailyIfEligible(plugin as never);
+            expect(sent().map(body => [body.vault_id, body.former_vault_id, body.days.length])).toEqual([[ID_A, ID_B, 84], [ID_A, ID_B, 84], [ID_A, undefined, 14]]);
+            warn.mockRestore();
+        });
+
+        it('stays through a disconnect, and anything else in its place is dropped', async () => {
+            const { plugin } = arm(ID_A);
+            vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({ status: 200, text: JSON.stringify({ ok: true, status: 'disconnected' }) } as never);
+            await disconnectCommunityShare(plugin as never);
+            expect(plugin.settings.communityShare.connection.status).toBe('disconnected');
+            expect(plugin.settings.communityShare.vaultId).toBe(ID_A);
+            expect(normalizeCommunityShareSettings({ vaultId: 'My Novel' }).vaultId).toBeUndefined();
+        });
+    });
 
     it('sends the 84-day backfill on the first sync, records the marker, then resumes 14-day syncs', async () => {
         const { plugin } = armDailySync();
@@ -3027,6 +3090,7 @@ describe('One vault on several computers', () => {
         settings.tier = 4;
         settings.audience = 'public';
         settings.scheduledPublishEnabled = true;
+        settings.vaultId = `rtv_${'v'.repeat(32)}`;
         settings.connection = {
             status: 'connected',
             connectionId: 'conn-1',

@@ -216,7 +216,11 @@ Posture:
   opt-in per campaign and defaults off.
 - **Level 3** adds writing-activity summaries: a daily aggregate feed
   (writing days, rounded minutes and word totals, coarse mode mix) and the
-  **Working Clock** rollup described below.
+  **Working Clock** rollup described below. It also sends this vault's own
+  random ID (`rtv_…`), made by the plugin, so Community counts a vault's days
+  once when it is connected again or used on several computers. The ID says
+  nothing about the vault, its name or its files, and Community keeps only a
+  fingerprint of it.
 - **Level 4** adds the text of each scene you send when Community asks for
   it, as described above. It sends the same profile and activity as Level 3.
 - **Author-controlled teardown.** Pause, take offline, delete shared data,

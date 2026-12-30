@@ -1214,6 +1214,13 @@ export interface CommunityShareSettings {
     fieldPolicy: CommunityShareFieldPolicy;
     redactionPolicy: Record<string, boolean>;
     connection: CommunityShareConnectionSettings;
+    /**
+     * This vault's own ID on Community: random, made with the first writing
+     * days it sends, and kept through every disconnect and reconnect. It is
+     * in the settings so that Sync gives it to the vault's other computers.
+     * Community counts a vault's days once by it.
+     */
+    vaultId?: string;
     preview: CommunitySharePreviewState;
     publishHistory: CommunitySharePublishHistoryEntry[];
     lastError?: string;

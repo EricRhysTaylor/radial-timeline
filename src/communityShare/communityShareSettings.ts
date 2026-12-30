@@ -263,6 +263,11 @@ function coerceAudience(value: unknown): CommunityShareAudience {
         : 'private_draft';
 }
 
+/** A vault's ID as this plugin makes it; anything else in the settings is not one. */
+export function isCommunityVaultId(value: unknown): value is string {
+    return typeof value === 'string' && /^rtv_[A-Za-z0-9_-]{32}$/.test(value);
+}
+
 function normalizeDailyBackfill(value: unknown): CommunityDailyBackfillRecord | undefined {
     if (!value || typeof value !== 'object') return undefined;
     const record = value as Partial<CommunityDailyBackfillRecord>;
@@ -524,6 +529,7 @@ export function normalizeCommunityShareSettings(raw?: Partial<CommunityShareSett
             secretId: connection.secretId,
             ...normalizeBookListSync(connection)
         },
+        vaultId: isCommunityVaultId(input?.vaultId) ? input.vaultId : undefined,
         preview: {
             status: preview.status ?? 'not_generated',
             generatedAt: preview.generatedAt,

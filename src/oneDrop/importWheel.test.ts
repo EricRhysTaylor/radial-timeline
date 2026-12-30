@@ -15,7 +15,7 @@ const doc = { documentElement: {}, body: {}, defaultView: { getComputedStyle: ()
 const scene = (number: number, act: number, subplots: string[]) => ({ id: number - 1, number, title: `Scene ${number}`, synopsis: '', act, subplots, chapter: '', words: 1 });
 const book: DraftBook = {
     scenes: [scene(1, 1, ['Main Plot']), scene(2, 2, ['Main Plot', 'Courtship']), scene(3, 3, ['Main Plot'])],
-    proposals: [], subplots: [{ name: 'Main Plot', scenes: 3 }, { name: 'Courtship', scenes: 1 }], words: 3, actCount: 3, highestSourceAct: 0,
+    proposals: [], subplots: [{ name: 'Main Plot', scenes: 3 }, { name: 'Courtship', scenes: 1 }], words: 3, actCount: 3, fileActCount: 3, namesActs: false, canRestoreActs: false, spread: 'length',
 };
 
 function draw(settings: typeof DEFAULT_SETTINGS, items: ReturnType<typeof timelineItems>): string {

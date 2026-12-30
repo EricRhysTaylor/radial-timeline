@@ -6,7 +6,7 @@ import { OnboardingService } from '../onboarding/OnboardingService';
 import type RadialTimelinePlugin from '../main';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import {
-    addSubplot, draftBook, editScene, EditHistory, moveScene, setActCount, setSubplotColumn, startingEdits, startNextActAt, subplotColumn, toggleSubplot,
+    addSubplot, draftBook, editScene, EditHistory, moveScene, restoreActs, setColumnTarget, setSubplotColumn, spreadOver, startingEdits, startNextActAt, subplotColumn, toggleSubplot,
     type ImportEdits, type Propose,
 } from './importDraft';
 
@@ -16,16 +16,16 @@ const book = (model: ManuscriptModel, edits: ImportEdits) => draftBook(model, ed
 
 const TITLES = ['Bingley Arrives', 'First Ball', 'Refusal', 'Pemberley', 'The Letter', 'Happy Marriages'];
 
-async function read(outline = true): Promise<{ model: ManuscriptModel; edits: ImportEdits }> {
+async function read(outline = true, acts?: number[]): Promise<{ model: ManuscriptModel; edits: ImportEdits }> {
     const result = await ingestScrivenerFolder({
-        listSceneFiles: () => Promise.resolve(TITLES.map((title, i) => ({ path: `Draft/${i + 1} ${title}.txt`, fileName: `${i + 1} ${title}.txt`, content: 'one two three' }))),
+        listSceneFiles: () => Promise.resolve(TITLES.map((title, i) => ({ path: `Draft/${acts ? `ACT ${acts[i]}/` : ''}${i + 1} ${title}.txt`, fileName: `${i + 1} ${title}.txt`, content: 'one two three' }))),
         readSidecar: () => Promise.resolve(outline ? {
             name: 'Outline.csv',
             text: ['Title,Synopsis,Keywords,Setting', ...TITLES.map((title, i) => `${title},About ${title},${i % 2 ? 'Courtship' : 'Main Plot'},${i < 3 ? 'Hertfordshire' : 'Derbyshire'}`)].join('\n'),
         } : null),
     }, 'Draft');
     if (result.kind !== 'ok') throw new Error(result.kind);
-    return { model: result.model, edits: startingEdits(result.model, { title: 'Pride and Prejudice', actCount: 3, mapping: proposeScrivenerAutomap(result.model.customFields) }) };
+    return { model: result.model, edits: startingEdits(result.model, { title: 'Pride and Prejudice', mapping: proposeScrivenerAutomap(result.model.customFields) }) };
 }
 
 describe('the import draft', () => {
@@ -77,12 +77,66 @@ describe('the import draft', () => {
         expect(book(model, next).scenes.map(scene => scene.act)).toEqual([1, 2, 2, 2, 3, 3]);
     });
 
-    it('divides the book again for a new number of acts', async () => {
+    const actsOf = (model: ManuscriptModel, edits: ImportEdits) => book(model, edits).scenes.map(scene => scene.act);
+
+    it('divides the book again for a new number of acts, and one Undo step brings the old acts back', async () => {
         const { model, edits } = await read(false);
-        const byHand = startNextActAt(edits, book(model, edits), book(model, edits).scenes[1]);
-        const six = book(model, setActCount(byHand, 6));
-        expect(six.actCount).toBe(6);
-        expect(six.scenes.map(scene => scene.act)).toEqual([1, 2, 3, 4, 5, 6]);
+        const byHand = startNextActAt(edits, book(model, edits), book(model, edits).scenes[3]);
+        expect(book(model, byHand).spread).toBeNull();
+        const history = new EditHistory(byHand);
+        history.commit(spreadOver(byHand, book(model, byHand), 6, 'length'));
+        expect(actsOf(model, history.current)).toEqual([1, 2, 3, 4, 5, 6]);
+        expect(book(model, history.current)).toMatchObject({ actCount: 6, spread: 'length' });
+        history.undo();
+        expect(actsOf(model, history.current)).toEqual([1, 1, 2, 3, 3, 3]);
+    });
+
+    it('leaves the acts where they are when a chapter starts later', async () => {
+        const { model, edits } = await read(false);
+        const five = spreadOver(edits, book(model, edits), 5, 'scenes');
+        const before = actsOf(model, five);
+        expect(actsOf(model, [1, 2, 3, 5].reduce((next, id) => editScene(next, id, { chapter: `Chapter ${id}` }), five))).toEqual(before);
+    });
+
+    it('keeps the acts the file names, all five of them, until the author picks a number', async () => {
+        const { model, edits } = await read(false, [1, 1, 2, 3, 4, 5]);
+        const start = book(model, edits);
+        expect(actsOf(model, edits)).toEqual([1, 1, 2, 3, 4, 5]);
+        expect(start).toMatchObject({ actCount: 5, fileActCount: 5, namesActs: true, canRestoreActs: false });
+        const three = spreadOver(edits, start, 3, 'length');
+        expect(actsOf(model, three)).toEqual([1, 1, 2, 2, 3, 3]);
+        expect(book(model, three).canRestoreActs).toBe(true);
+        const back = book(model, restoreActs(three));
+        expect(back.scenes.map(scene => scene.act)).toEqual([1, 1, 2, 3, 4, 5]);
+        expect(back).toMatchObject({ actCount: 5, canRestoreActs: false });
+    });
+
+    it('brings a scene moved into another act back to the act its file names', async () => {
+        const { model, edits } = await read(false, [1, 1, 2, 2, 3, 3]);
+        let moved = edits;
+        for (let step = 0; step < 2; step++) {
+            const now = book(model, moved);
+            moved = moveScene(moved, now, now.scenes[1 + step], 1) ?? moved;
+            if (step === 0) moved = moveScene(moved, book(model, moved), book(model, moved).scenes[1], 1) ?? moved;
+        }
+        expect(book(model, moved).scenes.find(scene => scene.id === 1)).toMatchObject({ act: 2, number: 4 });
+        const back = book(model, restoreActs(moved));
+        expect(back.scenes.map(scene => [scene.id, scene.act])).toEqual([[0, 1], [1, 1], [2, 2], [3, 2], [4, 3], [5, 3]]);
+    });
+
+    it('numbers the acts by the new order after a scene has moved', async () => {
+        const { model, edits } = await read(false);
+        const swapped = moveScene(edits, book(model, edits), book(model, edits).scenes[0], 1);
+        if (!swapped) throw new Error('did not move');
+        const six = book(model, spreadOver(swapped, book(model, swapped), 6, 'length'));
+        expect(six.scenes.map(scene => [scene.id, scene.act])).toEqual([[1, 1], [0, 2], [2, 3], [3, 4], [4, 5], [5, 6]]);
+    });
+
+    it('takes acts from a column once the author points it at Act', async () => {
+        const { model, edits } = await read();
+        const setting = model.customFields.find(field => field.includes('Setting')) ?? '';
+        const four = spreadOver(edits, book(model, edits), 4, 'length');
+        expect(book(model, setColumnTarget(four, setting, { target: 'rt-key', key: 'Act' })).actCount).toBe(3);
     });
 
     it('takes subplots from one column, and keeps the one it replaces under its own name', async () => {

@@ -249,6 +249,8 @@ body:not(.is-mobile) .workspace-leaf-content[data-type="radial-timeline-one-drop
 .ert-one-drop__acts,
 .ert-one-drop__sectionhead { justify-content: space-between; }
 
+.ert-one-drop__acts { flex-wrap: wrap; }
+
 .ert-one-drop__from { min-width: 0; }
 
 .ert-one-drop__from .dropdown {
@@ -276,6 +278,8 @@ body:not(.is-mobile) .workspace-leaf-content[data-type="radial-timeline-one-drop
   color: var(--text-normal);
   font-weight: var(--font-bold);
 }
+
+.ert-one-drop button.ert-one-drop__segment:disabled { opacity: 0.35; }
 
 .ert-one-drop__subplots {
   display: grid;
@@ -330,10 +334,53 @@ body:not(.is-mobile) .workspace-leaf-content[data-type="radial-timeline-one-drop
 .ert-one-drop__fold .ert-onb-map { margin-top: var(--ert-gap-sm); }
 
 .ert-one-drop__act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ert-gap-xs) var(--ert-gap-tight);
   margin-top: var(--ert-gap-sm);
-  padding-bottom: var(--ert-gap-xs);
+  padding: var(--ert-gap-xs) 0;
   border-bottom: 1px solid var(--background-modifier-border);
   font-weight: var(--font-semibold);
+}
+
+.ert-one-drop button.ert-one-drop__act {
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  text-align: start;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.ert-one-drop button.ert-one-drop__act:hover { background: var(--background-modifier-hover); }
+
+.ert-one-drop__act-size {
+  margin-inline-start: auto;
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+  color: var(--text-muted);
+}
+
+.ert-one-drop__chevron {
+  display: flex;
+  color: var(--text-muted);
+}
+
+.ert-one-drop__act[aria-expanded="true"] .ert-one-drop__chevron { transform: rotate(90deg); }
+
+.ert-one-drop__strip {
+  display: flex;
+  flex-basis: 100%;
+  height: 10px;
+}
+
+/* The gap after a scene is part of its bar, so it narrows with the bar and a long act keeps its colors. */
+.ert-one-drop__bar-scene {
+  flex: var(--ert-one-drop-share) 0 0;
+  min-width: 0;
+  background: linear-gradient(to right, var(--ert-one-drop-color) calc(100% - min(1px, 25%)), transparent 0);
 }
 
 .ert-one-drop__scene { border-radius: var(--radius-s); }

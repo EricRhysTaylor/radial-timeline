@@ -12,8 +12,10 @@ import { applyMetadataMappingToModel, type ScrivenerFieldTarget } from '../onboa
 import { flattenScenes, type ManuscriptModel } from '../onboarding/adapters/manuscriptModel';
 import type { SceneProposal, StructureOnlyImport } from '../onboarding/OnboardingService';
 import type { Stage } from '../utils/constants';
+import { resolveImportActs } from '../onboarding/extraction';
 import { DEFAULT_MAIN_PLOT_NAME } from '../utils/mainPlot';
 import { countWords } from '../utils/text';
+import { spreadActs, SPREADS, type Spread } from './spreadActs';
 
 /** What the author changed on one scene; an absent property is as the files had it. */
 interface SceneEdit {
@@ -28,7 +30,10 @@ interface SceneEdit {
 export interface ImportEdits {
     title: string;
     stage: Stage;
-    actCount: number;
+    /** Null until the author picks a number: the book has the acts its files name, or the vault's number. */
+    actCount: number | null;
+    /** How scenes spread when the number of acts changes. */
+    spread: Spread;
     mapping: Record<string, ScrivenerFieldTarget>;
     /** Scenes in reading order, each by its place in the files. */
     order: number[];
@@ -59,18 +64,24 @@ export interface DraftBook {
     subplots: Array<{ name: string; scenes: number }>;
     words: number;
     actCount: number;
-    /** The highest act the files name (0 when they name none). */
-    highestSourceAct: number;
+    /** The number of acts the book came with. */
+    fileActCount: number;
+    /** The files say which act their scenes are in. */
+    namesActs: boolean;
+    /** They do, and the book no longer follows them. */
+    canRestoreActs: boolean;
+    /** How the scenes are spread now; null when an act start was set by hand or by the files. */
+    spread: Spread | null;
 }
 
-export type Propose = (model: ManuscriptModel, options: { publishStage: Stage; actCount: number }) => StructureOnlyImport;
+export type Propose = (model: ManuscriptModel, options: { publishStage: Stage }) => StructureOnlyImport;
 
 const textOf = (value: unknown): string => typeof value === 'string' ? value : '';
 const namesOf = (value: unknown): string[] => Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : [];
 
-export function startingEdits(model: ManuscriptModel, start: Pick<ImportEdits, 'title' | 'actCount' | 'mapping'>): ImportEdits {
+export function startingEdits(model: ManuscriptModel, start: Pick<ImportEdits, 'title' | 'mapping'>): ImportEdits {
     return {
-        ...start, stage: 'Zero', order: flattenScenes(model).map((_, id) => id), scenes: {}, addedSubplots: [],
+        ...start, stage: 'Zero', actCount: null, spread: 'length', order: flattenScenes(model).map((_, id) => id), scenes: {}, addedSubplots: [],
         createCharacterNotes: false, createPlaceNotes: false,
     };
 }
@@ -85,11 +96,24 @@ function wordsOf(model: ManuscriptModel): number[] {
 
 /** The book the import would make now. */
 export function draftBook(model: ManuscriptModel, edits: ImportEdits, propose: Propose): DraftBook {
-    const base = propose(applyMetadataMappingToModel(model, edits.mapping), { publishStage: edits.stage, actCount: edits.actCount });
+    const mapped = applyMetadataMappingToModel(model, edits.mapping);
+    const base = propose(mapped, { publishStage: edits.stage });
     const words = wordsOf(model);
+    const fileActCount = Math.max(base.actCount, base.highestSourceAct);
+    const actCount = edits.actCount ?? fileActCount; // SAFE: no number picked yet, so the book keeps the one it came with
+    const named = resolveImportActs(flattenScenes(mapped), fileActCount);
+    let fileActs = named.acts;
+    if (named.source === 'position') {
+        const spread = spreadActs(edits.order.map(id => ({ words: words[id], chapter: textOf(base.proposals[id].frontmatter?.Chapter) })), fileActCount, 'length');
+        fileActs = named.acts.map((_, id) => spread[edits.order.indexOf(id)]);
+    }
+    // A scene the author moved goes back beside its own act when its act comes from the file again.
+    const isMoved = edits.order.some((id, index) => id !== index);
+    const hasActEdits = Object.values(edits.scenes).some(edit => edit.act !== undefined);
+    const order = isMoved && !hasActEdits ? [...edits.order].sort((a, b) => fileActs[a] - fileActs[b]) : edits.order;
     const scenes: DraftScene[] = [];
     const proposals: SceneProposal[] = [];
-    edits.order.forEach((id, index) => {
+    order.forEach((id, index) => {
         const source = base.proposals[id];
         const edit = edits.scenes[id] ?? {}; // SAFE: a scene the author has not touched has no edits
         const fields = source.frontmatter ?? {}; // SAFE: structure-only proposals always carry properties; an empty set reads as an untouched scene
@@ -97,7 +121,7 @@ export function draftBook(model: ManuscriptModel, edits: ImportEdits, propose: P
             id, number: index + 1,
             title: edit.title ?? source.title,
             synopsis: edit.synopsis ?? textOf(fields.Synopsis),
-            act: Math.min(edit.act ?? Number(fields.Act), base.actCount),
+            act: Math.min(edit.act ?? fileActs[id], actCount), // SAFE: a scene whose act the author left alone keeps the one it came with
             subplots: edit.subplots ?? namesOf(fields.Subplot),
             chapter: edit.chapter ?? textOf(fields.Chapter),
             words: words[id],
@@ -113,7 +137,16 @@ export function draftBook(model: ManuscriptModel, edits: ImportEdits, propose: P
     for (const scene of scenes) for (const name of scene.subplots) counts.set(name, (counts.get(name) ?? 0) + 1); // SAFE: a subplot's first scene starts its count
     const subplots = [...counts].map(([name, count]) => ({ name, scenes: count }))
         .sort((a, b) => Number(b.name === DEFAULT_MAIN_PLOT_NAME) - Number(a.name === DEFAULT_MAIN_PLOT_NAME) || b.scenes - a.scenes || a.name.localeCompare(b.name));
-    return { scenes, proposals, subplots, words: scenes.reduce((sum, scene) => sum + scene.words, 0), actCount: base.actCount, highestSourceAct: base.highestSourceAct };
+    // A file that names Act 1 alone says nothing about where the others start.
+    const namesActs = named.highest > 1;
+    const isSpread = (spread: Spread): boolean => spreadActs(scenes, actCount, spread).every((act, index) => act === scenes[index].act);
+    return {
+        scenes, proposals, subplots, words: scenes.reduce((sum, scene) => sum + scene.words, 0),
+        actCount, fileActCount, namesActs,
+        canRestoreActs: namesActs && (actCount !== fileActCount || scenes.some(scene => scene.act !== fileActs[scene.id])),
+        // Two ways can give the same acts. The one the author picked is the one shown.
+        spread: [edits.spread, ...SPREADS].find(isSpread) ?? null,
+    };
 }
 
 export function editScene(edits: ImportEdits, id: number, change: SceneEdit): ImportEdits {
@@ -155,7 +188,7 @@ export function moveScene(edits: ImportEdits, book: DraftBook, scene: DraftScene
         if (act < 1 || act > book.actCount || (neighbour && Math.sign(neighbour.act - scene.act) !== step)) return null;
         return withActs(edits, book, other => other.id === scene.id ? act : other.act);
     }
-    const order = [...edits.order];
+    const order = book.scenes.map(other => other.id);
     [order[scene.number - 1], order[scene.number - 1 + step]] = [order[scene.number - 1 + step], order[scene.number - 1]];
     return { ...withActs(edits, book, other => other.act), order };
 }
@@ -170,9 +203,15 @@ function withoutSceneEdit(edits: ImportEdits, key: keyof SceneEdit): ImportEdits
     return { ...edits, scenes };
 }
 
-/** A new number of acts divides the book again, so acts set by hand go. */
-export function setActCount(edits: ImportEdits, actCount: number): ImportEdits {
-    return withoutSceneEdit({ ...edits, actCount }, 'act');
+/** Spread the scenes over this many acts. Acts set by hand go. */
+export function spreadOver(edits: ImportEdits, book: DraftBook, actCount: number, spread: Spread): ImportEdits {
+    const acts = spreadActs(book.scenes, actCount, spread);
+    return withActs({ ...edits, actCount, spread }, book, scene => acts[scene.number - 1]);
+}
+
+/** Every scene goes back to the act its file names, so one moved into another act moves back too. */
+export function restoreActs(edits: ImportEdits): ImportEdits {
+    return withoutSceneEdit({ ...edits, actCount: null }, 'act');
 }
 
 const feeds = (target: ScrivenerFieldTarget | undefined, key: 'Act' | 'Subplot'): boolean =>
@@ -182,7 +221,7 @@ const feeds = (target: ScrivenerFieldTarget | undefined, key: 'Act' | 'Subplot')
 export function setColumnTarget(edits: ImportEdits, field: string, target: ScrivenerFieldTarget): ImportEdits {
     const before = edits.mapping[field];
     let next: ImportEdits = { ...edits, mapping: { ...edits.mapping, [field]: target } };
-    if (feeds(before, 'Act') || feeds(target, 'Act')) next = withoutSceneEdit(next, 'act');
+    if (feeds(before, 'Act') || feeds(target, 'Act')) next = withoutSceneEdit({ ...next, actCount: null }, 'act');
     if (feeds(before, 'Subplot') || feeds(target, 'Subplot')) next = withoutSceneEdit(next, 'subplots');
     return next;
 }

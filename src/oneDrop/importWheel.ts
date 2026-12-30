@@ -29,7 +29,7 @@ export function timelineItems(book: DraftBook, stage: string): TimelineItem[] {
     return book.scenes.flatMap(scene => scene.subplots.map((subplot): TimelineItem => ({
         itemType: 'Scene', path: pathOf(scene), title: `${scene.number} ${scene.title}`, date: '', subplot,
         act: String(scene.act), actNumber: scene.act, synopsis: scene.synopsis, status: 'Complete', 'Publish Stage': stage,
-        ...(scene.chapter ? { Chapter: scene.chapter } : {}),
+        rawFrontmatter: scene.chapter ? { Chapter: scene.chapter } : {},
     })));
 }
 

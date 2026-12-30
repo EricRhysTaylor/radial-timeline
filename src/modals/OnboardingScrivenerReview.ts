@@ -90,7 +90,7 @@ export function renderSourceParts(parent: HTMLElement, parts: Array<{ label: str
 }
 
 /** A name list short enough to read at a glance. */
-function nameList(names: string[]): string {
+export function nameList(names: string[]): string {
   const shown = names.slice(0, 8).join(', ');
   return names.length > 8 ? t('ui.onboardingScrivenerReview.nameListMore', { names: shown, count: names.length - 8 }) : shown;
 }

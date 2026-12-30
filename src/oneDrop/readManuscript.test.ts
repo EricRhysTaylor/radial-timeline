@@ -47,6 +47,37 @@ describe('reading a dropped manuscript', () => {
         expect(titleFromSource('My Book.docx')).toBe('My Book');
     });
 
+    it('starts a new scene at a line of asterisks', async () => {
+        const read = await scenesOf({ 'Book.txt': 'Chapter One\n\nShe left.\n\n***\n\nHe stayed.\n\nChapter Two\n\nShe came back.' });
+        expect(flattenScenes(read.model).map(scene => [scene.title, scene.rawText])).toEqual([
+            ['Chapter One — Scene 1', 'She left.'], ['Chapter One — Scene 2', 'He stayed.'], ['Chapter Two', 'She came back.'],
+        ]);
+        expect((await scenesOf({ 'Notes/1 One.md': 'a\n\n***\n\nb', 'Notes/2 Two.md': 'c' })).titles).toEqual(['One — Scene 1', 'One — Scene 2', 'Two']);
+    });
+
+    it('takes the outline of the export, never one from a snapshot or an unrelated list', async () => {
+        const read = await scenesOf({
+            'Draft/One Snapshots/Outline.csv': 'Title,Synopsis\nOne,Old\nTwo,Old', 'Draft/A list.csv': 'Title,Synopsis\nOne,Unrelated\nTwo,Unrelated',
+            'Draft/1 One.txt': 'a', 'Draft/2 Two.txt': 'b', 'Outline.csv': 'Title,Synopsis\nOne,New\nTwo,New',
+        });
+        expect(flattenScenes(read.model).map(scene => scene.knownSynopsis)).toEqual(['New', 'New']);
+    });
+
+    it('keeps each note’s own properties, also with notes in subfolders', async () => {
+        const note = (mood: string) => `---\nSynopsis: About ${mood}\nMood: ${mood}\nTarget: 900\n---\nText`;
+        const read = await scenesOf({ 'Notes/1 One.md': note('calm'), 'Notes/ACT 2/2 Two.md': note('tense') });
+        expect(flattenScenes(read.model).map(scene => [scene.title, scene.knownSynopsis, scene.knownMetadata, scene.sourceAct])).toEqual([
+            ['One', 'About calm', { Mood: 'calm', Target: '900' }, undefined], ['Two', 'About tense', { Mood: 'tense', Target: '900' }, 2],
+        ]);
+        expect(read.model.customFields).toEqual(['Mood', 'Target']);
+        expect(read.fromScrivener).toBe(false);
+    });
+
+    it('names a Word file it leaves out of a folder of text files', async () => {
+        const read = await scenesOf({ 'Book/Opening.docx': 'x', 'Book/1 One.txt': 'a', 'Book/2 Two.txt': 'b' });
+        expect(read.warnings).toEqual([expect.stringContaining('Opening.docx')]);
+    });
+
     it('says a Scrivener project has to be exported, and opens the steps', async () => {
         expect(await reasonFor({}, true)).toMatchObject({ message: expect.stringMatching(/Scrivener project/), showExportHelp: true });
         // A picked folder lists a project's own files; they are Scrivener's, not scenes.

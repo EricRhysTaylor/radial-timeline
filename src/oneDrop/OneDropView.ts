@@ -17,12 +17,12 @@ import { OnboardingService } from '../onboarding/OnboardingService';
 import { basename } from '../onboarding/paths';
 import { t, tCount } from '../i18n';
 import type { BookProfile } from '../types/settings';
-import { getConfiguredActCount, parseActLabels, resolveActLabel } from '../utils/acts';
+import { parseActLabels, resolveActLabel } from '../utils/acts';
 import { setAccessibleLabel } from '../utils/domTooltip';
-import { draftBook, EditHistory, startingEdits, type DraftBook } from './importDraft';
+import { draftBook, EditHistory, startingEdits, type DraftBook, type ImportEdits } from './importDraft';
 import { draftSubplotColors, drawImportWheel, type ImportWheel } from './importWheel';
 import { renderDropPanel, renderDropWheel } from './dropScreen';
-import { readManuscript, titleFromSource, type ManuscriptFiles, type ManuscriptReading } from './readManuscript';
+import { readManuscript, titleFromSource, type ManuscriptChoice, type ManuscriptFiles, type ManuscriptReading } from './readManuscript';
 import { refreshSceneTitles, renderReviewPanel, wordsText, type ReviewFolds, type ReviewHost } from './reviewScreen';
 
 export const ONE_DROP_VIEW_TYPE = 'radial-timeline-one-drop';
@@ -40,6 +40,13 @@ interface Review {
 
 /** The review as it was left. Closing the tab by mistake loses nothing; choosing another manuscript lets it go. */
 let keptReview: Review | null = null;
+
+/** Scrivener's own bookkeeping columns stay out. In notes the same names are the author's properties. */
+function startingMapping(reading: Review['reading']): ImportEdits['mapping'] {
+    const proposed = proposeScrivenerAutomap(reading.model.customFields);
+    if (reading.fromScrivener) return proposed;
+    return Object.fromEntries(Object.entries(proposed).map(([field, target]) => [field, target.target === 'ignore' ? { target: 'custom' } : target]));
+}
 
 export class OneDropView extends ItemView {
     navigation = false;
@@ -107,31 +114,37 @@ export class OneDropView extends ItemView {
 
     private showDrop(trouble: { message: string; showExportHelp: boolean } | null): void {
         const { wheel, panel, foot } = this.frame(t('ui.onboardingModal.importTitle'), t('ui.onboardingModal.importBadge'));
-        const host = { app: this.app, plugin: this.plugin, scope: this.screen, trouble, choose: (files: ManuscriptFiles) => { void this.read(files); } };
+        const host = { app: this.app, plugin: this.plugin, scope: this.screen, trouble, choose: (choice: ManuscriptChoice) => { void this.read(choice); } };
         renderDropWheel(host, wheel);
         renderDropPanel(host, panel);
         foot.createDiv({ cls: 'ert-one-drop__spacer' });
         new ButtonComponent(foot).setButtonText(t('common.cancel')).onClick(() => this.leaf.detach());
     }
 
-    private async read(source: ManuscriptFiles, importAnyway = false): Promise<void> {
+    private async read(choice: ManuscriptChoice, importAnyway = false): Promise<void> {
         const { wheel, panel, foot } = this.frame(t('ui.onboardingModal.importTitle'), t('ui.onboardingModal.importBadge'));
         const screen = this.screen;
         drawImportWheel(this.plugin, wheel, null, { title: '', stage: 'Zero', openScene: null, label: t('ui.oneDrop.starterLabel') })
-            .center.createDiv({ cls: 'ert-one-drop-hub__title', text: t('ui.oneDrop.reading', { name: source.name }) });
+            .center.createDiv({ cls: 'ert-one-drop-hub__title', text: t('ui.oneDrop.reading', { name: choice.name }) });
+        let source: ManuscriptFiles;
         let reading: ManuscriptReading;
         try {
+            source = await choice.load();
             reading = await readManuscript(source, { importAnyway });
         } catch (error) {
-            reading = { kind: 'stopped', message: t('ui.oneDrop.readFailed', { name: source.name, message: error instanceof Error ? error.message : String(error) }), showExportHelp: false };
+            if (screen === this.screen) this.showDrop({ message: t('ui.oneDrop.readFailed', { name: choice.name, message: error instanceof Error ? error.message : String(error) }), showExportHelp: false });
+            return;
         }
         if (screen !== this.screen) return; // The author closed the tab or chose again while this was read.
         if (reading.kind === 'stopped') { this.showDrop(reading); return; }
         if (reading.kind === 'problems') {
             renderScrivenerProblems(panel, source.name, reading.problems, {
-                onRecheck: () => { void this.read(source); },
+                onRecheck: () => {
+                    if (choice.canReload) void this.read(choice);
+                    else this.showDrop({ message: t('ui.oneDrop.chooseAgain'), showExportHelp: false });
+                },
                 onChangeSource: () => this.showDrop(null),
-                onContinue: () => { void this.read(source, true); },
+                onContinue: () => { void this.read(choice, true); },
             });
             foot.createDiv({ cls: 'ert-one-drop__spacer' });
             new ButtonComponent(foot).setButtonText(t('common.cancel')).onClick(() => this.leaf.detach());
@@ -139,10 +152,9 @@ export class OneDropView extends ItemView {
         }
         const edits = startingEdits(reading.model, {
             title: titleFromSource(source.name),
-            actCount: getConfiguredActCount(this.plugin.settings),
-            mapping: proposeScrivenerAutomap(reading.model.customFields),
+            mapping: startingMapping(reading),
         });
-        keptReview = { source, reading, history: new EditHistory(edits), folds: { columns: false, addingSubplot: false }, openScene: null };
+        keptReview = { source, reading, history: new EditHistory(edits), folds: { columns: false, addingSubplot: false, acts: new Set() }, openScene: null };
         this.showReview(keptReview);
     }
 
@@ -235,6 +247,7 @@ export class OneDropView extends ItemView {
             get edits() { return history.current; },
             reading, folds, actLabel, light, open, redraw,
             get openScene() { return review.openScene; },
+            set openScene(sceneId) { review.openScene = sceneId; },
             colorOf: draftSubplotColors(book),
             endTyping: () => history.endTyping(),
             commit: (next, typingIn) => {

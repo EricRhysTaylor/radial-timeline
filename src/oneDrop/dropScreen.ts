@@ -9,7 +9,7 @@
  * the book it already is.
  */
 
-import { ButtonComponent, normalizePath, Notice, setIcon, TFile, TFolder, type App, type Component } from 'obsidian';
+import { ButtonComponent, normalizePath, setIcon, TFile, TFolder, type App, type Component } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { candidateParts, OnboardingModal } from '../modals/OnboardingModal';
 import { renderScrivenerExportHelp, renderSourceParts } from '../modals/OnboardingScrivenerReview';
@@ -21,23 +21,23 @@ import { withAccessibleLabel } from '../utils/domTooltip';
 import { internalDraggedFiles } from '../utils/obsidianInternals';
 import { droppedManuscript, pickedManuscript } from './droppedFiles';
 import { drawImportWheel } from './importWheel';
-import { vaultDocument, vaultManuscript, type ManuscriptFiles } from './readManuscript';
+import { vaultDocument, vaultManuscript, type ManuscriptChoice } from './readManuscript';
 
 export interface DropScreenHost {
     app: App;
     plugin: RadialTimelinePlugin;
     /** Listeners on this screen, let go when the next one is drawn. */
     scope: Component;
-    choose: (files: ManuscriptFiles) => void;
+    choose: (choice: ManuscriptChoice) => void;
     /** Why the last manuscript could not be read, shown above the choices. */
     trouble: { message: string; showExportHelp: boolean } | null;
 }
 
 /** A folder or document in the vault. Scene notes are a book already, so today's dialog takes those. */
 function chooseFromVault(host: DropScreenHost, item: TFolder | TFile): void {
-    if (item instanceof TFile) { host.choose(vaultDocument(host.app, item)); return; }
+    if (item instanceof TFile) { host.choose({ name: item.name, load: () => Promise.resolve(vaultDocument(host.app, item)), canReload: true }); return; }
     if (countSceneNotes(host.app, item.path) > 0) { new OnboardingModal(host.app, host.plugin, { folder: item.path }).open(); return; }
-    host.choose(vaultManuscript(host.app, item));
+    host.choose({ name: item.name, load: () => Promise.resolve(vaultManuscript(host.app, item)), canReload: true });
 }
 
 export function renderDropWheel(host: DropScreenHost, wheelHost: HTMLElement): void {
@@ -71,7 +71,8 @@ export function renderDropWheel(host: DropScreenHost, wheelHost: HTMLElement): v
         event.stopImmediatePropagation();
         const item = fromVault();
         if (item) { chooseFromVault(host, item); return; }
-        droppedManuscript(event.dataTransfer).then(host.choose, (error: unknown) => { new Notice(String(error)); });
+        const dropped = droppedManuscript(event.dataTransfer);
+        if (dropped) host.choose(dropped);
     }, true);
     host.scope.registerDomEvent(doc, 'dragend', () => mark(false), true);
     host.scope.registerDomEvent(doc, 'dragleave', (event: DragEvent) => { if (!event.relatedTarget) mark(false); }, true);

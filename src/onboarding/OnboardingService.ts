@@ -23,7 +23,6 @@ import { getCredential } from '../ai/credentials/credentials';
 import type { AIProviderId } from '../ai/types';
 import { getLocalLlmClient } from '../ai/localLlm/client';
 import { inferLocalLlmCapability } from '../ai/localLlm/capabilityInference';
-import { getConfiguredActCount } from '../utils/acts';
 import { getOverlappingBook } from '../utils/books';
 import type { BookProfile } from '../types/settings';
 import { addBookToManager } from './addBook';
@@ -446,8 +445,8 @@ export class OnboardingService {
    * subplot is kept), and acts from a mapped Act column, ACT export folders,
    * or an even split by position. Fields the source did not carry stay empty.
    */
-  buildStructureOnlyProposals(model: ManuscriptModel, options: { publishStage?: Stage; actCount?: number } = {}): StructureOnlyImport {
-    const actCount = getConfiguredActCount({ actCount: options.actCount ?? this.plugin.settings.actCount }); // SAFE: without a count of its own, the import uses the vault's
+  buildStructureOnlyProposals(model: ManuscriptModel, options: { publishStage?: Stage } = {}): StructureOnlyImport {
+    const actCount = Math.max(3, this.plugin.settings.actCount ?? 3); // SAFE: three acts is the plugin's structural minimum and its shipped default
     const scenes = flattenScenes(model);
     const acts = resolveImportActs(scenes, actCount);
     const proposals: SceneProposal[] = scenes.map((scene, index) => {

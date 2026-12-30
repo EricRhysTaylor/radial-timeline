@@ -6,7 +6,7 @@
  * What a drop or a file picker hands over, as files with their paths.
  */
 
-import { computerManuscript, type ManuscriptFiles } from './readManuscript';
+import { computerManuscript, type ManuscriptChoice, type ManuscriptFiles } from './readManuscript';
 
 type DiskFile = { path: string; file: File };
 
@@ -24,15 +24,15 @@ async function childrenOf(folder: FileSystemDirectoryEntry): Promise<FileSystemE
 }
 
 /**
- * The files of a drop. Call it inside the drop event: the browser forgets the
+ * What was dropped. Call it inside the drop event: the browser forgets the
  * dropped entries once the event is over. A Scrivener project is a folder that
  * can hold thousands of files, so it is noticed by name and never opened.
  */
-export function droppedManuscript(transfer: DataTransfer): Promise<ManuscriptFiles> {
+export function droppedManuscript(transfer: DataTransfer): ManuscriptChoice | null {
     const entries = Array.from(transfer.items)
         .map(item => item.webkitGetAsEntry())
         .filter((entry): entry is FileSystemEntry => entry !== null);
-    return readEntries(entries);
+    return entries.length > 0 ? { name: entries[0].name, load: () => readEntries(entries), canReload: true } : null;
 }
 
 async function readEntries(entries: FileSystemEntry[]): Promise<ManuscriptFiles> {
@@ -53,8 +53,9 @@ async function readEntries(entries: FileSystemEntry[]): Promise<ManuscriptFiles>
 }
 
 /** The files a file or folder picker returns. */
-export function pickedManuscript(list: FileList): ManuscriptFiles {
-    return computerManuscript(Array.from(list)
+export function pickedManuscript(list: FileList): ManuscriptChoice {
+    const manuscript = computerManuscript(Array.from(list)
         .filter(file => !file.name.startsWith('.'))
         .map(file => ({ path: file.webkitRelativePath || file.name, file })));
+    return { name: manuscript.name, load: () => Promise.resolve(manuscript), canReload: false };
 }

@@ -11,20 +11,23 @@
 
 import { getFrontMatterInfo, parseYaml, TFile, TFolder, type App } from 'obsidian';
 import { DocxParseError, ingestDocxFile } from '../onboarding/adapters/docxAdapter';
-import type { ManuscriptModel } from '../onboarding/adapters/manuscriptModel';
-import { ingestMarkdownFolder } from '../onboarding/adapters/mdAdapter';
+import { flattenScenes, type ManuscriptModel } from '../onboarding/adapters/manuscriptModel';
+import { collectCustomFields, ingestMarkdownFolder, noteToScene } from '../onboarding/adapters/mdAdapter';
 import {
     findScrivenerOutline,
     hasTitleColumn,
     ingestScrivenerFolder,
     isSnapshotFolderName,
+    outlineRank,
     parseOutlineSidecar,
     type OutlineFile,
     type ScrivenerProblem,
 } from '../onboarding/adapters/scrivenerAdapter';
 import { ingestSingleFile } from '../onboarding/adapters/singleFileAdapter';
 import { detectFlow, fileExtension, isProseFileName } from '../onboarding/importFlow';
+import { applySplitsToModel, planSceneSplit } from '../onboarding/sceneSplitting';
 import { t } from '../i18n';
+import { nameList } from '../modals/OnboardingScrivenerReview';
 import { isSceneClassFrontmatter } from '../utils/sceneIds';
 
 export interface ManuscriptFile {
@@ -43,6 +46,14 @@ export interface ManuscriptFiles {
     outline: () => Promise<OutlineFile | null>;
     /** A Scrivener project (.scriv) was among what was dropped. */
     scrivenerProject: boolean;
+}
+
+/** What the author chose, before its files are listed. A big folder takes a while to list. */
+export interface ManuscriptChoice {
+    name: string;
+    load: () => Promise<ManuscriptFiles>;
+    /** Loading again sees files added since. A file picker hands over a fixed list, so it can't. */
+    canReload: boolean;
 }
 
 export type ManuscriptReading =
@@ -93,8 +104,9 @@ export function computerManuscript(entries: Array<{ path: string; file: File }>,
         name: top ?? (files.length > 0 ? files[0].path : ''), // SAFE: loose files carry no folder, so the first file names the book
         vaultFolder: '', files,
         outline: async () => {
-            for (const file of files) {
-                if (fileExtension(file.path) !== 'csv') continue;
+            const csvs = files.filter(file => fileExtension(file.path) === 'csv' && !inSnapshots(file.path))
+                .sort((a, b) => outlineRank(fileName(a.path), top) - outlineRank(fileName(b.path), top) || a.path.localeCompare(b.path));
+            for (const file of csvs) {
                 const text = await file.text();
                 const outline = parseOutlineSidecar(text);
                 if (outline && hasTitleColumn(outline)) return { name: fileName(file.path), text };
@@ -118,6 +130,12 @@ function frontmatterOf(content: string): Record<string, unknown> | null {
 
 const stopped = (message: string, showExportHelp = false): ManuscriptReading => ({ kind: 'stopped', message, showExportHelp });
 
+/** A line such as *** starts a new scene, as in today's import. */
+function splitAtBreaks(model: ManuscriptModel): ManuscriptModel {
+    const plans = flattenScenes(model).map(planSceneSplit).filter(plan => plan.breaks.length > 0);
+    return applySplitsToModel(model, new Map(plans.map(plan => [plan.sourceRef, plan])));
+}
+
 /** Read the chosen files into a manuscript. */
 export async function readManuscript(source: ManuscriptFiles, options: { importAnyway?: boolean } = {}): Promise<ManuscriptReading> {
     const prose = source.files.filter(file => isProseFileName(fileName(file.path)) && !inSnapshots(file.path));
@@ -132,7 +150,7 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
         try {
             const model = flow === 'docx' ? ingestDocxFile(name, await only.bytes()) : ingestSingleFile(name, await only.text());
             if (!model.chapters.some(chapter => chapter.scenes.some(scene => scene.rawText.trim()))) return stopped(t('ui.oneDrop.nothingToRead'));
-            return { kind: 'read', model, outlineName: null, warnings: [], fromScrivener: false };
+            return { kind: 'read', model: splitAtBreaks(model), outlineName: null, warnings: [], fromScrivener: false };
         } catch (error) {
             if (error instanceof DocxParseError) return stopped(t('ui.oneDrop.wordUnreadable', { name }));
             throw error;
@@ -141,18 +159,21 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
 
     const notes = prose.filter(file => /^(md|txt)$/.test(fileExtension(file.path)));
     if (notes.length === 0) return stopped(t('ui.oneDrop.oneWordFile'));
+    const others = prose.filter(file => !notes.includes(file)).map(file => fileName(file.path));
+    const leftOut = others.length > 0 ? [t('ui.oneDrop.leftOut', { names: nameList(others) })] : [];
     // Notes in subfolders are read in folder order, as an export is.
     const nested = new Set(notes.map(file => file.path.slice(0, file.path.lastIndexOf('/') + 1))).size > 1;
     const read = await Promise.all(notes.map(async file => ({ path: file.path, fileName: fileName(file.path), content: await file.text() })));
     if (read.some(file => isSceneClassFrontmatter(frontmatterOf(file.content) ?? undefined))) return stopped(t('ui.oneDrop.alreadyScenes'));
+    const markdown = read.map(file => ({ ...file, frontmatter: frontmatterOf(file.content) }));
     if (flow === 'folder' && !nested) {
         const toc = source.files.find(file => fileName(file.path).toLowerCase() === 'toc.md');
         const result = await ingestMarkdownFolder({
-            listNotes: () => Promise.resolve(read.map(file => ({ ...file, frontmatter: frontmatterOf(file.content) }))),
+            listNotes: () => Promise.resolve(markdown),
             readToc: () => toc ? toc.text() : Promise.resolve(null),
         }, source.vaultFolder);
         return result.kind === 'ok'
-            ? { kind: 'read', model: result.model, outlineName: null, warnings: [], fromScrivener: false }
+            ? { kind: 'read', model: splitAtBreaks(result.model), outlineName: null, warnings: leftOut, fromScrivener: false }
             : stopped(t('ui.oneDrop.needsOrder'));
     }
     const result = await ingestScrivenerFolder({
@@ -160,6 +181,17 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
         readSidecar: () => Promise.resolve(outline),
     }, source.vaultFolder || source.name, options);
     if (result.kind === 'empty') return stopped(t('ui.oneDrop.nothingToRead'), true);
+    if (flow === 'folder') {
+        // The export's reader only puts nested notes in order. Each note keeps its own properties.
+        if (result.kind === 'problems') return stopped(t('ui.oneDrop.needsOrder'));
+        const byPath = new Map(markdown.map(note => [note.path, note]));
+        const scenes = flattenScenes(result.model).map(scene => {
+            const note = byPath.get(scene.sourceRef);
+            return note ? { ...noteToScene(note), sourceAct: scene.sourceAct } : scene;
+        });
+        const model: ManuscriptModel = { sourceKind: 'md', chapters: [{ title: null, scenes }], customFields: collectCustomFields(scenes) };
+        return { kind: 'read', model: splitAtBreaks(model), outlineName: null, warnings: [...result.warnings, ...leftOut], fromScrivener: false };
+    }
     if (result.kind === 'problems') return result;
-    return { kind: 'read', model: result.model, outlineName: result.outlineName, warnings: result.warnings, fromScrivener: true };
+    return { kind: 'read', model: result.model, outlineName: result.outlineName, warnings: [...result.warnings, ...leftOut], fromScrivener: true };
 }

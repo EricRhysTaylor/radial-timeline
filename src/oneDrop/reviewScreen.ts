@@ -13,17 +13,23 @@ import { missingOutlineText, renderTargetSelect, truncate } from '../modals/Onbo
 import { flattenScenes } from '../onboarding/adapters/manuscriptModel';
 import { bareFieldName, isDerivedOutlineField, mappingConflicts } from '../onboarding/adapters/scrivenerAdapter';
 import { summarizeImport } from '../onboarding/importSummary';
-import { getFormattingLocale, t, tCount } from '../i18n';
+import { t, tCount } from '../i18n';
 import { STAGE_ORDER, type Stage } from '../utils/constants';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import {
-    addSubplot, editScene, moveScene, setActCount, setColumnTarget, setSubplotColumn, startNextActAt, subplotColumn, toggleSubplot,
+    addSubplot, editScene, moveScene, restoreActs, setColumnTarget, setSubplotColumn, spreadOver, startNextActAt, subplotColumn, toggleSubplot,
     type DraftBook, type DraftScene, type ImportEdits,
 } from './importDraft';
 import type { ManuscriptReading } from './readManuscript';
+import { SPREADS, type Spread } from './spreadActs';
 
 /** Parts of the panel the author opened. They stay as left while the review is open. */
-export interface ReviewFolds { columns: boolean; addingSubplot: boolean }
+export interface ReviewFolds {
+    columns: boolean;
+    addingSubplot: boolean;
+    /** The acts whose scenes the list shows. They start folded. */
+    acts: Set<number>;
+}
 
 export interface ReviewHost {
     scope: Component;
@@ -32,6 +38,7 @@ export interface ReviewHost {
     readonly book: DraftBook;
     readonly edits: ImportEdits;
     folds: ReviewFolds;
+    /** The scene open for editing. Set it, then `commit` or `redraw`; `open` does both. */
     openScene: number | null;
     actLabel: (act: number) => string;
     colorOf: (subplot: string) => string;
@@ -47,7 +54,7 @@ export interface ReviewHost {
 /** Acts offered as buttons; a source that names more adds its own count. */
 const OFFERED_ACTS = [3, 4, 5, 6];
 
-export const wordsText = (words: number): string => t('ui.oneDrop.words', { count: new Intl.NumberFormat(getFormattingLocale()).format(words) });
+export const wordsText = (words: number): string => tCount('word', words);
 
 /** A control's name across redraws, so the keyboard stays where it was. */
 function keep<T extends HTMLElement>(control: T, key: string): T {
@@ -65,6 +72,9 @@ function subplotDot(parent: HTMLElement, color: string): void {
     parent.createSpan({ cls: 'ert-one-drop__dot' }).setCssProps({ '--ert-one-drop-color': color });
 }
 
+/** The columns or properties the author can send somewhere. */
+const columnsOf = (reading: ReviewHost['reading']): string[] => reading.model.customFields.filter(field => !reading.fromScrivener || !isDerivedOutlineField(field));
+
 function renderBook(host: ReviewHost, panel: HTMLElement): void {
     const { edits, commit } = host;
     const row = panel.createDiv({ cls: 'ert-one-drop__bookrow' });
@@ -81,17 +91,50 @@ function renderBook(host: ReviewHost, panel: HTMLElement): void {
     for (const note of notes) panel.createDiv({ cls: 'ert-onb-warn', text: note });
 }
 
+function segments(host: ReviewHost, parent: HTMLElement, name: string, choices: Array<{ key: string; text: string; label: string; on: boolean; disabled?: boolean; pick: () => void }>): void {
+    const row = parent.createDiv({ cls: 'ert-one-drop__acts', attr: { role: 'group' } });
+    setAccessibleLabel(row, name);
+    row.createSpan({ cls: 'ert-one-drop__label', text: name });
+    const buttons = row.createDiv({ cls: 'ert-one-drop__segments' });
+    for (const choice of choices) {
+        const button = keep(buttons.createEl('button', { cls: 'ert-one-drop__segment', text: choice.text, attr: { type: 'button', 'aria-pressed': String(choice.on) } }), choice.key);
+        button.disabled = choice.disabled === true;
+        setAccessibleLabel(button, choice.label);
+        host.scope.registerDomEvent(button, 'click', () => { if (!choice.on) choice.pick(); });
+    }
+}
+
 function renderActs(host: ReviewHost, panel: HTMLElement): void {
-    const { book } = host;
-    const row = panel.createDiv({ cls: 'ert-one-drop__acts', attr: { role: 'group' } });
-    setAccessibleLabel(row, t('ui.onboardingScrivenerReview.acts'));
-    row.createSpan({ cls: 'ert-one-drop__label', text: t('ui.onboardingScrivenerReview.acts') });
-    const choices = row.createDiv({ cls: 'ert-one-drop__segments' });
-    const counts = [...new Set([...OFFERED_ACTS, book.actCount, ...(book.highestSourceAct > 6 ? [book.highestSourceAct] : [])])].sort((a, b) => a - b);
-    for (const count of counts) {
-        const button = keep(choices.createEl('button', { cls: 'ert-one-drop__segment', text: String(count), attr: { type: 'button', 'aria-pressed': String(count === book.actCount) } }), `acts-${count}`);
-        setAccessibleLabel(button, t('ui.oneDrop.acts', { count }));
-        host.scope.registerDomEvent(button, 'click', () => { if (count !== book.actCount) host.commit(setActCount(host.edits, count)); });
+    const { book, folds } = host;
+    const section = panel.createDiv({ cls: 'ert-one-drop__section' });
+    // Folded again, so the new acts are all in sight at once.
+    const change = (next: ImportEdits): void => {
+        folds.acts.clear();
+        host.openScene = null;
+        host.commit(next);
+    };
+    const counts = [...new Set([...OFFERED_ACTS, book.actCount, book.fileActCount])].sort((a, b) => a - b);
+    segments(host, section, t('ui.onboardingScrivenerReview.acts'), counts.map(count => ({
+        key: `acts-${count}`, text: String(count), label: t('ui.oneDrop.acts', { count }),
+        on: count === book.actCount, disabled: count !== book.actCount && count > book.scenes.length,
+        pick: () => change(spreadOver(host.edits, host.book, count, host.edits.spread)),
+    })));
+    if (book.scenes.length > 1 && (!book.namesActs || book.canRestoreActs)) {
+        const names: Record<Spread, { text: string; means: string }> = {
+            length: { text: t('ui.oneDrop.spreadLength'), means: t('ui.oneDrop.spreadLengthMeans') },
+            scenes: { text: t('ui.oneDrop.spreadScenes'), means: t('ui.oneDrop.spreadScenesMeans') },
+            middle: { text: t('ui.oneDrop.spreadMiddle'), means: t('ui.oneDrop.spreadMiddleMeans') },
+        };
+        segments(host, section, t('ui.oneDrop.spread'), SPREADS.map(way => ({
+            key: `spread-${way}`, text: names[way].text, label: `${names[way].text}: ${names[way].means}`,
+            on: way === book.spread, pick: () => change(spreadOver(host.edits, host.book, book.actCount, way)),
+        })));
+    }
+    if (book.canRestoreActs) {
+        const restore = keep(section.createEl('button', { cls: 'ert-one-drop__quiet', attr: { type: 'button' } }), 'restore-acts');
+        setIcon(restore.createSpan(), 'rotate-ccw');
+        restore.createSpan({ text: t('ui.oneDrop.actsOfFile') });
+        host.scope.registerDomEvent(restore, 'click', () => change(restoreActs(host.edits)));
     }
 }
 
@@ -100,7 +143,7 @@ function renderSubplots(host: ReviewHost, panel: HTMLElement): void {
     const section = panel.createDiv({ cls: 'ert-one-drop__section' });
     const head = section.createDiv({ cls: 'ert-one-drop__sectionhead' });
     head.createSpan({ cls: 'ert-one-drop__label', text: t('ui.onboardingScrivenerReview.subplots') });
-    const columns = reading.model.customFields.filter(field => !isDerivedOutlineField(field));
+    const columns = columnsOf(reading);
     if (columns.length > 0) {
         const from = head.createEl('label', { cls: 'ert-one-drop__from' });
         from.createSpan({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.subplotsFrom') });
@@ -143,7 +186,7 @@ function renderSubplots(host: ReviewHost, panel: HTMLElement): void {
 /** Every column of the outline and where it goes, plus the notes for characters and places. */
 function renderColumns(host: ReviewHost, panel: HTMLElement): void {
     const { edits, reading } = host;
-    const columns = reading.model.customFields.filter(field => !isDerivedOutlineField(field));
+    const columns = columnsOf(reading);
     const summary = summarizeImport(host.book.proposals);
     if (columns.length > 0) {
         const fold = panel.createEl('details', { cls: 'ert-one-drop__fold' });
@@ -223,14 +266,47 @@ function renderOpenScene(host: ReviewHost, scene: DraftScene, body: HTMLElement)
         () => editScene(host.edits, scene.id, { chapter: scene.chapter ? '' : t('ui.oneDrop.newChapter', { number: chapters + 1 }) }));
 }
 
+/** An act's heading. Folded, it has a bar for each scene: as wide as the scene is long, in its first subplot's color. */
+function renderActHeading(host: ReviewHost, section: HTMLElement, act: number, scenes: DraftScene[], fold: { isFolded: boolean; toggle: () => void } | null): void {
+    const words = scenes.reduce((sum, scene) => sum + scene.words, 0);
+    const heading = fold
+        ? keep(section.createEl('button', { cls: 'ert-one-drop__act', attr: { type: 'button', 'aria-expanded': String(!fold.isFolded) } }), `act-${act}`)
+        : section.createDiv({ cls: 'ert-one-drop__act' });
+    if (fold) {
+        setIcon(heading.createSpan({ cls: 'ert-one-drop__chevron' }), 'chevron-right');
+        host.scope.registerDomEvent(heading, 'click', fold.toggle);
+    }
+    heading.createSpan({ text: host.actLabel(act) });
+    heading.createSpan({ cls: 'ert-one-drop__act-size', text: t('ui.oneDrop.bookSize', { scenes: tCount('scene', scenes.length), words: wordsText(words) }) });
+    if (!fold?.isFolded) return;
+    const strip = heading.createSpan({ cls: 'ert-one-drop__strip', attr: { 'aria-hidden': 'true' } });
+    for (const scene of scenes) {
+        strip.createSpan({ cls: 'ert-one-drop__bar-scene' }).setCssProps({ '--ert-one-drop-color': host.colorOf(scene.subplots[0]), '--ert-one-drop-share': String(Math.max(scene.words, 1)) });
+    }
+}
+
 function renderScenes(host: ReviewHost, panel: HTMLElement): void {
-    const { book } = host;
+    const { book, folds } = host;
     const section = panel.createDiv({ cls: 'ert-one-drop__section' });
     section.createDiv({ cls: 'ert-one-drop__label', text: t('ui.oneDrop.bookSize', { scenes: tCount('scene', book.scenes.length), words: wordsText(book.words) }) });
     const longest = Math.max(1, ...book.scenes.map(scene => scene.words));
-    let act = 0;
-    for (const scene of book.scenes) {
-        if (scene.act !== act) section.createDiv({ cls: 'ert-one-drop__act', text: host.actLabel(act = scene.act) });
+    // One act has nothing to fold. The scene being edited is always in sight, also after it moves to another act.
+    const canFold = book.scenes.some(scene => scene.act !== book.scenes[0].act);
+    const openAct = book.scenes.find(scene => scene.id === host.openScene)?.act;
+    if (openAct !== undefined) folds.acts.add(openAct);
+    const toggle = (act: number): void => {
+        if (!folds.acts.delete(act)) folds.acts.add(act);
+        if (act === openAct && !folds.acts.has(act)) host.open(null);
+        else host.redraw();
+    };
+    for (const [index, scene] of book.scenes.entries()) {
+        const { act } = scene;
+        const isFolded = canFold && !folds.acts.has(act);
+        if (book.scenes[index - 1]?.act !== act) {
+            const next = book.scenes.findIndex((other, at) => at > index && other.act !== act);
+            renderActHeading(host, section, act, book.scenes.slice(index, next < 0 ? undefined : next), canFold ? { isFolded, toggle: () => toggle(act) } : null);
+        }
+        if (isFolded) continue;
         const isOpen = host.openScene === scene.id;
         const item = section.createDiv({ cls: 'ert-one-drop__scene', attr: { 'data-scene': String(scene.id) } });
         item.toggleClass('is-open', isOpen);

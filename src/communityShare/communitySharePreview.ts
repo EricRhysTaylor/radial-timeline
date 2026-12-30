@@ -18,7 +18,7 @@ import { COMMUNITY_SHARE_FIELD_KEYS, normalizeCommunityShareSettings } from './c
 import { reportName } from './bookTitle';
 import { hasOldLabel } from './publicLabel';
 // Used only inside functions, so the import cycle with the client is safe.
-import { loadBookCards, type BookCard } from './communityShareClient';
+import { loadBookCards, reportBook, type BookCard } from './communityShareClient';
 import { formatLocalDateKey } from '../utils/date';
 
 export const COMMUNITY_SHARE_REPORT_SCHEMA_VERSION = 'community-share-report-v1';
@@ -31,6 +31,8 @@ export interface CommunitySharePreviewBuild {
     payloadHash: string;
     previewHash: string;
     summary: string;
+    /** The book in this vault the report is about (reportBook), named with the publish so Community can check it. */
+    bookId?: string;
 }
 
 const FIELD_META: Record<CommunityShareFieldKey, { tier: number; precision: string; sensitive?: boolean }> = {
@@ -278,11 +280,12 @@ export async function buildCommunityHourModeMixEntries(
 
 export async function buildCommunitySharePreview(plugin: RadialTimelinePlugin): Promise<CommunitySharePreviewBuild> {
     const settings = normalizeCommunityShareSettings(plugin.settings.communityShare);
-    const book = plugin.settings.books.find(candidate => candidate.id === plugin.settings.activeBookId) ?? plugin.settings.books[0];
+    const book = await reportBook(plugin, settings);
     const end = formatLocalDateKey();
     const start = formatLocalDateKey(shiftDate(new Date(), -6));
-    const stats = await plugin.getWritingSessionService().getRangeStats(7, end);
-    const scenes = await plugin.getSceneData();
+    // From the book's own folder: getSceneData alone reads the active book's.
+    const scenes = await plugin.getSceneData(book ? { sourcePath: book.sourceFolder } : undefined);
+    const stats = await plugin.getWritingSessionService().getRangeStats(7, end, scenes);
     const stageMix = buildCurrentStageMix(scenes, book);
     // Not asked for when the report has no name in it.
     let answered = new Map<string, BookCard | null>();
@@ -343,6 +346,7 @@ export async function buildCommunitySharePreview(plugin: RadialTimelinePlugin): 
         reportPeriod,
         payloadHash,
         previewHash,
-        summary: `${included} public field${included === 1 ? '' : 's'} ready for review.`
+        summary: `${included} public field${included === 1 ? '' : 's'} ready for review.`,
+        bookId: book?.id
     };
 }

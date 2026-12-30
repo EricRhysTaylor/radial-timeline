@@ -90,7 +90,17 @@ describe('Review sharing details', () => {
         expect(value(book2, 'Title')?.value).toBe('Other');
         expect(value(book2, 'Genre')).toMatchObject({ value: t('ui.communityShareSection.notSet'), empty: true });
         expect(value(book2, 'Custom genre')).toBeUndefined();
-        expect(rows(book2).map(row => row.value)).not.toContain('Shail + Trisan');
+        expect(rows(book2).filter(row => row.value.includes('Shail + Trisan')).map(row => row.label)).toEqual(['Scene counts from']);
+    });
+
+    it('says which book the scene counts come from only when it is not the active book', () => {
+        // Progress posts go to p1 ("Shail + Trisan"), whichever book is active.
+        const book2 = { ...base, bookTitle: 'Book 2', activeBookId: 'b2' };
+        expect(value(book2, 'Scene counts from')?.value).toBe('Shail + Trisan, the book progress posts go to on My Books');
+        expect(value(base, 'Scene counts from')).toBeUndefined();
+        // No scene counts shared, or Community not read yet: nothing to say.
+        expect(value({ ...book2, activityKeys: ['activity.writing_days'] }, 'Scene counts from')).toBeUndefined();
+        expect(value({ ...book2, website: null }, 'Scene counts from')).toBeUndefined();
     });
 
     it('says plainly when the active book has no record on Community', () => {

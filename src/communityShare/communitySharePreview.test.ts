@@ -10,6 +10,13 @@ import {
     buildCommunitySharePreview
 } from './communitySharePreview';
 import { loadBookCards } from './communityShareClient';
+import { learnReportBook } from '../../tests/helpers/reportBookCard';
+
+/** A connected vault's app: its notes, and this computer's key. */
+const connectedApp = (titles: Record<string, string | undefined>) => ({
+    ...bookDetailsVault(titles),
+    loadLocalStorage: () => null, saveLocalStorage: () => undefined, secretStorage: { getSecret: () => 'rtcs_current-secret' }
+});
 
 const emptyWeek = {
     startDate: '2026-06-21', endDate: '2026-06-27', days: 7, targetMode: 'words', minutesLogged: 0, sessionsCompleted: 0,
@@ -41,8 +48,9 @@ describe('Community Share preview builder', () => {
         settings.fieldPolicy['activity.exact_session_timestamps'] = true;
 
         const plugin = {
+            manifest: { version: '9.6.0' },
             // The book's Title in Settings → Publish is its public name.
-            app: bookDetailsVault({ 'Books/Private Path': 'Public Project Alias' }),
+            app: connectedApp({ 'Books/Private Path': 'Public Project Alias' }),
             settings: {
                 activeBookId: 'book-1',
                 books: [{
@@ -74,6 +82,7 @@ describe('Community Share preview builder', () => {
             getSceneData: async () => []
         };
 
+        await learnReportBook(plugin);
         const preview = await buildCommunitySharePreview(plugin as never);
 
         expect(preview.payload['project.title']).toBe('Public Project Alias');
@@ -117,6 +126,7 @@ describe('Community Share preview builder', () => {
                 getWritingSessionService: () => ({ getRangeStats: async () => emptyWeek }),
                 getSceneData: async () => []
             };
+            await learnReportBook(plugin);
             const { payload } = await buildCommunitySharePreview(plugin as never);
             expect(JSON.stringify(payload)).not.toContain('Working Title');
             return payload['project.title'];
@@ -195,8 +205,9 @@ describe('Community Share preview builder', () => {
         settings.fieldPolicy['activity.scenes_completed_by_stage'] = true;
 
         const plugin = {
+            manifest: { version: '9.6.0' },
             // The book's Title in Settings → Publish is its public name.
-            app: bookDetailsVault({ 'Books/Private Path': 'Public Project Alias' }),
+            app: connectedApp({ 'Books/Private Path': 'Public Project Alias' }),
             settings: {
                 activeBookId: 'book-1',
                 books: [{
@@ -238,6 +249,7 @@ describe('Community Share preview builder', () => {
             ]
         };
 
+        await learnReportBook(plugin);
         const preview = await buildCommunitySharePreview(plugin as never);
 
         expect(preview.payload['activity.stage_mix']).toEqual({ Zero: 2, Author: 1, House: 0, Press: 0 });
@@ -437,8 +449,9 @@ describe('Community wire path carries no private detail (tracer test)', () => {
         settings.connection = { status: 'connected', connectionId: 'c', profileId: 'p', projectId: 'pr', secretId: 'rt.community-share.connection-secret' };
         for (const [key, on] of Object.entries(fieldPolicy)) (settings.fieldPolicy as Record<string, boolean>)[key] = on;
         return {
+            manifest: { version: '9.6.0' },
             // A Book Details note with no Title.
-            app: bookDetailsVault({ [`Books/${TRACERS.scenePath}`]: undefined }),
+            app: connectedApp({ [`Books/${TRACERS.scenePath}`]: undefined }),
             settings: {
                 activeBookId: 'book-1',
                 // A working title and NO Title in Publish: the report must carry no title at all.
@@ -491,7 +504,9 @@ describe('Community wire path carries no private detail (tracer test)', () => {
             'activity.mode_mix', 'activity.scenes_completed_by_stage', 'activity.stage_mix', 'activity.completed_scene_count',
             'activity.revised_scene_count', 'activity.streak', 'structure.real_scene_titles', 'activity.exact_session_timestamps'
         ].map(key => [key, true]));
-        const preview = await buildCommunitySharePreview(tracedPlugin(allOn) as never);
+        const plugin = tracedPlugin(allOn);
+        await learnReportBook(plugin);
+        const preview = await buildCommunitySharePreview(plugin as never);
         expect(preview.payload['project.title']).toBeUndefined();
         expect(preview.payload['project.alias']).toBeUndefined();
         expect(Object.keys(preview.payload).length).toBeGreaterThan(0);

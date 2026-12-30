@@ -22,6 +22,7 @@ import { publishTitleSaved } from '../settings/sections/publish/publicName';
 import { sendPublicTitle } from './bookRecognition';
 import { CommunityMailbox } from './communityMailbox';
 import { bookDetailsVault } from '../../tests/helpers/bookDetailsVault';
+import { learnReportBook } from '../../tests/helpers/reportBookCard';
 import { checkCommunityConnectionHere, warnIfCommunityNotConnectedHere } from './connectionHere';
 import { buildDefaultCommunityShareSettings, normalizeCommunityShareSettings } from './communityShareSettings';
 import { COMMUNITY_DAILY_BACKFILL_VERSION, buildCommunitySharePreview } from './communitySharePreview';
@@ -145,6 +146,7 @@ async function armReadyToPublish(harness: ReturnType<typeof createPluginHarness>
     settings.fieldPolicy['project.title'] = true;
     settings.fieldPolicy['activity.words_added'] = true;
     secrets.set('rt-community-share-connection-secret', 'rtcs_current-secret');
+    await learnReportBook(plugin);
     const preview = await buildCommunitySharePreview(plugin as never);
     settings.preview = {
         status: 'ready',
@@ -585,6 +587,7 @@ describe('Community Share activation client', () => {
         settings.fieldPolicy['activity.words_added'] = true;
         secrets.set('rt-community-share-connection-secret', 'rtcs_current-secret');
 
+        await learnReportBook(plugin);
         const preview = await buildCommunitySharePreview(plugin as never);
         settings.preview = {
             status: 'ready',
@@ -645,6 +648,7 @@ describe('Community Share activation client', () => {
         settings.fieldPolicy['activity.words_added'] = true;
         secrets.set('rt-community-share-connection-secret', 'rtcs_current-secret');
 
+        await learnReportBook(plugin);
         const preview = await buildCommunitySharePreview(plugin as never);
         settings.preview = {
             status: 'ready',

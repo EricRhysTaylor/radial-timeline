@@ -4071,6 +4071,7 @@ export const en = {
             sharingNoticeUnexpected: 'Community sent an unexpected answer to a sharing change.',
             sharingChangedWhilePreparing: 'Sharing changed while preparing the report. Review the preview before sharing.',
             syncBookFirst: 'Sync a book from Book Manager before sharing progress.',
+            reportBookMissing: 'Progress posts from this vault go to a book that isn’t in its Book Manager. To choose another, open My Books and look under Plugin connection.',
         },
         communityShareSection: {
             timelineDesc: 'Share a book\'s timeline on the Community website. You choose which scenes to reveal.',
@@ -4312,6 +4313,8 @@ export const en = {
             detailsLevel3Adds: 'Level 3 adds it',
             detailsWriting: 'Writing',
             detailsScenes: 'Scenes',
+            detailsSceneCountsFrom: 'Scene counts from',
+            detailsSceneCountsFromValue: '{{book}}, the book progress posts go to on My Books',
             detailsPerDay: 'Per day',
             detailsPerDayValue: 'A total for each day',
             detailsWordsPerDay: 'Words per day',

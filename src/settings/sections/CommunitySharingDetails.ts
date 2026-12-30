@@ -125,6 +125,11 @@ export function findActiveBookProject(context: CommunityShareContext | undefined
     return context.projects.find(project => project.plugin_book_key === activeBookId) ?? null;
 }
 
+/** The book this vault's report is saved under on Community: its scene counts are that book's, whichever one is active. */
+function findReportedProject(context: CommunityShareContext | undefined): CommunityShareContextProject | null {
+    return context?.projects.find(project => project.id === context.connected_project_id) ?? null;
+}
+
 function websiteZone(input: SharingDetailsInput): SharingDetailsZone {
     const zone: SharingDetailsZone = {
         title: t('ui.communityShareSection.fromWebsiteKicker'),
@@ -195,6 +200,13 @@ function vaultZones(input: SharingDetailsInput): SharingDetailsZone[] {
         const scenes = group('scenes');
         if (writing.length) activity.rows.push({ label: t('ui.communityShareSection.detailsWriting'), value: list(writing) });
         if (scenes.length) activity.rows.push({ label: t('ui.communityShareSection.detailsScenes'), value: list(scenes) });
+        const reported = scenes.length ? findReportedProject(input.website?.context) : null;
+        if (reported && reported.plugin_book_key !== input.activeBookId) {
+            activity.rows.push({
+                label: t('ui.communityShareSection.detailsSceneCountsFrom'),
+                value: t('ui.communityShareSection.detailsSceneCountsFromValue', { book: reported.title })
+            });
+        }
         if (input.sendsDailyActivity) {
             activity.rows.push({ label: t('ui.communityShareSection.detailsPerDay'), value: t('ui.communityShareSection.detailsPerDayValue') });
             if (input.wordsShared) {

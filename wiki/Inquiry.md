@@ -168,7 +168,7 @@ The run asks Setup, then Pressure, then Payoff. Each question runs as if you cli
 *   **Skip this question** moves on to the next one.
 *   **Stop run** closes the request in progress. Answers already saved stay saved. Click **Resume** to ask the rest.
 *   **If a question fails:** the card gives the reason in one line. The AI engine menu in the title bar explains it in full. Click the log button on the card to open that question's Inquiry log. Then click **Try again** or **Skip this question**.
-*   **Cost:** with Claude or OpenAI, the first question stores your book in the provider's cache. Each question after it reads the book from there, at a fraction of the price. If a question pays full price for the book again, the run stops before the next one. Gemini gets the whole book with every question, so a run costs more; the card shows the estimate before you start. A Local model is free.
+*   **Cost:** with Claude or OpenAI, the first question stores your book in the provider's cache. Each question after it reads the book from there, at a fraction of the price. If a question pays full price for the book again, the run stops before the next one. Gemini gets the whole book with every question, so a run costs more; the card shows the estimate before you start.
 *   **Pending Edits:** the run doesn't write them into your scenes, even with **Auto-populate Pending Edits** on. Write an answer's notes from **Recent Inquiry Sessions**.
 *   **At the end:** an index note links every brief from the run. Click **Open index note** to read it. Click a question on the glyph to read its findings.
 

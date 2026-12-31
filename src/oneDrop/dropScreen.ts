@@ -92,6 +92,7 @@ export function renderDropPanel(host: DropScreenHost, panel: HTMLElement): void 
     setIcon(intro.createDiv({ cls: 'ert-one-drop__intro-icon' }), 'import');
     intro.createDiv({ cls: 'ert-one-drop__heading', text: t('ui.oneDrop.bringIn') });
     intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.bringInDesc') });
+    intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.onboardingModal.sceneNoteHelp') });
     if (host.trouble) {
         intro.createDiv({ cls: 'ert-onb-warn', text: host.trouble.message, attr: { role: 'alert' } });
     }

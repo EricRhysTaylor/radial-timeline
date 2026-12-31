@@ -22,6 +22,7 @@ import { publishTitleSaved } from '../settings/sections/publish/publicName';
 import { sendPublicTitle } from './bookRecognition';
 import { CommunityMailbox } from './communityMailbox';
 import { bookDetailsVault } from '../../tests/helpers/bookDetailsVault';
+import { computerWithFolders, openFrom } from '../../tests/helpers/vaultFolders';
 import { checkCommunityConnectionHere, warnIfCommunityNotConnectedHere } from './connectionHere';
 import { buildDefaultCommunityShareSettings, normalizeCommunityShareSettings } from './communityShareSettings';
 import { COMMUNITY_DAILY_BACKFILL_VERSION, buildCommunitySharePreview } from './communitySharePreview';
@@ -1163,7 +1164,7 @@ describe('Community Share activation client', () => {
         it('Send again, once told the book is disconnected on Community, sends it as a new book under its Title', async () => {
             const { plugin, book, state, sent } = setup(undefined);
             state.disconnected = true;
-            await expect(sendPublicTitle(plugin as never, 'book-1', 'The Title', SEEN)).rejects.toMatchObject({ code: 'book_disconnected', message: expect.stringMatching(/^Disconnected from this vault on Community on .*2026.*\. Click Send again to send it as a new book\.$/) });
+            await expect(sendPublicTitle(plugin as never, 'book-1', 'The Title', SEEN)).rejects.toMatchObject({ code: 'book_disconnected', message: expect.stringMatching(/^Disconnected from this vault on Radial Timeline Community on .*2026.*\. Click Send again to send it as a new book\.$/) });
             expect(book.publicLabel).toBe('The Label');
             await sendPublicTitle(plugin as never, 'book-1', 'The Title', { ...SEEN, asNewBook: true });
             expect(sent.map(row => row.title)).toEqual(['The Title', 'The Title']);
@@ -2680,6 +2681,46 @@ describe('Community daily season backfill', () => {
             await syncCommunityDailyIfEligible(plugin as never);
             expect(sent().map(body => [body.vault_id, body.former_vault_id, body.days.length])).toEqual([[ID_A, ID_B, 84], [ID_A, ID_B, 84], [ID_A, undefined, 14]]);
             warn.mockRestore();
+        });
+
+        it('is kept on a computer that never sends the report itself', async () => {
+            const { plugin, secrets, request } = arm(ID_A);
+            plugin.settings.communityShare.connection.lastSyncedPayloadHash = 'unchanged';
+            vi.mocked(buildCommunitySharePreview).mockResolvedValueOnce({ payloadHash: 'unchanged' } as never).mockResolvedValueOnce({ payloadHash: 'unchanged' } as never);
+            const key = secrets.get('rt-community-share-connection-secret');
+            secrets.delete('rt-community-share-connection-secret');
+            await expect(syncCommunityShareIfDue(plugin as never)).resolves.toBe('skipped');
+            expect(secrets.get(COPY)).toBeUndefined();
+            secrets.set('rt-community-share-connection-secret', key ?? '');
+            await expect(syncCommunityShareIfDue(plugin as never)).resolves.toBe('skipped');
+            expect(secrets.get(COPY)).toBe(ID_A);
+            expect(request.mock.calls.filter(call => (call[0] as { body: string }).body.includes('"days"'))).toEqual([]);
+        });
+
+        it('is not another folder\'s: a copied vault sends its own and gives none up', async () => {
+            const mac = computerWithFolders('/Books/First', '/Books/Copy');
+            try {
+                const first = arm();
+                openFrom(first.plugin, '/Books/First');
+                await syncCommunityDailyIfEligible(first.plugin as never);
+                const id = first.plugin.settings.communityShare.vaultId;
+
+                const copy = arm(id);
+                openFrom(copy.plugin, '/Books/Copy');
+                copy.request.mockClear();
+                await syncCommunityDailyIfEligible(copy.plugin as never);
+                await syncCommunityDailyIfEligible(copy.plugin as never);
+                const own = copy.plugin.settings.communityShare.vaultId;
+                expect(own).not.toBe(id);
+                expect(copy.sent().map(body => [body.vault_id, body.former_vault_id])).toEqual([[own, undefined], [own, undefined]]);
+
+                // The first vault, renamed: still itself.
+                mac.move('/Books/First', '/Books/Renamed');
+                openFrom(first.plugin, '/Books/Renamed');
+                first.request.mockClear();
+                await syncCommunityDailyIfEligible(first.plugin as never);
+                expect(first.sent()[0]).toMatchObject({ vault_id: id });
+            } finally { mac.restore(); }
         });
 
         it('stays through a disconnect, and anything else in its place is dropped', async () => {

@@ -24,7 +24,7 @@ Each way of protecting your vault covers what the others miss. Use all three:
 
 **The Radial Timeline folder.** Radial Timeline makes a folder called `Radial Timeline` at the top of your vault. It holds your Manuscript Markers, Timetables, Inquiry sessions and briefings, exports and logs. Markers are saved as `.json` files, not notes.
 
-Your API keys and your Community connection key are not in either place. Obsidian keeps them on each computer.
+Your API keys and your Radial Timeline Community connection key are not in either place. Obsidian keeps them on each computer.
 
 ## How To Back Up
 
@@ -61,4 +61,4 @@ Writing on more than one computer? See [Writing on several computers](Writing-On
 
 ## Your Timeline On Community
 
-On Community, **Recovery** on a book's Share page keeps earlier copies of its timeline for up to 30 days. It holds the timeline, not your scene notes.
+On Radial Timeline Community, **Recovery** on a book's Share page keeps earlier copies of its timeline for up to 30 days. It holds the timeline, not your scene notes.

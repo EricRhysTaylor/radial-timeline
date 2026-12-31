@@ -237,7 +237,7 @@ describe('What the author approves before a run', () => {
         aiSettings.localLlm.defaultModelId = 'my-local-reader';
         const local = render(previewRun(plugin, 'RuntimeAI', calls));
         expect(local).toContain('my-local-reader');
-        expect(local).toContain('No API charge');
+        expect(local).toContain('Local model');
         expect(local).not.toContain('$');
     });
 });

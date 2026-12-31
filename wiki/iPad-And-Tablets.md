@@ -5,8 +5,8 @@ You can open your Radial Timeline vault on an iPad. Read your timeline, move sce
 - See your book in all four modes: Progress, Narrative, Chronologue and Gossamer.
 - Read and mark up your scenes in Writing Studio.
 - Use Timetable and Canvas.
-- Add a free Story Vault, or import a Word document or Scrivener export.
-- Share your progress on Community.
+- Add a Story Vault, or import a Word document or Scrivener export.
+- Share your progress on Radial Timeline Community.
 - Export your manuscript to Markdown.
 - Send your Writing Studio notes to an editor as a Word file. See [Notes as Word comments](Writing-Studio#notes-as-word-comments).
 

@@ -17,7 +17,7 @@ describe('resolveSpendLabel', () => {
     it('says free — not "about $0" — on the local engine', () => {
         const label = resolveSpendLabel({ ...CLOUD, engine: 'local' }, price, usd);
         expect(label.kind).toBe('free');
-        expect(label.kind === 'free' && label.text).toContain('Free');
+        expect(label.kind === 'free' && label.text).toBe('Local model');
     });
 
     it('hides entirely in structure-only mode', () => {

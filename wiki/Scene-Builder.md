@@ -1,5 +1,7 @@
 **Scene Builder** gives a book a starting structure. Run **Radial Timeline: Scene Builder** or choose **Build a scene structure** in an empty [Book Designer](Book-Designer).
 
+Plan one scene note for each item you want on the timeline. For a book of twelve chapters, you can start with twelve notes. If a chapter needs several notes, group them with [chapter markers or folders](Settings-Advanced#chapters--scene-notes).
+
 ## Plan the outline
 
 1. Check the book at the top. Choose a starter layout or a saved layout. A saved layout always uses the book shown here.

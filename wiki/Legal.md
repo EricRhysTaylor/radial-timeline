@@ -1,4 +1,4 @@
-See the [Privacy Policy](https://www.radialtimeline.com/legal) for plugin, website, and Community data handling, and [AI settings](Settings-AI#ai-processing) for manuscript processing.
+See the [Privacy Policy](https://www.radialtimeline.com/legal) for plugin, website, and Radial Timeline Community data handling, and [AI settings](Settings-AI#ai-processing) for manuscript processing.
 
 <a name="license"></a>
 ## License
@@ -13,7 +13,7 @@ For the canonical license text, see: [`LICENSE`](https://github.com/EricRhysTayl
 
 ### What the license means in practice
 
-You can use Radial Timeline for free in your personal, educational, or professional creative work. You own what you write and can publish, license, and sell it. The table summarizes the terms in the license.
+You can use Radial Timeline in your personal, educational, or professional creative work. You own what you write and can publish, license, and sell it. The table summarizes the terms in the license.
 
 | You want to… | Allowed? |
 |---|---|

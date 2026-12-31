@@ -39,6 +39,7 @@ import {
     cleanPublicString,
     communityDailyIncludesWords
 } from './communitySharePreview';
+import { isAnotherFoldersVaultId, rememberVaultFolder } from './vaultFolders';
 import type { BookProfile, CommunityShareConnectionSettings, CommunityShareFieldKey, CommunitySharePublishHistoryEntry, CommunityShareSettings, CommunitySharingNoticeOwed, CommunityTimelineShareRecord, WritingSessionMode } from '../types/settings';
 import type { SessionFeedPost } from '../services/WritingSessionLog';
 
@@ -370,7 +371,7 @@ async function recordServerDisconnect(plugin: RadialTimelinePlugin, connectionId
                 action: 'disconnect',
                 status: 'success',
                 at,
-                message: 'Disconnected, as Community reported.'
+                message: 'Radial Timeline Community confirmed the disconnection.'
             }),
             lastError: undefined
         };
@@ -438,25 +439,30 @@ async function getOrCreateInstallationId(plugin: RadialTimelinePlugin): Promise<
  * - two computers each made an ID before their settings met: the one whose ID
  *   the settings don't hold names it once more as `former`, and Community puts
  *   what was sent under it together with the rest.
+ * An ID that came with a copied folder is another vault's (vaultFolders.ts):
+ * this one takes its own back, or makes one, and names nothing as given up.
  */
 async function vaultIdToSend(plugin: RadialTimelinePlugin): Promise<{ id: string; former?: string } | null> {
     const { id: inSettings, copy: kept, copyUnreadable } = await vaultIdsHere(plugin);
-    if (inSettings) {
+    if (inSettings && !isAnotherFoldersVaultId(plugin, inSettings)) {
         if (!kept && !copyUnreadable) await keepVaultId(plugin, inSettings);
+        rememberVaultFolder(plugin, inSettings);
         return { id: inSettings, former: kept === inSettings ? undefined : kept };
     }
     // The copy may be there: a new ID would take its place. The next sync tries again.
     if (copyUnreadable) return null;
 
-    const id = kept ?? newVaultId();
+    const id = ownVaultId(inSettings, kept);
     commitCommunityShare(plugin, live => ({ ...live, vaultId: id }));
-    if (!kept) await keepVaultId(plugin, id);
+    if (id !== kept) await keepVaultId(plugin, id);
+    rememberVaultFolder(plugin, id);
     await plugin.saveSettings();
     return { id };
 }
 
-function newVaultId(): string {
-    return `rtv_${randomBase64Url(24)}`;
+/** The ID of a vault whose settings hold none, or another vault's: its own from before, or a new one. */
+function ownVaultId(inSettings: string | undefined, kept: string | undefined): string {
+    return kept && kept !== inSettings ? kept : `rtv_${randomBase64Url(24)}`;
 }
 
 async function vaultIdsHere(plugin: RadialTimelinePlugin): Promise<{ id?: string; copy?: string; copyUnreadable: boolean }> {
@@ -468,16 +474,20 @@ async function vaultIdsHere(plugin: RadialTimelinePlugin): Promise<{ id?: string
     };
 }
 
-/** This computer still has to name the ID its vault gave up. */
-async function hasFormerVaultId(plugin: RadialTimelinePlugin): Promise<boolean> {
-    const { id, copy } = await vaultIdsHere(plugin);
-    return id !== undefined && copy !== undefined && copy !== id;
-}
-
-/** The ID in the settings was never this vault's on this computer. */
-async function hasBorrowedVaultId(plugin: RadialTimelinePlugin): Promise<boolean> {
+/**
+ * For a sync whose report is unchanged: does this vault's ID still have to be
+ * settled with Community? A connected computer without a copy of the ID keeps
+ * one now, because another computer may be the one that sends the reports.
+ */
+async function isVaultIdUnsettled(plugin: RadialTimelinePlugin, secretId: string): Promise<boolean> {
     const { id, copy, copyUnreadable } = await vaultIdsHere(plugin);
-    return id !== undefined && copy === undefined && !copyUnreadable;
+    if (!id) return false;
+    if (isAnotherFoldersVaultId(plugin, id)) return true;
+    if (!copy && !copyUnreadable && await getSecret(plugin.app, secretId)) {
+        await keepVaultId(plugin, id);
+        rememberVaultFolder(plugin, id);
+    }
+    return copy !== undefined && copy !== id;
 }
 
 async function keepVaultId(plugin: RadialTimelinePlugin, id: string): Promise<void> {
@@ -522,6 +532,13 @@ export async function confirmCommunityShareActivation(
         throw new CommunityShareError('invalid_activation_token', t('ui.communityShareClient.pasteFullCode'));
     }
     if (!isSecretStorageAvailable(plugin.app)) {
+        throw new CommunityShareError('secret_storage_unavailable', t('ui.communityShareClient.secretStorageUnavailable'));
+    }
+
+    // Read before the code is used: without this computer's copy of the ID there is no telling whether a new
+    // vault has one of its own.
+    const vaultIds = await vaultIdsHere(plugin);
+    if (options.newVault && vaultIds.id && vaultIds.copyUnreadable) {
         throw new CommunityShareError('secret_storage_unavailable', t('ui.communityShareClient.secretStorageUnavailable'));
     }
 
@@ -609,12 +626,17 @@ export async function confirmCommunityShareActivation(
     const timelineShares = current.timelineShares
         ? Object.fromEntries(Object.entries(current.timelineShares).map(([bookId, record]) => [bookId, { ...record, lastError: undefined }]))
         : undefined;
-    // The author said this is none of the vaults listed. One made by copying
-    // another vault's folder came with that vault's ID, but without this
-    // computer's copy of it, which Obsidian keeps per vault: it gets its own.
-    const copied = options.newVault === true && await hasBorrowedVaultId(plugin);
-    const vaultId = copied ? newVaultId() : current.vaultId;
-    if (copied && vaultId) await keepVaultId(plugin, vaultId);
+    // The author said this is none of the vaults listed, or another folder on
+    // this computer has the ID. A vault made by copying another's folder came
+    // with that vault's ID, but without this computer's copy of it, which
+    // Obsidian keeps per vault: it gets its own.
+    const copied = vaultIds.id !== undefined && !vaultIds.copyUnreadable
+        && (isAnotherFoldersVaultId(plugin, vaultIds.id) || (options.newVault === true && vaultIds.copy !== vaultIds.id));
+    const vaultId = copied ? ownVaultId(vaultIds.id, vaultIds.copy) : current.vaultId;
+    if (copied && vaultId) {
+        await keepVaultId(plugin, vaultId);
+        rememberVaultFolder(plugin, vaultId);
+    }
     plugin.settings.communityShare = normalizeCommunityShareSettings({
         ...current,
         vaultId,
@@ -1987,8 +2009,8 @@ async function runShareSync(plugin: RadialTimelinePlugin): Promise<'synced' | 's
             // not wait for new writing (a paused author would never get it).
             // syncCommunityDailyIfEligible applies its own pause/tier/connection
             // gates and records the marker only on server success.
-            // The same goes for an ID this vault gave up: another computer may be the one that sends the reports.
-            if (isDailyBackfillDue(current) || await hasFormerVaultId(plugin)) await syncCommunityDailyIfEligible(plugin);
+            // The same goes for the vault's ID while it isn't settled.
+            if (await isVaultIdUnsettled(plugin, current.connection.secretId) || isDailyBackfillDue(current)) await syncCommunityDailyIfEligible(plugin);
             return 'skipped';
         }
         // A Pause or Disconnect that landed while the preview was building is
@@ -3104,7 +3126,7 @@ export async function disconnectCommunityShare(plugin: RadialTimelinePlugin): Pr
             action: 'disconnect',
             status: 'success',
             at,
-            message: 'Vault disconnected. Community account content stays as it is.'
+            message: 'Vault disconnected. Your books on Radial Timeline Community stay as they are.'
         }),
         preview: {
             status: 'not_generated'

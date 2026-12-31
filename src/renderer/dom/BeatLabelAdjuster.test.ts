@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adjustBeatLabelsAfterRender, cascadeOrder, placedTextLength, type MeasurableLabelText } from './BeatLabelAdjuster';
+import { adjustBeatLabelsAfterRender, cascadeOrder, resizeGossamerNames, placedTextLength, type MeasurableLabelText } from './BeatLabelAdjuster';
 
 /**
  * A label laid along an arc around the origin, the way a browser engine reports it.
@@ -103,6 +103,86 @@ describe('measuring the labels on the ring', () => {
         expect(events.slice(0, firstMeasure)).toEqual(['arc a', 'arc b']);
         // Then each gets the arc that fits its name.
         expect(events.slice(-2)).toEqual(['arc a', 'arc b']);
+    });
+});
+
+describe('Gossamer names that grow with the text size', () => {
+    // Ten names around the ring. The length is measured at the size the renderer drew.
+    const ring = (normalLength: number, labelScale: number, zoom = 1) => {
+        const radius = 600;
+        const names = Array.from({ length: 10 }, (_, i) => {
+            const angle = -Math.PI / 2 + i * 2 * Math.PI / 10;
+            const attributes: Record<string, string> = { d: `M ${(radius * Math.cos(angle)).toFixed(3)} ${(radius * Math.sin(angle)).toFixed(3)} A ${radius} ${radius} 0 0 1 0 0` };
+            const style = new Map<string, string>();
+            const group = { crowded: false, classList: { toggle: (_name: string, on: boolean) => { group.crowded = on; } } };
+            const length = () => normalLength * labelScale * (parseFloat(style.get('font-size') ?? '') || 20 * labelScale) / (20 * labelScale);
+            const textPath = {
+                getAttribute: () => `#n${i}`, getComputedTextLength: length, getNumberOfChars: () => 1,
+            };
+            return {
+                group, style, textPath,
+                path: { getAttribute: (name: string) => attributes[name] ?? null, setAttribute: (name: string, value: string) => { attributes[name] = value; } },
+                querySelector: () => textPath,
+                getAttribute: (name: string) => name === 'font-size' ? String(20 * labelScale) : null,
+                closest: () => group,
+            };
+        });
+        const labels = names.map(name => ({ ...name, style: {
+            setProperty: (key: string, value: string) => name.style.set(key, value),
+            removeProperty: (key: string) => name.style.delete(key),
+        } }));
+        const svg = {
+            dataset: { mode: 'gossamer' }, style: { getPropertyValue: () => String(labelScale) },
+            getBoundingClientRect: () => ({ width: 800 }), getScreenCTM: () => ({ a: 1 / zoom, b: 0 }),
+            ownerDocument: { win: { electronWindow: { webContents: { getZoomFactor: () => zoom } } } },
+        } as unknown as SVGSVGElement; // SAFE: the fit reads the mode, the label scale, the transform and the zoom
+        const container = {
+            isConnected: true,
+            ownerDocument: { visibilityState: 'visible' },
+            querySelectorAll: (selector: string) => (selector.endsWith('textPath') ? names.map(name => name.textPath) : labels),
+            querySelector: (selector: string) => (selector === 'svg.radial-timeline-svg' ? svg
+                : names.find((_, i) => selector === `#n${i}`)?.path ?? null),
+        };
+        // SAFE: only the parts of the page that the measuring reads
+        adjustBeatLabelsAfterRender(container as unknown as HTMLElement);
+        return { svg, hidden: () => names.filter(name => name.group.crowded).length,
+            sizes: () => new Set(names.map(name => Math.round(parseFloat(name.style.get('font-size') ?? '0')))) };
+    };
+    // The space from one beat to the next is 377 units.
+
+    it('draws the larger names where they all fit', () => {
+        const names = ring(200, 1.15);
+        expect(names.hidden()).toBe(0);
+        expect(names.sizes()).toEqual(new Set([23]));
+    });
+
+    it('keeps the normal size when larger names would drop one', () => {
+        const names = ring(350, 1.15);
+        expect(names.hidden()).toBe(0);
+        expect(names.sizes()).toEqual(new Set([20]));
+    });
+
+    it('hides no more names when zoomed in', () => {
+        // On a small wheel these names only just clear each other at the normal size.
+        const small = 0.12;
+        for (const zoom of [1, 1.2, 1.728]) {
+            const names = ring(325, 1, zoom);
+            resizeGossamerNames(names.svg, small / zoom);
+            expect(names.hidden()).toBe(0);
+        }
+        const names = ring(325, 1);
+        resizeGossamerNames(names.svg, small / 1.728);
+        expect(names.hidden()).toBeGreaterThan(0);
+    });
+
+    it('decides again when the wheel changes size', () => {
+        const names = ring(310, 1.15);
+        expect(names.sizes()).toEqual(new Set([23]));
+        resizeGossamerNames(names.svg, 0.12);
+        expect(names.sizes()).toEqual(new Set([20]));
+        expect(names.hidden()).toBe(0);
+        resizeGossamerNames(names.svg, 1);
+        expect(names.sizes()).toEqual(new Set([23]));
     });
 });
 

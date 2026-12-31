@@ -16,11 +16,12 @@ import { basename } from '../onboarding/paths';
 import { t, tCount } from '../i18n';
 import type { BookProfile } from '../types/settings';
 import { parseActLabels, resolveActLabel } from '../utils/acts';
+import { timelineSetup } from '../utils/bookSetup';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import { draftBook, EditHistory, startingEdits, startingMapping, type DraftBook } from './importDraft';
 import { getOverlappingBook } from '../utils/books';
 import { actsProblem, countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type Allowed, type PlannedImport } from './importBook';
-import { draftSubplotColors, drawImportWheel, type ImportWheel } from './importWheel';
+import { draftSubplotColors, drawImportWheel, importWheelSettings, type ImportWheel } from './importWheel';
 import { renderDropPanel, renderDropWheel } from './dropScreen';
 import { readManuscript, titleFromSource, vaultChoice, type ManuscriptChoice, type ManuscriptFiles, type ManuscriptReading } from './readManuscript';
 import { isLeftOut, refreshSceneTitles, renderReviewPanel, wordsText, type ReviewFolds, type ReviewHost } from './reviewScreen';
@@ -282,7 +283,7 @@ export class OneDropView extends ItemView {
         const { head, wheel: wheelHost, stage, panel, foot } = this.frame(t('ui.onboardingScrivenerReview.reviewTitle'),
             reading.fromScrivener ? t('ui.onboardingScrivenerReview.badge') : t('ui.onboardingModal.importBadge'));
         const makeBook = (): DraftBook => draftBook(reading.model, history.current, (model, options) => this.service.buildStructureOnlyProposals(model, options));
-        const actLabel = (act: number): string => resolveActLabel(act - 1, parseActLabels(this.plugin.settings, book.actCount));
+        const actLabel = (act: number): string => resolveActLabel(act - 1, parseActLabels(importWheelSettings(this.plugin.settings, '', book.actCount), undefined));
         let book = makeBook();
         let wheel: ImportWheel;
         let lit: number | null = null;
@@ -358,7 +359,7 @@ export class OneDropView extends ItemView {
             if (this.wheelTimer !== null) { window.clearTimeout(this.wheelTimer); this.wheelTimer = null; }
             this.stopPlaying();
             book = makeBook();
-            host.colorOf = draftSubplotColors(book);
+            host.colorOf = draftSubplotColors(book, timelineSetup(this.plugin.settings).subplotColors);
             drawWheel();
             drawPanel();
             drawFoot();
@@ -380,7 +381,7 @@ export class OneDropView extends ItemView {
             reading, folds, actLabel, light, open, redraw,
             get openScene() { return review.openScene; },
             set openScene(sceneId) { review.openScene = sceneId; },
-            colorOf: draftSubplotColors(book),
+            colorOf: draftSubplotColors(book, timelineSetup(this.plugin.settings).subplotColors),
             endTyping: () => history.endTyping(),
             commit: (next, typingIn) => {
                 history.commit(next, typingIn);

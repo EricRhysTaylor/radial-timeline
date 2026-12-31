@@ -13,7 +13,8 @@ import type { ReaderMark } from '../timetable/readerRail';
 import { bookRingColors } from '../timetable/canvasBookCards';
 import { buildTableRow } from '../timetable/timetableModel';
 import { getBookIdForPath } from '../utils/books';
-import { SUBPLOT_COLORS_CHANGED_EVENT, subplotColorCss, subplotColorOn, type SubplotColor } from '../renderer/utils/subplotColors';
+import { bookSetup } from '../utils/bookSetup';
+import { SUBPLOT_COLORS_CHANGED_EVENT, subplotColorOn, subplotColorValue, type SubplotColor } from '../renderer/utils/subplotColors';
 
 const STORE_DIR = 'Radial Timeline/Scene Time';
 const STORE_PATH = `${STORE_DIR}/decisions.json`;
@@ -335,7 +336,8 @@ export class SceneTimeService extends Component {
         const { settings } = this.plugin;
         const subplot = buildTableRow(file.path, file.basename, this.plugin.app.metadataCache.getFileCache(file)?.frontmatter, settings).subplots[0];
         const book = settings.books.find(profile => profile.id === getBookIdForPath(settings.books, file.path));
-        if (!book) return subplotColorCss(subplotColorOn(new Map(), subplot));
+        const palette = bookSetup(settings, book?.id).subplotColors;
+        if (!book) return subplotColorValue(subplotColorOn(new Map(), subplot), palette);
         let colors = this.ringColors.get(book.id);
         if (!colors) {
             const read = bookRingColors(this.plugin, book);
@@ -344,7 +346,7 @@ export class SceneTimeService extends Component {
             void read.catch(() => { if (this.ringColors.get(book.id) === read) this.ringColors.delete(book.id); });
             colors = read;
         }
-        return subplotColorCss(subplotColorOn(await colors, subplot));
+        return subplotColorValue(subplotColorOn(await colors, subplot), palette);
     }
 
     snapshot(file: TFile, source: string): SceneTimeSnapshot | null {

@@ -410,6 +410,7 @@ function normalizeBookTransfers(value: unknown): Record<string, CommunityBookTra
             bookId: record.bookId,
             folder: record.folder,
             title: record.title,
+            ...(typeof record.actCount === 'number' && Number.isSafeInteger(record.actCount) ? { actCount: record.actCount } : {}),
             folderCreated: record.folderCreated === true,
             notes,
             drafts,

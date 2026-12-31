@@ -1,7 +1,7 @@
 import type { App, TFile } from 'obsidian';
 import { explainScope, resolveBookScopedFiles, resolveBookScopedMarkdownFiles } from '../services/NoteScopeResolver';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
-import { parseActLabels, resolveActLabel } from '../utils/acts';
+import { getConfiguredActCount, parseActLabels, resolveActLabel } from '../utils/acts';
 import { getPlotSystem } from '../utils/beatsSystems';
 import {
     normalizeBeatNameInput,
@@ -73,8 +73,9 @@ function buildExpectedBeats(
     selectedSystem: string,
     systemOverride?: BeatSystemOverride
 ): BeatExpectedBeat[] {
-    const actCount = Math.max(3, settings.actCount ?? 3);
-    const actLabels = parseActLabels(settings, actCount);
+    // Read against the active book's notes, so in its acts.
+    const actCount = getConfiguredActCount(settings, undefined);
+    const actLabels = parseActLabels(settings, undefined);
 
     if (systemOverride) {
         const beats = systemOverride.beats

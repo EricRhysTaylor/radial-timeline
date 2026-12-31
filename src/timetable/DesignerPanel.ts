@@ -3,8 +3,9 @@ import { ButtonComponent, Component, FuzzySuggestModal, Notice, setIcon } from '
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { getActiveBook, getSagaBooks } from '../utils/books';
-import { assignSubplotColors, sharedOwnSubplotColors, subplotColorCss, type SubplotColor } from '../renderer/utils/subplotColors';
+import { assignSubplotColors, paintPalette, sharedOwnSubplotColors, subplotColorCss, type SubplotColor } from '../renderer/utils/subplotColors';
 import { getConfiguredActCount } from '../utils/acts';
+import { timelineSetup } from '../utils/bookSetup';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { isOpaqueSceneId } from '../utils/sceneIds';
 import { ErtModal } from '../ui/ErtModal';
@@ -325,7 +326,10 @@ export class DesignerPanel extends Component {
             const prefix = bookName(this.books[0]).split(' — ')[0];
             const shared = prefix && this.books.every(b => bookName(b).startsWith(prefix + ' — ')) ? prefix : '';
             title.createEl('strong', { text: shared || msg('saga') });
-            this.palette = assignSubplotColors([...new Set(this.notes.flatMap(n => n.plots))], sharedOwnSubplotColors(this.books));
+            // Every book of the saga side by side: the active book's palette, as on the saga timeline.
+            const palette = timelineSetup(this.plugin.settings).subplotColors;
+            paintPalette(this.host, palette);
+            this.palette = assignSubplotColors([...new Set(this.notes.flatMap(n => n.plots))], sharedOwnSubplotColors(this.books), palette);
             let focus: WheelFocus | undefined = this.castFocus;
             if (entry && this.index.threads.includes(entry)) {
                 focus = threadFocus(entry, entry.plot ? [] : this.index.trail(entry).appearances, this.palette);
@@ -849,7 +853,7 @@ export class DesignerPanel extends Component {
             }
             if (!note.id) { button(el, msg('useId'), () => revise(note.kind)); return; }
             const placement = el.createDiv({ cls: 'ert-designer-bar' });
-            const acts = Array.from({ length: getConfiguredActCount(this.plugin.settings) }, (_, i): [string,string] => [String(i+1), actName(i+1)]);
+            const acts = Array.from({ length: getConfiguredActCount(this.plugin.settings, note.book) }, (_, i): [string,string] => [String(i+1), actName(i+1)]);
             if (note.act === null) acts.unshift(['', msg('unplaced')]);
             pick(placement, msg('act'), acts, String(note.act ?? ''), value => { if (value) revise(note.kind, Number(value)); });
             if (this.books.length > 1) pick(placement, msg('place'), this.choices, note.book, id => {

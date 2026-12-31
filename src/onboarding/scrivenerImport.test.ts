@@ -110,6 +110,20 @@ describe('Scrivener import with diverging field names', () => {
     expect(parseActValue('Prologue')).toBeUndefined();
   });
 
+  it('gives the new book as many acts as its source names, but never a number higher than its scenes', () => {
+    const model = (...acts: string[]) => ({
+      title: 'Salt',
+      chapters: [{ title: 'One', scenes: acts.map((act, index) => ({ sourceRef: `${index + 1}.txt`, title: `Scene ${index + 1}`, rawText: 'Prose.', knownMetadata: { Act: act } })) }],
+    }) as unknown as Parameters<typeof service.buildStructureOnlyProposals>[0]; // SAFE: the members a plain import carries
+    const five = service.buildStructureOnlyProposals(model('1', '2', '3', '4', '5'));
+    expect(five.actCount).toBe(5);
+    expect(five.proposals.map((proposal) => proposal.frontmatter?.Act)).toEqual([1, 2, 3, 4, 5]);
+    // A year in the Act column is not an act count.
+    const year = service.buildStructureOnlyProposals(model('1', '1891', '2'));
+    expect(year).toMatchObject({ actCount: 3, highestSourceAct: 1891 });
+    expect(year.proposals.map((proposal) => proposal.frontmatter?.Act)).toEqual([1, 3, 2]);
+  });
+
   it('keeps every authored subplot once, and Main Plot only for a scene with none', () => {
     expect(authoredSubplots(['Grief', 'grief', 'Sisters'])).toEqual(['Grief', 'Sisters']);
     expect(authoredSubplots([])).toEqual(['Main Plot']);

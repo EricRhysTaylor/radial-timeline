@@ -19,7 +19,6 @@ describe('modal setup links', () => {
         ['calendar', 'core', 'planetary'],
         ['beats', 'core', 'beats-story'],
         ['books', 'core', 'general'],
-        ['acts', 'core', 'beats-acts'],
         ['colors', 'core', 'colors-subplot'],
         ['tools', 'publishing', 'pandoc-paths'],
         ['ai', 'ai', 'ai'],

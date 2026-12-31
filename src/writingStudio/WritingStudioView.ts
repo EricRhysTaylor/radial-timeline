@@ -29,6 +29,7 @@ import { t } from '../i18n';
 import { clearPlaceChanges, placeChanges, placeControls } from '../sceneTime/ChangePlaceModal';
 import { openSceneWhen } from '../sceneTime/SceneWhenModal';
 import { getActiveBook } from '../utils/books';
+import { bookSetup } from '../utils/bookSetup';
 import { bookChapterContext } from '../utils/timelineChapters';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { stripEditorialistReviewBlocks } from '../utils/manuscriptSanitize';
@@ -36,7 +37,7 @@ import { extractCountableBodyText, formatExportWhen } from '../utils/manuscript'
 import { countWords } from '../utils/text';
 import { toRomanNumeral } from '../utils/romanNumerals';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
-import { assignSubplotColors, bookOwnSubplotColors, subplotColorCss, subplotColorOn } from '../renderer/utils/subplotColors';
+import { assignSubplotColors, bookOwnSubplotColors, paintPalette, SUBPLOT_COLORS_CHANGED_EVENT, subplotColorCss, subplotColorOn } from '../renderer/utils/subplotColors';
 import { createSceneTitleInk } from '../renderer/utils/sceneTitleInk';
 import { WRITING_STUDIO_VIEW_TYPE } from './constants';
 import { actStarts, beatAt, beatsInScene, buildOutline, buildStudioBook, chapterAt, chapterIsSceneLabel, chapterTitleIsNumber, scopeRange, stepTarget, type OutlineLeaf, type StudioBook, type StudioScene, type StudioScope, type StudioUnit } from './studioModel';
@@ -427,6 +428,8 @@ export class WritingStudioView extends ItemView {
         this.registerEvent(this.app.vault.on('rename', (file, oldPath) => {
             if (inBook(file.path) || inBook(oldPath)) this.scheduleModel();
         }));
+        // Ring colors changed in Settings.
+        this.registerDomEvent(window, SUBPLOT_COLORS_CHANGED_EVENT, () => this.scheduleModel());
         // Another book chosen in Settings → Books.
         this.registerEvent(this.app.workspace.on('layout-change', () => {
             const profile = getActiveBook(this.plugin.settings);
@@ -486,7 +489,10 @@ export class WritingStudioView extends ItemView {
     private renderNavigator(profile: NonNullable<ReturnType<typeof getActiveBook>>): void {
         const book = this.book;
         if (!book) return;
-        const colors = assignSubplotColors(wheelSubplotOrder(book), bookOwnSubplotColors(profile));
+        // The studio shows its own book until it reloads, so it wears that book's palette itself.
+        const palette = bookSetup(this.plugin.settings, profile.id).subplotColors;
+        paintPalette(this.contentEl, palette);
+        const colors = assignSubplotColors(wheelSubplotOrder(book), bookOwnSubplotColors(profile), palette);
         const colorFor = (subplot: string): string => subplotColorCss(subplotColorOn(colors, subplot));
         this.chipInk = createSceneTitleInk(this.contentEl.ownerDocument);
         this.sceneColor = (scene: StudioScene): string => colorFor(scene.subplots[0]);

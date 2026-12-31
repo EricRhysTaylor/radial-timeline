@@ -614,7 +614,6 @@ describe('Bring ideas into your book starts each card color on its subplot', () 
     /** The dialog over a Canvas, in a window whose palette paints slot N as #0000NN and preset 6 as a yellow no ring wears. */
     function dialog() {
         const vars: Record<string, string> = { '--canvas-color-6': '#ffff00' };
-        for (let slot = 0; slot < 16; slot++) vars[`--rt-subplot-colors-${slot}`] = slotHex(slot);
         vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: (name: string) => vars[name] ?? '' }));
         let fill = '#000000';
         const context = { get fillStyle() { return fill; }, set fillStyle(value: string) { if (/^#[0-9a-f]{6}$/i.test(value)) fill = value.toLowerCase(); } };
@@ -633,7 +632,7 @@ describe('Bring ideas into your book starts each card color on its subplot', () 
         // The card menu gave "romance" Romance while Romance wore the second palette color, then gave "mara"
         // Mara, which wears it now; it named the new subplot Letters for "letters" ("letters copy" is a copy);
         // and it gave "courtship" Courtship, a subplot since renamed.
-        const plugin = { settings: { ...DEFAULT_SETTINGS, books: [book], canvasSubplotMemory: { schemaVersion: 1, canvases: {
+        const plugin = { settings: { ...DEFAULT_SETTINGS, subplotColors: Array.from({ length: 16 }, (_, slot) => slotHex(slot)), books: [book], canvasSubplotMemory: { schemaVersion: 1, canvases: {
             'Ideas.canvas': [
                 { bookId: 'book', subplot: 'Romance', color: slotHex(1), cards: ['romance'] },
                 { bookId: 'book', subplot: 'Mara', color: slotHex(1), cards: ['mara'] },

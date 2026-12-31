@@ -4,6 +4,7 @@ import type { BookProfile } from '../types';
 import { ErtModal } from '../ui/ErtModal';
 import { authorKeyFor } from './timetableFiles';
 import { getConfiguredActCount } from '../utils/acts';
+import { bookSetup } from '../utils/bookSetup';
 import { canvasNodeId, canvasTextCards, linkSketches, repaintCards, sketchTitle, type StoryCanvasData, type CanvasCard, type CanvasTextCard } from './canvasSketches';
 import { hasPortalReferences } from './canvasPortals';
 import { t, tCount } from '../i18n';
@@ -15,7 +16,7 @@ import { actsFromActCards, canvasReadingOrder, planCanvasSketchAppend, spreadAcr
 import { actCardNumber } from './canvasNavigation';
 import { bookPlacementItems, bookRingColors, bookSubplotName, ownColorsForNewSubplots, ringColorsWith } from './canvasBookCards';
 import { cardColor, cardColorCss, planCardColorSubplots, plansWaitOnAuthor, subplotForColor, type CardColorSubplot } from './canvasCardSubplots';
-import { bookOwnSubplotColors, readSubplotColorHex, subplotColorOn, type SubplotColor } from '../renderer/utils/subplotColors';
+import { bookOwnSubplotColors, subplotColorHex, subplotColorOn, type SubplotColor } from '../renderer/utils/subplotColors';
 import { ownSubplotColorsWritable, setOwnSubplotColor } from '../utils/ownSubplotColors';
 import { getMainPlotName } from '../utils/mainPlot';
 import { planActEndScenePrefixes } from '../services/SceneInsertService';
@@ -154,7 +155,7 @@ export class CanvasConvertModal extends ErtModal {
         const actCards = this.actCards();
         this.sceneActs = actCards.length
             ? actsFromActCards(this.cards, actCards)
-            : spreadAcrossActs(this.cards.map(card => card.id), getConfiguredActCount(this.plugin.settings));
+            : spreadAcrossActs(this.cards.map(card => card.id), getConfiguredActCount(this.plugin.settings, this.book.id));
         this.cards.sort((a, b) => this.sceneAct(a) - this.sceneAct(b));
     }
 
@@ -196,9 +197,14 @@ export class CanvasConvertModal extends ErtModal {
         return filesIndexed(this.app, paths, INDEX_WAIT_MS);
     }
 
-    /** A subplot color as lower-case `#rrggbb`, read from this window's palette. */
+    /** The chosen book's 16 ring colors. */
+    private ringPalette(): string[] {
+        return bookSetup(this.plugin.settings, this.book.id).subplotColors;
+    }
+
+    /** A subplot color as lower-case `#rrggbb`, read from the chosen book's palette. */
     private hexOf(color: SubplotColor): string {
-        return readSubplotColorHex(this.containerEl.doc, color);
+        return subplotColorHex(this.containerEl.doc, color, this.ringPalette());
     }
 
     /**
@@ -221,7 +227,7 @@ export class CanvasConvertModal extends ErtModal {
         const hexOf = (color: string | null): string | null => this.cardHexOf(color);
         this.rows = items.map(item => item.row);
         this.own = bookOwnSubplotColors(book);
-        this.palette = paletteHexes(doc);
+        this.palette = paletteHexes(doc, this.ringPalette());
         const read = readCanvasSubplots(this.plugin.settings, book, this.rows, this.canvasPath, data, doc, hexOf, wheel);
         this.directory = read.directory;
         this.given.clear();
@@ -314,8 +320,8 @@ export class CanvasConvertModal extends ErtModal {
         const plans = this.colorPlans();
         const additions = this.selectedCards().map(card => this.subplotFor(card, plans) ?? getMainPlotName());
         const chosen = new Map([...plans.values()].flatMap(plan => plan.kind === 'new' ? [[plan.subplot, plan.color] as const] : []));
-        const ownNew = ownColorsForNewSubplots(this.rows, additions, this.own, chosen, color => this.hexOf(color));
-        return { plans, ownNew, after: ringColorsWith(this.rows, additions, new Map([...this.own, ...ownNew])) };
+        const ownNew = ownColorsForNewSubplots(this.rows, additions, this.own, this.ringPalette(), chosen, color => this.hexOf(color));
+        return { plans, ownNew, after: ringColorsWith(this.rows, additions, new Map([...this.own, ...ownNew]), this.ringPalette()) };
     }
 
     /** The color a card's subplot wears once the scenes join the book, lower-case hex. */
@@ -331,8 +337,8 @@ export class CanvasConvertModal extends ErtModal {
             directory: this.directory,
             plugin: this.plugin,
             palette: () => {
-                this.palette = paletteHexes(this.containerEl.doc);
-                const rings = ringColorsWith(this.rows, [], this.own);
+                this.palette = paletteHexes(this.containerEl.doc, this.ringPalette());
+                const rings = ringColorsWith(this.rows, [], this.own, this.ringPalette());
                 this.directory = this.directory.map(entry => {
                     const color = subplotColorOn(rings, entry.name);
                     return entry.pending ? entry : { ...entry, hex: this.hexOf(color) };
@@ -463,8 +469,16 @@ export class CanvasConvertModal extends ErtModal {
         for (const book of this.books) dropdown.addOption(book.id, book.title);
         dropdown.setValue(this.book.id).onChange(id => {
             if (this.busy) return;
+            const acts = getConfiguredActCount(this.plugin.settings, this.book.id);
             this.book = this.books.find(book => book.id === id) ?? this.book;
             this.anchorPath = null;
+            const actsNow = getConfiguredActCount(this.plugin.settings, this.book.id);
+            if (actsNow !== acts) {
+                if (this.act !== null && this.act > actsNow) this.act = null;
+                this.placeInActs();
+                fillActs();
+                renderCards();
+            }
             // Create waits for the new book's subplots, so no card joins the previous book's.
             this.ringsBook = null;
             this.directory = [];
@@ -486,7 +500,7 @@ export class CanvasConvertModal extends ErtModal {
             actSelect.selectEl.empty();
             const auto = this.mode === 'sketches' ? t('ui.canvasSketch.noAct') : t(this.actCards().length ? 'ui.canvasSketch.followActCards' : 'ui.canvasSketch.spreadActs');
             actSelect.addOption('', auto);
-            for (let act = 1; act <= getConfiguredActCount(this.plugin.settings); act++) actSelect.addOption(String(act), t('ui.canvasSketch.actNumber', { act }));
+            for (let act = 1; act <= getConfiguredActCount(this.plugin.settings, this.book.id); act++) actSelect.addOption(String(act), t('ui.canvasSketch.actNumber', { act }));
             actSelect.setValue(this.act === null ? '' : String(this.act));
         };
         actSelect.onChange(value => {
@@ -674,7 +688,7 @@ export class CanvasConvertModal extends ErtModal {
     /** Each card becomes a finished, numbered scene at the end of its act, in one write. */
     private async writeScenes(book: BookProfile, cards: CanvasTextCard[], folder: string, paths: Map<string, string>, plans: Map<string, CardColorSubplot>): Promise<void> {
         const { settings } = this.plugin;
-        const actCount = getConfiguredActCount(settings);
+        const actCount = getConfiguredActCount(settings, book.id);
         const byAct = new Map<number, string[]>();
         for (const card of cards) {
             const act = this.sceneAct(card);

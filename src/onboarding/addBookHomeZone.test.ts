@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import type RadialTimelinePlugin from '../main';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
+import { getConfiguredActCount } from '../utils/acts';
 import { addBookToManager } from './addBook';
 
 function pluginStub(): RadialTimelinePlugin {
@@ -24,6 +25,14 @@ describe('adding a book', () => {
         const book = await addBookToManager(pluginStub(), { title: 'Winter Letters', sourceFolder: 'Winter Letters' });
         expect(book.homeTimeZone).toBeTruthy();
         expect(new Intl.DateTimeFormat('en-US', { timeZone: book.homeTimeZone }).resolvedOptions().timeZone).toBe(computerZone);
+    });
+
+    it('gives an imported book the acts it was imported with, and leaves the other book its own', async () => {
+        const plugin = pluginStub();
+        const first = await addBookToManager(plugin, { title: 'Winter Letters', sourceFolder: 'Winter Letters' });
+        const imported = await addBookToManager(plugin, { title: 'Salt', sourceFolder: 'Salt' }, 5);
+        expect(getConfiguredActCount(plugin.settings, imported.id)).toBe(5);
+        expect(getConfiguredActCount(plugin.settings, first.id)).toBe(3);
     });
 
     it('leaves a book made from Community with no home, so its times sync as they went up', async () => {

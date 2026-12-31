@@ -5,6 +5,8 @@ vi.mock('../renderer/utils/FontMetricsCache', () => ({ estimateBeatLabelWidth: (
 
 import { createTimelineSVG } from '../renderer/TimelineRenderer';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
+import { getConfiguredActCount, parseActLabels } from '../utils/acts';
+import { changeBookSetup, syncBookSetups, timelineSetup } from '../utils/bookSetup';
 import { getMainPlotName, syncMainPlotName, withMainPlotName } from '../utils/mainPlot';
 import type { PluginRendererFacade } from '../utils/sceneHelpers';
 import type { DraftBook } from './importDraft';
@@ -53,6 +55,17 @@ describe('the import wheel', () => {
         const before = JSON.stringify(live);
         draw(importWheelSettings(live, 'Book', 5), timelineItems(book, 'Zero'));
         expect(JSON.stringify(live)).toBe(before);
+    });
+
+    it("starts from the active book's act labels and ring colors, with its own acts", () => {
+        const colors = ['#123456', ...DEFAULT_SETTINGS.subplotColors.slice(1)];
+        const live = { ...DEFAULT_SETTINGS, activeBookId: 'open', books: [{ id: 'open', title: 'Open', sourceFolder: 'Open' }] };
+        syncBookSetups(live, 'open');
+        changeBookSetup(live, 'open', { actCount: 4, actLabelsRaw: 'Dawn, Noon, Dusk, Night, Dawn again', subplotColors: colors });
+        const settings = importWheelSettings(live, 'Book', 5);
+        expect(getConfiguredActCount(settings, 'import')).toBe(5);
+        expect(parseActLabels(settings, undefined)).toEqual(['Dawn', 'Noon', 'Dusk', 'Night', 'Dawn again']);
+        expect(timelineSetup(settings).subplotColors).toEqual(colors);
     });
 });
 

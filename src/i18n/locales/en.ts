@@ -27,8 +27,6 @@ export const en = {
         pickProfile: 'Choose a profile above to convert dates.',
         noBeats: 'Choose a beat system for this book before generating beats.',
         manageBeats: 'Open Beat Manager',
-        acts: 'Review act count',
-        actMismatch: 'This book has {{book}} acts. The vault has {{vault}}. Review the vault’s act count before creating the book.',
         beatMismatch: 'No beat notes match {{label}}. Choose another system or check the Beat Model on your notes.',
         saveScores: 'Save your score edits before checking for a different beat system.',
         selectBeats: 'Choose the beat system that matches this book’s existing beat notes.',
@@ -1685,6 +1683,7 @@ export const en = {
         unavailable: 'Could not open Book Designer. Your notes are still in the selected book.',
         tooMany: 'Use a whole number between 1 and {{max}}.', decrease: 'Decrease count', increase: 'Increase count',
         repeated: 'Give this layout a new name or update the saved layout.',
+        actsBeyond: 'This book has {{count}} acts. Turn off the higher ones, or give the book more.', giveActs: 'Give this book {{count}} acts',
     },
     bookDesigner: {
         saveTemplate: {
@@ -6611,7 +6610,7 @@ export const en = {
             actsFromColumn: 'From your Act column',
             actsFromFolders: 'From your ACT folders',
             actsSplitEvenly: '{{count}}, split evenly by scene order',
-            actOverflow: 'Your export names {{highest}} acts but the timeline has {{count}}; later acts are placed in Act {{count}}. Raise the act count in Settings first to keep them.',
+            actOverflow: 'Your export names Act {{highest}}, but the book has {{scenes}}. Later acts go in Act {{count}}.',
             characters: 'Characters',
             createCharacterNotes: 'Create a note for each character',
             createCharacterNotesCount: 'Create a note for each character ({{count}})',
@@ -8375,6 +8374,19 @@ export const en = {
             connect: 'Connect this vault to Radial Timeline Community in Settings → Radial Timeline → Community, then open the link again.',
             otherBook: 'This vault shares a different book. Open the vault connected to that book, then open the link again.',
             requestMissing: 'That request is no longer waiting. Scenes asked for on Radial Timeline Community are listed in Settings → Radial Timeline → Community.',
+        },
+        /** Settings: the row above a book's acts and above its ring colors, in a vault with two books or more. */
+        bookSetup: {
+            forBook: 'For {{book}}',
+            useInAll: 'Use in all books',
+            actsOwn: 'Each book keeps its own act count and act labels.',
+            actsSame: 'All your books have this act count and these act labels.',
+            actsTitle: 'Use these acts in all books?',
+            actsMessage: 'Every book takes the act count and act labels of {{book}}. If a book has scenes in a later act, they show in its last act.',
+            colorsOwn: 'Each book keeps its own ring colors.',
+            colorsSame: 'All your books have these ring colors.',
+            colorsTitle: 'Use these ring colors in all books?',
+            colorsMessage: 'Every book takes the 16 ring colors of {{book}}.',
         },
         bookFromCommunity: {
             importName: 'Community → Vault',

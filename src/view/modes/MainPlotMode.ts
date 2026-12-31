@@ -1,3 +1,4 @@
+import { timelineSetup } from '../../utils/bookSetup';
 import { TFile } from 'obsidian';
 import { SceneInteractionManager } from '../interactions/SceneInteractionManager';
 import { openSceneNote } from '../interactions/openSceneNote';
@@ -18,7 +19,7 @@ export function setupMainPlotMode(view: RadialTimelineView, svg: SVGSVGElement):
     // The class should only be added during actual hover events
 
     // Create scene interaction manager for title expansion and styling
-    const totalActs = Math.max(3, view.plugin.settings.actCount ?? 3);
+    const totalActs = timelineSetup(view.plugin.settings).actCount;
     const manager = new SceneInteractionManager(view, svg, totalActs);
     // Keep manager enabled in this mode and read the user setting live at hover-time.
     // This allows toggling auto-expand without reopening the timeline view.

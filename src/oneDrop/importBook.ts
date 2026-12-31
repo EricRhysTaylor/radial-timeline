@@ -124,7 +124,7 @@ const idsOf = (plan: PlannedImport): ReadonlySet<string> => new Set(plan.notes.m
  * it into the last one. Goes away when each book has its own (pull request 358).
  */
 export function actsProblem(settings: RadialTimelineSettings, actCount: number): string | null {
-    return tooManyActs('ui.oneDrop.tooManyActs', actCount, getConfiguredActCount(settings));
+    return tooManyActs('ui.oneDrop.tooManyActs', actCount, getConfiguredActCount(settings, undefined));
 }
 
 function tooManyActs(message: 'ui.oneDrop.tooManyActs' | 'ui.oneDrop.tooManyActsToFinish', actCount: number, shown: number): string | null {
@@ -428,7 +428,7 @@ export function obsidianImportDeps(plugin: RadialTimelinePlugin): ImportDeps {
         computer: plugin.settingsComputer(),
         books: () => plugin.settings.books ?? [], // SAFE: a new vault has no books
         booksOnDisk,
-        shownActs: () => getConfiguredActCount(plugin.settings),
+        shownActs: () => getConfiguredActCount(plugin.settings, undefined),
         register: async plan => {
             const { activeBookId, timelineScope } = plugin.settings;
             let problem = new Error(t('ui.oneDrop.bookNotSaved'));

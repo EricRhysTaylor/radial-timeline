@@ -1,6 +1,6 @@
 import { QuickTour } from '../quickTour/QuickTour';
 import { timelineSteps } from '../quickTour/tourSteps';
-import { timelineTextSizes } from '../utils/readability';
+import { timelineTextSizes, windowZoom } from '../utils/readability';
 import { SceneDetails } from '../synopsis/SceneDetailsPanel';
 import { compressedRingLayout } from '../chronologue/compressedRingLayout';
 import { buildChronologueSceneSequence } from '../utils/sceneHelpers';
@@ -3632,16 +3632,19 @@ export class RadialTimelineView extends ItemView {
             if (this.plugin.settings.readabilityScale === 'follow') {
                 // Observe the resolved font in this pane. The native size controls
                 // can change it without resizing the pane or reloading the theme.
+                // Zoom leaves the font as it is and resizes the window instead.
                 const probe = container.createSpan({ cls: 'ert-timeline-font-probe' });
-                const readSize = () => parseFloat(doc.win.getComputedStyle(probe).fontSize);
+                const readSize = () => parseFloat(doc.win.getComputedStyle(probe).fontSize) * windowZoom(doc.win);
                 fontPx = readSize();
                 const drawn = timelineTextSizes('follow', fontPx);
-                const observer = new ResizeObserver(() => {
+                const redrawWhenChanged = () => {
                     if (!probe.isConnected || timelineTextSizes('follow', readSize()).title === drawn.title) return;
                     this.lastSnapshot = null;
                     this.refreshTimeline();
-                });
+                };
+                const observer = new ResizeObserver(redrawWhenChanged);
                 observer.observe(probe);
+                this.renderScope.registerDomEvent(doc.win, 'resize', redrawWhenChanged);
                 this.renderScope.register(() => observer.disconnect());
             }
             const { svgString, maxStageColor: calculatedMaxStageColor } = renderer.renderTimeline(scenes, { doc, viewMode: this.currentMode, fontPx, runtime: this.narrativeState.runtime, alien: this.chronologueState.alien, compressedTime: this.compressedTime && this.currentMode === 'chronologue' });

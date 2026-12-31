@@ -1,8 +1,9 @@
 import { wheelScale, wheelDetail } from '../../renderer/utils/wheelPixels';
 import { sceneArcPath } from '../../renderer/components/SceneArcs';
 import { syncUndatedSlice, wheelIndex } from '../../renderer/dom/SceneDOMIndex';
-import { TEXTPATH_START_NUDGE_PX, TEXTPATH_START_OFFSET_PX } from '../../renderer/layout/LayoutConstants';
+import { sceneTitleInset, TEXTPATH_START_NUDGE_PX, TEXTPATH_START_OFFSET_PX } from '../../renderer/layout/LayoutConstants';
 import { createSceneTitleInk } from '../../renderer/utils/sceneTitleInk';
+import { NORMAL_TITLE_SIZE, windowZoom } from '../../utils/readability';
 import { getSegmentBoundaries } from './SceneTitleExpansion';
 
 export { wheelScale } from '../../renderer/utils/wheelPixels';
@@ -18,10 +19,14 @@ interface Section {
     sample: string;
 }
 
+function titleLetters(arc: number, character: number): number {
+    return (arc - TEXTPATH_START_NUDGE_PX - TEXTPATH_START_OFFSET_PX) / character;
+}
+
 /** A scene must have room for both its own lettering and a legible target.
  * The first two limits are the same one- and four-letter cutoffs as before. */
 export function titleCapacity(arc: number, character: number, scale: number): number {
-    const letters = (arc - TEXTPATH_START_NUDGE_PX - TEXTPATH_START_OFFSET_PX) / character;
+    const letters = titleLetters(arc, character);
     const pixels = arc * scale;
     // Keep the seven-pixel overview floor. Four real glyphs can fit in
     // 22 CSS pixels on a tablet, including the scaled start offset.
@@ -42,24 +47,45 @@ export function dividerOpacity(capacity: number): number {
     return Math.round(24 * wheelDetail(capacity, 1, 4)) / 24;
 }
 
+/** The room a title has, measured where a normal title sits. Larger ones sit slightly deeper. */
 function titleArc(g: SVGGElement): number {
     const d = g.dataset;
+    const inset = Math.min(Number(d.titleInset), sceneTitleInset(NORMAL_TITLE_SIZE));
     return (Number(d.endAngleRaw) - Number(d.startAngleRaw)) *
-        Math.max(Number(d.innerR), Number(d.outerR) - Number(d.titleInset));
+        Math.max(Number(d.innerR), Number(d.outerR) - inset);
 }
 
-/** Use the book's own lettering. One text measurement per section, never per mouse move. */
+/** Use the book's own lettering, at its normal size: larger text never decides which titles
+ * show. One text measurement per section, never per mouse move. */
 function measureSections(svg: SVGSVGElement, sections: Section[]): Map<Section, number> {
     const title = svg.querySelector('.rt-scene-title');
     const style = title && svg.ownerDocument.defaultView?.getComputedStyle(title);
     const context = svg.ownerDocument.win.createEl('canvas').getContext('2d');
     if (context && style) context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    const fallback = (parseFloat(style?.fontSize ?? '') || 19) * 0.52;
+    const fallback = (parseFloat(style?.fontSize ?? '') || NORMAL_TITLE_SIZE) * 0.52;
+    const enlarged = (parseFloat(style?.getPropertyValue('--ert-scene-title-size') ?? '') || NORMAL_TITLE_SIZE) / NORMAL_TITLE_SIZE;
     return new Map(sections.map(section => {
         const text = section.sample || 'Scene title';
         const width = (context?.measureText(text).width ?? 0) / Array.from(text).length || fallback;
-        return [section, width];
+        return [section, width / enlarged];
     }));
+}
+
+/** Larger titles take only the room a ring has. The tightest section that shows its titles
+ * keeps the four letters that let them show, so growing never hides one. */
+function sizeRingTitles(characters: Map<Section, number>, levels: Map<Section, Detail>, largest: number): void {
+    const sizes = new Map<number, number>();
+    for (const [section, character] of characters) {
+        if (levels.get(section) !== 'normal') continue;
+        const room = NORMAL_TITLE_SIZE * titleLetters(section.length / section.groups.length, character) / 4;
+        sizes.set(section.ring, Math.min(sizes.get(section.ring) ?? largest, room));
+    }
+    for (const section of characters.keys()) {
+        const size = sizes.get(section.ring) ?? largest;
+        for (const group of section.groups) {
+            group.querySelector<SVGElement>('.rt-scene-title')?.style.setProperty('--ert-scene-title-size', size.toFixed(2) + 'px');
+        }
+    }
 }
 
 /** Thin, continuous runs replace the barcode of individual appearances. Keep
@@ -216,7 +242,10 @@ export function setWheelDensity(svg: SVGSVGElement, segments: number, initialSca
     const spaceNumbers = rail && hasOuterBand && mode !== 'gossamer' ? numberSpacing(svg, (rail.inner + rail.outer) / 2) : undefined;
     let lastLevels: Map<Section, Detail> | undefined;
     const edges = new Map<Section, number>();
-    const resize = (scale: number) => {
+    const largestTitle = parseFloat(svg.style.getPropertyValue('--ert-scene-title-size')) || NORMAL_TITLE_SIZE;
+    const resize = (cssScale: number) => {
+        // Zoom shrinks the wheel in CSS pixels, not on the screen. Judge room by the screen.
+        const scale = cssScale * windowZoom(svg.ownerDocument.win);
         const levels = new Map<Section, Detail>();
         const capacities = new Map<Section, number>();
         const limits = new Map<number, number>();
@@ -241,6 +270,7 @@ export function setWheelDensity(svg: SVGSVGElement, segments: number, initialSca
         if (changed) {
             if (lastLevels) clearDensity(svg);
             paintDensity(svg, segments, levels, outer, chronological, runtime, hasOuterBand);
+            if (largestTitle > NORMAL_TITLE_SIZE) sizeRingTitles(characters, levels, largestTitle);
             lastLevels = levels;
             edges.clear();
         }

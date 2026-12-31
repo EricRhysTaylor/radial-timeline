@@ -143,7 +143,7 @@ export const en = {
             },
             readability: {
                 name: 'Readability size',
-                desc: 'Follow Obsidian enlarges scene titles by up to 20% and smaller labels by up to 15% as you raise Font size in Appearance. Hover text stays the same.',
+                desc: 'Follow Obsidian enlarges scene titles by up to 20% and smaller labels by up to 15% as you raise Font size or Zoom level in Appearance. A crowded ring grows less, so no title is lost. Hover text stays the same.',
                 normal: 'Normal',
                 follow: 'Follow Obsidian',
             },

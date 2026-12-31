@@ -10,7 +10,7 @@ Timeline display options, chapters and scene notes, frontmatter key remapping, r
 *   **Auto-expand clipped scene titles**: Automatically expands truncated scene titles on hover.
 *   **Open scenes in**: Reuse an adjacent editor or split a wide timeline.
 *   **Recent drag move overlay in narrative mode**: Shows the last committed scene and beat drag moves.
-*   **Readability size**: **Normal** is the default. Choose **Follow Obsidian** to enlarge the timeline when you raise **Settings → Appearance → Font size** above 16 px. Scene titles grow by up to 20%. Beat labels, months, intermediate dates and scene numbers grow by up to 15% where space permits. Pinned scene text can grow by 30%. Hover text keeps its usual size. If you used **Large**, your setting changes to **Follow Obsidian**.
+*   **Readability size**: **Normal** is the default. Choose **Follow Obsidian** to enlarge the timeline when you raise **Font size** above 16 px or raise **Zoom level**, both in **Settings → Appearance**. Scene titles grow by up to 20%. Font size and zoom share that limit. Each ring grows only as far as its scenes have room, so a crowded ring grows less and no title is hidden. An iPad has no zoom level, so only font size counts there. Beat labels, months, intermediate dates and scene numbers grow by up to 15% where space permits. Pinned scene text can grow by 30%. Hover text keeps its usual size. If you used **Large**, your setting changes to **Follow Obsidian**.
 
 ### Chapters & scene notes
 

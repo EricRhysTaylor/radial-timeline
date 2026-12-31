@@ -235,12 +235,13 @@ describe('Pick your vault: the requests', () => {
         expect(await connect({ kind: 'new' }, VAULT_B, false, ITS_OWN)).toBe(ITS_OWN);
     });
 
-    it('a vault connected without the question: a copied folder gets its own ID, another computer keeps the vault\'s', async () => {
+    it('a vault connected without the question: a copied folder gets its own ID wherever it is opened, the vault itself keeps its ID', async () => {
         const ID = `rtv_${'a'.repeat(32)}`;
-        const connect = async (folder: string) => {
-            const { plugin } = harness();
+        const connect = async (folder: string | null, copyHere?: string) => {
+            const { plugin, secrets } = harness();
+            if (copyHere) secrets.set('rt-community-share-vault-id', copyHere);
             plugin.settings.communityShare.vaultId = ID;
-            openFrom(plugin, folder);
+            if (folder) openFrom(plugin, folder);
             vi.spyOn(obsidian, 'requestUrl')
                 .mockResolvedValueOnce(answer(200, look({ vaults: [], suggested_connection_id: null })))
                 .mockResolvedValueOnce(confirmAnswer(VAULT_B, false));
@@ -255,10 +256,15 @@ describe('Pick your vault: the requests', () => {
             const copy = await connect('/Books/Copy');
             expect(copy).toMatch(/^rtv_[A-Za-z0-9_-]{32}$/);
             expect(copy).not.toBe(ID);
-            expect(await connect('/Books/First')).toBe(ID);
+            expect(await connect('/Books/First', ID)).toBe(ID);
         } finally { mac.restore(); }
-        const otherMac = computerWithFolders('/Synced/First');
-        try { expect(await connect('/Synced/First')).toBe(ID); } finally { otherMac.restore(); }
+        // Taken to another computer, or to an iPad, where no list says whose the ID is.
+        const otherMac = computerWithFolders('/Books/Copy');
+        try { expect(await connect('/Books/Copy')).not.toBe(ID); } finally { otherMac.restore(); }
+        const onIPad = await connect(null);
+        expect(onIPad).toMatch(/^rtv_[A-Za-z0-9_-]{32}$/);
+        expect(onIPad).not.toBe(ID);
+        expect(await connect(null, ID)).toBe(ID);
     });
 
     it('A new vault waits while this computer\'s copy of the ID can\'t be read, and the code stays good', async () => {

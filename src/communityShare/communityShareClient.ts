@@ -520,7 +520,7 @@ async function cleanupUnstoredConnection(plugin: RadialTimelinePlugin, connectio
  * vault the author picked, or the one this vault's settings name), this
  * computer joins that vault with its own key and the vault's other computers
  * keep theirs. Without it, the code connects the vault as before; `newVault`
- * is the author's answer that it is none of the vaults listed.
+ * says that it is none of the vaults listed, if any are.
  */
 export async function confirmCommunityShareActivation(
     plugin: RadialTimelinePlugin,
@@ -626,8 +626,8 @@ export async function confirmCommunityShareActivation(
     const timelineShares = current.timelineShares
         ? Object.fromEntries(Object.entries(current.timelineShares).map(([bookId, record]) => [bookId, { ...record, lastError: undefined }]))
         : undefined;
-    // The author said this is none of the vaults listed, or another folder on
-    // this computer has the ID. A vault made by copying another's folder came
+    // This is none of the vaults Community lists, or another folder on this
+    // computer has the ID. A vault made by copying another's folder came
     // with that vault's ID, but without this computer's copy of it, which
     // Obsidian keeps per vault: it gets its own.
     const copied = vaultIds.id !== undefined && !vaultIds.copyUnreadable
@@ -1877,8 +1877,9 @@ export async function syncCommunityDailyIfEligible(plugin: RadialTimelinePlugin)
 
         const vault = await vaultIdToSend(plugin);
         if (!vault) return;
-        // An ID this vault gave up: every day sent under it is sent again, not the last two weeks only.
-        const backfillDue = isDailyBackfillDue(current) || vault.former !== undefined;
+        // An ID this vault gave up needs no wider window: naming it is enough for Community to
+        // join every day sent under it, and the sessions kept here may not reach back that far.
+        const backfillDue = isDailyBackfillDue(current);
         // Resolves to what was delivered (null when nothing was sent).
         const sendDays = async (windowDays: number): Promise<{ wordsIncluded: boolean } | null> => {
             const days = await buildCommunityDailyEntries(plugin, windowDays);
@@ -1907,6 +1908,8 @@ export async function syncCommunityDailyIfEligible(plugin: RadialTimelinePlugin)
                 { code: 'daily_sync_failed', message: t('ui.communityShareClient.dailySyncFailed') },
                 t('ui.communityShareClient.dailySyncUnexpected')
             );
+            // Community has heard which ID was given up: from now on this computer goes by the one kept.
+            if (vault.former) await keepVaultId(plugin, vault.id);
             // Truth from the payload itself, not from settings that may have
             // changed while the entries were building.
             return { wordsIncluded: days.every(day => day.words_added !== undefined && day.words_logged !== undefined) };
@@ -1931,7 +1934,6 @@ export async function syncCommunityDailyIfEligible(plugin: RadialTimelinePlugin)
         }
         const sentConnectionId = current.connection.connectionId;
         const sentProfileId = current.connection.profileId;
-        if (backfill && vault.former) await keepVaultId(plugin, vault.id);
         if (!backfill || !sentProfileId) return;
         // The response confirms delivery to the connection the request was
         // sent over. If a reconnect/activation replaced it while the request

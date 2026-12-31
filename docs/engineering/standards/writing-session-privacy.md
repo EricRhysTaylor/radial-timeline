@@ -153,12 +153,16 @@ vault made by copying another vault's folder gets its own ID, in two cases:
 - The first folder is still on the same Mac or PC. All vaults on a computer
   share a list of which folder has which ID (`vaultFolders.ts`, in the app's
   local storage). The list never leaves the computer.
-- The author connects it as **A new vault**, and the ID in the settings is not
-  the one this computer keeps for the vault.
+- The author connects it as **A new vault**, or connects while Community lists no
+  vault for the account, and the ID in the settings is not the one this computer
+  keeps for the vault. A vault's own second computer can meet the last case too.
+  It gets a new ID, and the two join once Sync has brought the settings together
+  and the first computer sends its days again.
 
 When Sync brings a different ID than the copy, the sync also sends the copy
-as `former_vault_id`, with the 84-day window, until the server confirms; then
-the copy becomes the settings' ID. The server stores only the hash of either.
+as `former_vault_id`, with its usual days, until the server confirms; then the
+copy becomes the settings' ID. The server joins every day sent under either, so
+no older day is sent again. The server stores only the hash of either.
 
 ### Level 2 and above, Pro, per campaign: the APR image
 

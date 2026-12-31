@@ -2670,7 +2670,7 @@ describe('Community daily season backfill', () => {
             expect(sent()[0]).toMatchObject({ vault_id: ID_A });
         });
 
-        it('settles on the one in the settings, naming the other until Community has the whole season', async () => {
+        it('settles on the one in the settings, naming the other until Community has heard, in the usual two weeks', async () => {
             const { plugin, secrets, request, sent } = arm(ID_A, ID_B);
             const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
             request.mockResolvedValueOnce({ status: 503, text: JSON.stringify({ error: { code: 'unavailable', message: 'Try later.' } }) } as never);
@@ -2679,7 +2679,7 @@ describe('Community daily season backfill', () => {
             await syncCommunityDailyIfEligible(plugin as never);
             expect(secrets.get(COPY)).toBe(ID_A);
             await syncCommunityDailyIfEligible(plugin as never);
-            expect(sent().map(body => [body.vault_id, body.former_vault_id, body.days.length])).toEqual([[ID_A, ID_B, 84], [ID_A, ID_B, 84], [ID_A, undefined, 14]]);
+            expect(sent().map(body => [body.vault_id, body.former_vault_id, body.days.length])).toEqual([[ID_A, ID_B, 14], [ID_A, ID_B, 14], [ID_A, undefined, 14]]);
             warn.mockRestore();
         });
 

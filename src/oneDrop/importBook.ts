@@ -51,8 +51,8 @@ export interface ImportDeps {
     vault: NewBookVault & {
         /** To the trash, as the author's Obsidian does it. */
         trashNote(path: string): Promise<void>;
-        /** Nobody saved this note again after it was made. */
-        isUntouched(path: string): Promise<boolean>;
+        /** This note was made right after the one before it (null for the first), and nobody saved it since. */
+        isFromImport(path: string, before: string | null): Promise<boolean>;
         /** The folder and these notes in it, all at once. Returns false, and leaves it, when it holds anything else. */
         trashFolder(path: string, notes: readonly string[]): Promise<boolean>;
     };
@@ -166,6 +166,7 @@ export async function finishImport(deps: ImportDeps, plan: PlannedImport, onProg
     for (const [index, note] of plan.notes.entries()) {
         onProgress(index, plan.notes.length);
         const path = transferNotePath(plan.folder, note.fileName);
+        let isWriting = false;
         try {
             const found = onDisk.get(note.sceneId);
             if (found?.state === 'cut') {
@@ -173,8 +174,11 @@ export async function finishImport(deps: ImportDeps, plan: PlannedImport, onProg
                 rewritten.push(note.fileName);
             } else if (found) continue;
             if (await vault.exists(path)) return stopped(t('ui.oneDrop.noteInTheWay', { note: note.fileName }));
+            isWriting = true;
             await vault.create(path, note.content);
         } catch (error) {
+            // What a failed write leaves behind goes at once, while there is no doubt whose it is.
+            if (isWriting) await removeCut(vault, path, note.content);
             return stopped(t('ui.oneDrop.noteFailed', { note: note.fileName, reason: reasonOf(error) }));
         }
     }
@@ -193,6 +197,15 @@ export async function finishImport(deps: ImportDeps, plan: PlannedImport, onProg
     }
     await forget(deps);
     return { kind: 'done', plan, rewritten, shorter: [...written.values()].filter(note => note.isShorter).flatMap(note => note.paths) };
+}
+
+async function removeCut(vault: ImportDeps['vault'], path: string, content: string): Promise<void> {
+    try {
+        const left = await vault.exists(path) ? await vault.read(path) : content;
+        if (left !== content && content.startsWith(left)) await vault.trashNote(path);
+    } catch (error) {
+        console.error('One drop: a note cut short could not be removed:', error);
+    }
 }
 
 /**
@@ -240,8 +253,8 @@ interface NoteOnDisk {
  *
  * The author cutting the end of a scene and a write that failed partway leave
  * the same text. Notes are written in order, so only the last one there can be a
- * failed write, and only while nobody has saved it since. Any doubt makes it the
- * author's.
+ * failed write, and only when it was made right after the one before it and not
+ * saved since. Any doubt makes it the author's.
  */
 async function notesOnDisk(vault: ImportDeps['vault'], plan: PlannedImport): Promise<Map<string, NoteOnDisk>> {
     const found = new Map<string, NoteOnDisk>();
@@ -259,8 +272,10 @@ async function notesOnDisk(vault: ImportDeps['vault'], plan: PlannedImport): Pro
             ? { ...before, paths: [...before.paths, path], state: 'changed', isShorter: false }
             : { paths: [path], content, state: content === note.content ? 'whole' : 'changed', isShorter });
     }
-    const last = [...plan.notes].reverse().map(note => found.get(note.sceneId)).find(note => note !== undefined);
-    if (last?.isShorter && await vault.isUntouched(last.paths[0])) last.state = 'cut';
+    const inOrder = plan.notes.flatMap(note => found.get(note.sceneId) ?? []); // SAFE: a note that is not on disk has no place in the list
+    const last = inOrder[inOrder.length - 1];
+    const before = inOrder[inOrder.length - 2]?.paths[0] ?? null; // SAFE: null says it is the only one
+    if (last?.isShorter && await vault.isFromImport(last.paths[0], before)) last.state = 'cut';
     return found;
 }
 
@@ -317,9 +332,12 @@ export function obsidianImportDeps(plugin: RadialTimelinePlugin): ImportDeps {
     return {
         vault: {
             ...newBookVault(app),
-            isUntouched: path => {
-                const file = app.vault.getFileByPath(path);
-                return Promise.resolve(!!file && file.stat.mtime - file.stat.ctime < 1000);
+            isFromImport: async (path, before) => {
+                const made = app.vault.getFileByPath(path)?.stat;
+                const previous = before ? app.vault.getFileByPath(before)?.stat.ctime : (await adapter.stat(savedPath))?.mtime;
+                if (!made || previous === undefined) return false;
+                // Some editors save by putting a new file in place, and sync does too. Neither falls in the import's own seconds.
+                return Math.abs(made.mtime - made.ctime) < 1000 && Math.abs(made.ctime - previous) < 2000;
             },
             trashNote: async path => {
                 const file = app.vault.getFileByPath(path);

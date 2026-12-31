@@ -38,7 +38,7 @@ function world(files: Record<string, string> = {}) {
             },
             read: async path => { const text = disk.get(path); if (text === undefined) throw new Error('gone'); return text; },
             notesIn: async folder => inside(folder).filter(path => path.endsWith('.md')),
-            isUntouched: async path => !state.savedAgain.has(path),
+            isFromImport: async path => !state.savedAgain.has(path),
             trashNote: async path => { step(); disk.delete(path); state.trash.push(path); },
             trashFolder: async (path, notes) => {
                 if (!folders.has(path) || inside(path).some(other => !notes.includes(other))) return false;
@@ -175,6 +175,35 @@ describe('importing a book', () => {
         const undone = await meanwhile();
         expect(await undoImport(undone.deps, book)).toEqual({ kept: [`${FOLDER}/01 Dawn.md`] });
         expect([...undone.disk.keys()].sort()).toEqual([`${FOLDER}/01 Dawn.md`, `${FOLDER}/Ideas.md`]);
+    });
+
+    it('writes a note again that was cut short when Obsidian closed, and says so', async () => {
+        const book = plan();
+        const [, noon] = book.notes;
+        const path = `${FOLDER}/${noon.fileName}`;
+        const closed = async () => {
+            const made = world();
+            made.state.stopAt = 5;
+            await importBook(made.deps, book);
+            made.disk.set(path, noon.content.slice(0, 40));
+            return made;
+        };
+        const finished = await closed();
+        expect(await finishImport(finished.deps, book)).toMatchObject({ kind: 'done', rewritten: [noon.fileName], shorter: [] });
+        expect(finished.disk.get(path)).toBe(noon.content);
+        const undone = await closed();
+        expect(await undoImport(undone.deps, book)).toEqual({ kept: [] });
+        expect(undone.disk.size).toBe(0);
+    });
+
+    it('knows a note of its own by when it was made', async () => {
+        const stats: Record<string, { ctime: number; mtime: number }> = {
+            'one.md': { ctime: 10_000, mtime: 90_000 }, 'next.md': { ctime: 10_020, mtime: 10_021 }, 'edited.md': { ctime: 10_020, mtime: 60_000 }, 'replaced.md': { ctime: 60_000, mtime: 60_000 },
+        };
+        const vault = { getFileByPath: (path: string) => stats[path] ? { stat: stats[path] } : null, adapter: { stat: async () => ({ ctime: 1, mtime: 9_990 }) } };
+        const { isFromImport } = obsidianImportDeps({ settings: DEFAULT_SETTINGS, app: { vault }, pluginFolder: () => 'plugins/rt' } as unknown as RadialTimelinePlugin).vault; // SAFE: the times are all it reads
+        expect(await Promise.all(['next.md', 'edited.md', 'replaced.md', 'gone.md'].map(path => isFromImport(path, 'one.md')))).toEqual([true, false, false, false]);
+        expect(await Promise.all(['next.md', 'replaced.md'].map(path => isFromImport(path, null)))).toEqual([true, false]);
     });
 
     it('takes a scene the author cut for the author’s, not for a write that failed', async () => {

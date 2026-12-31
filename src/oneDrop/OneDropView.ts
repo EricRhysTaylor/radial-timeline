@@ -18,7 +18,7 @@ import type { BookProfile } from '../types/settings';
 import { parseActLabels, resolveActLabel } from '../utils/acts';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import { draftBook, EditHistory, startingEdits, startingMapping, type DraftBook } from './importDraft';
-import { countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type PlannedImport } from './importBook';
+import { actsProblem, countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type PlannedImport } from './importBook';
 import { draftSubplotColors, drawImportWheel, type ImportWheel } from './importWheel';
 import { renderDropPanel, renderDropWheel } from './dropScreen';
 import { readManuscript, titleFromSource, type ManuscriptChoice, type ManuscriptFiles, type ManuscriptReading } from './readManuscript';
@@ -306,15 +306,16 @@ export class OneDropView extends ItemView {
             const destination = this.service.destinationFor(target);
             const overlap = this.deps.overlap(destination);
             const taken = this.service.destinationExists(target);
+            const acts = actsProblem(this.plugin.settings, book.actCount);
             const where = foot.createDiv({ cls: 'ert-one-drop__where' });
-            where.toggleClass('is-problem', !target.title || taken || !!overlap);
+            where.toggleClass('is-problem', !target.title || taken || !!overlap || !!acts);
             setIcon(where.createSpan(), 'folder');
             where.createSpan({ text: !target.title ? t('ui.onboardingScrivenerReview.needTitle')
                 : taken ? t('ui.onboardingScrivenerReview.folderTaken', { name: basename(destination) })
                     : overlap ? t('ui.onboardingModal.containsRegisteredBook', { title: overlap })
-                        : t('ui.onboardingScrivenerReview.createsDestination', { destination }) });
+                        : acts ?? t('ui.onboardingScrivenerReview.createsDestination', { destination }) });
             new ButtonComponent(foot).setButtonText(t('common.cancel')).onClick(() => this.leaf.detach());
-            new ButtonComponent(foot).setCta().setDisabled(!target.title || taken || !!overlap)
+            new ButtonComponent(foot).setCta().setDisabled(!target.title || taken || !!overlap || !!acts)
                 .setButtonText(t('ui.onboardingScrivenerReview.importScenes', { scenes: tCount('scene', book.scenes.length) }))
                 .onClick(() => {
                     const plan = planImport({ title: target.title, folder: destination, actCount: book.actCount, proposals: book.proposals }, this.plugin.settings);

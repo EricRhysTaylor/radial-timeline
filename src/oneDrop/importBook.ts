@@ -26,6 +26,7 @@ import { basename } from '../onboarding/paths';
 import type { SceneProposal } from '../onboarding/OnboardingService';
 import { importedSceneNote } from '../timetable/sceneIntakeTemplate';
 import type { RadialTimelineSettings } from '../types/settings';
+import { getConfiguredActCount } from '../utils/acts';
 import { getOverlappingBook } from '../utils/books';
 
 const IMPORT_SCHEMA_VERSION = 1;
@@ -80,6 +81,16 @@ type Progress = (written: number, total: number) => void;
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error)).trim().replace(/\.$/, '');
 
 /** The notes the import will make, each with its text and its own scene ID. */
+/**
+ * Why this book's acts can't be shown yet. One act count serves every book in the
+ * vault: raising it would change the others, and the timeline folds the acts above
+ * it into the last one. Goes away when each book has its own (pull request 358).
+ */
+export function actsProblem(settings: RadialTimelineSettings, actCount: number): string | null {
+    const shown = getConfiguredActCount(settings);
+    return actCount > shown ? t('ui.oneDrop.tooManyActs', { acts: t('ui.oneDrop.acts', { count: actCount }), shown }) : null;
+}
+
 export function planImport(book: { title: string; folder: string; actCount: number; proposals: readonly SceneProposal[] }, settings: RadialTimelineSettings): PlannedImport {
     const scenes = book.proposals.map((proposal, index) => ({ ...proposal, order: index + 1 }));
     const width = sceneNumberWidth(scenes);

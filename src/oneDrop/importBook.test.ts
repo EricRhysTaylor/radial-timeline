@@ -6,7 +6,7 @@ import { flattenScenes } from '../onboarding/adapters/manuscriptModel';
 import type RadialTimelinePlugin from '../main';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { draftBook, startingEdits } from './importDraft';
-import { countWritten, finishImport, importBook, planImport, undoImport, unfinishedImport, type ImportDeps, type PlannedImport } from './importBook';
+import { actsProblem, countWritten, finishImport, importBook, planImport, undoImport, unfinishedImport, type ImportDeps, type PlannedImport } from './importBook';
 import { computerManuscript, readManuscript } from './readManuscript';
 
 const FOLDER = 'Salt RT';
@@ -77,6 +77,11 @@ describe('planning the notes', () => {
         expect(notes[0].fileName).toMatch(/^001 Long/);
         expect(notes[99].fileName).toBe('100 Day 99.md');
     });
+});
+
+it('says when a book has more acts than the timeline shows, so none fold into the last', () => {
+    expect(actsProblem({ ...DEFAULT_SETTINGS, actCount: 5 }, 5)).toBeNull();
+    expect(actsProblem(DEFAULT_SETTINGS, 5)).toMatch(/5 acts.*shows 3/);
 });
 
 describe('importing a book', () => {

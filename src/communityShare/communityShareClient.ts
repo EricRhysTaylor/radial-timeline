@@ -1768,7 +1768,7 @@ export async function resumeCommunitySharing(plugin: RadialTimelinePlugin): Prom
         sharingPaused: false,
         sharingPausedAt: undefined,
         sharingNoticeOwed: hasCommunityConnection(current) ? { action: 'resume', ...(untoldPause ? { pausedAt: untoldPause } : {}) } : undefined,
-        scheduledPublishEnabled: true,
+        scheduledPublishEnabled: deriveCommunityShareMode(current) !== 'private',
         publishHistory: appendHistory(current, {
             id: `resume-${at}`,
             action: 'resume',
@@ -2450,9 +2450,23 @@ async function pushTimeline(plugin: RadialTimelinePlugin, asked: Pick<BookProfil
     if (!canShareTimelineToCommunity(live)) {
         throw new CommunityShareError('sharing_level_required', t('ui.communityShareClient.timelineLevelRequired'));
     }
-    // Nothing waits from here to the request: another computer's settings can have changed the book since its scenes were read.
+    // Never use an existing live timeline as a Private Sync destination. Re-read
+    // the website state on changed sends, not on every timer tick.
+    if (deriveCommunityShareMode(live) === 'private') {
+        const status = await postTimelineShare(plugin, {
+            connection_id: connectionId, current_secret: currentSecret,
+            action: 'status', plugin_book_key: communityBookKeys(plugin).send(book.id),
+        });
+        if (status.shared && status.share?.status !== 'private') {
+            throw new CommunityShareError('timeline_live', t('ui.communityShareSection.privateLiveTimeline'));
+        }
+        if (!canShareTimelineToCommunity(assertStillSendable(plugin, connection))) {
+            throw new CommunityShareError('sharing_level_required', t('ui.communityShareClient.timelineLevelRequired'));
+        }
+    }
+    // Check again after the status call, including a switch turned off while waiting.
     // Keep timeline updated was turned off meanwhile: nothing goes, and there is nothing to report.
-    if (!create && !timelineShareFor(live, book.id)?.enabled) return null;
+    if (!create && !timelineShareFor(assertStillSendable(plugin, connection), book.id)?.enabled) return null;
     const bookNow = bookStillThere(plugin, book);
     if (nameChoice(plugin, bookNow) !== named || (labelledTitle && nameToSend(plugin, bookNow) !== labelledTitle)) {
         throw new CommunityShareError('book_changed', t('ui.communityShareSection.bookTitleChanged'));
@@ -2599,8 +2613,8 @@ export async function setTimelineShareDetails(
 ): Promise<TimelineShareAnswer> {
     const { connectionId, currentSecret, connection } = await requireActiveConnection(plugin);
     const live = assertStillSendable(plugin, connection);
-    if (!canShareTimelineToCommunity(live)) {
-        throw new CommunityShareError('sharing_level_required', t('ui.communityShareClient.timelineLevelRequired'));
+    if (!canShareAprToCommunity(live)) {
+        throw new CommunityShareError('sharing_level_required', t('ui.communityShareClient.publishLocked'));
     }
     return postTimelineShare(plugin, {
         connection_id: connectionId,
@@ -2720,7 +2734,7 @@ export function isBookTransferNotFound(error: unknown): boolean {
 /**
  * One call to timeline-transfer-sync. The outcome is a book whose timeline is
  * kept updated from this vault, so the gate is the timeline's: connected, not
- * paused, and a level above Private. Checked before the secret is read and
+ * paused, and sync enabled. Checked before the secret is read and
  * again immediately before the request leaves, like every sender here.
  */
 async function postBookTransfer<T>(

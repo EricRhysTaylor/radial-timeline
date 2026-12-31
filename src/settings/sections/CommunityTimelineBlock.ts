@@ -245,6 +245,7 @@ function drawCommunityTimelineBlock({ plugin, book, rerender, openCoreBooks, rel
     // The section renders this block only while connected at a level that
     // shares timelines, or paused; the policy row says which.
     const canShare = canShareTimelineToCommunity(settings);
+    const privateSync = settings.tier === 0;
     if (!book.sourceFolder?.trim()) {
         new Setting(block).setDesc(t('ui.communityShareSection.timelineNoBook'));
         return;
@@ -260,6 +261,7 @@ function drawCommunityTimelineBlock({ plugin, book, rerender, openCoreBooks, rel
     // author's last change; "Website checked" in the focal card says when it was read.
     const answer = cached?.answer;
     const share = answer?.share;
+    const liveInPrivate = privateSync && share?.status === 'active';
     if (stale) refreshTimelineStatus(plugin, bookId, key);
 
     // One book, one wheel focal card (rendered above controls when a timeline share exists).
@@ -322,13 +324,13 @@ function drawCommunityTimelineBlock({ plugin, book, rerender, openCoreBooks, rel
     // Ongoing behavior: the sole toggle switch in the Community workspace.
     const shareRow = new Setting(block)
         .setName(t('ui.communityShareSection.timelineShareName'))
-        .setDesc(cached?.error && !answer
+        .setDesc(liveInPrivate ? t('ui.communityShareSection.privateLiveTimeline') : cached?.error && !answer
             ? t('ui.communityShareSection.timelineStatusUnknown')
             : paused
                 ? t('ui.communityShareSection.timelineUpdatesPausedVault')
                 : shareDescription(pluginBookTitle(plugin, book), record, answer))
         .addToggle(toggle => {
-            toggle.setValue(record?.enabled === true).setDisabled(paused || (!canShare && !record?.enabled));
+            toggle.setValue(record?.enabled === true).setDisabled(paused || ((!canShare || liveInPrivate) && !record?.enabled));
             toggle.onChange(async next => {
                 if (!next) {
                     try {
@@ -452,7 +454,7 @@ function drawCommunityTimelineBlock({ plugin, book, rerender, openCoreBooks, rel
 
     const body = metadata.createDiv({ cls: `${ERT_CLASSES.STACK} ert-community-metadata__body` });
     const grid = body.createDiv({ cls: 'ert-community-metadata__grid' });
-    const controlsDisabled = paused || !canShare || detailSaves.has(key);
+    const controlsDisabled = privateSync || paused || !canShare || detailSaves.has(key);
 
     for (const { field, label } of labels) {
         const item = grid.createEl('label', { cls: 'ert-community-checkbox' });

@@ -288,7 +288,24 @@ describe('Share timeline', () => {
         expect(timelineCalls(request)).toEqual([]);
     });
 
-    it('is refused at the Private level', async () => {
+    it('checks Private Sync destinations and never pushes a live timeline', async () => {
+        const h = harness();
+        Object.assign(h.plugin.settings.communityShare, { enabled: true, tier: 0, audience: 'private_draft' });
+        const request = respondToProjectSyncAndTimeline(answer('active'));
+        await expect(startTimelineSharing(h.plugin as never, h.book as never)).rejects.toMatchObject({ code: 'timeline_live' });
+        expect(timelineCalls(request).map(call => call.action)).toEqual(['status']);
+    });
+
+    it('can sync a private timeline without publishing a profile', async () => {
+        const h = harness();
+        Object.assign(h.plugin.settings.communityShare, { enabled: true, tier: 0, audience: 'private_draft' });
+        const request = respondToProjectSyncAndTimeline(answer());
+        await startTimelineSharing(h.plugin as never, h.book as never);
+        expect(timelineCalls(request).map(call => call.action)).toEqual(['status', 'push']);
+        expect(h.plugin.settings.communityShare.scheduledPublishEnabled).toBe(false);
+    });
+
+    it('honors a previously disabled vault', async () => {
         const h = harness();
         h.plugin.settings.communityShare.enabled = false;
         h.plugin.settings.communityShare.tier = 0;

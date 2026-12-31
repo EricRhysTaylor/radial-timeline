@@ -36,8 +36,8 @@ describe('obsidian://radial-timeline-transfer', () => {
             .toMatchObject({ kind: 'notice', text: expect.stringContaining('Connect this vault') });
         expect(bookFromCommunityLinkRoute(plugin(s => { s.sharingPaused = true; }), { id: TRANSFER_ID }))
             .toMatchObject({ kind: 'notice', text: expect.stringContaining('Resume sharing') });
-        expect(bookFromCommunityLinkRoute(plugin(s => { s.tier = 0; }), { id: TRANSFER_ID }))
-            .toMatchObject({ kind: 'notice', text: expect.stringContaining('above Private') });
+        expect(bookFromCommunityLinkRoute(plugin(s => { s.tier = 0; s.audience = 'private_draft'; }), { id: TRANSFER_ID }))
+            .toMatchObject({ kind: 'open' });
     });
 });
 

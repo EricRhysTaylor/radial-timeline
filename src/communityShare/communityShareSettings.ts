@@ -162,10 +162,9 @@ export function hasCommunityConnection(settings: CommunityShareSettings): settin
 }
 
 /**
- * The "this vault shares" check: Community on (any level but an explicitly
- * chosen Private), connected, with a connection id and a stored secret id.
+ * The "this vault shares" check: sync enabled, connected, with a connection id and a stored secret id.
  * Every sharing call (requireActiveConnection, report publish, project shell
- * sync) uses it, so choosing Private stops them all.
+ * sync) uses it. Publishing has separate audience and field checks.
  */
 export function hasActiveCommunityConnection(settings: CommunityShareSettings): settings is ActiveCommunityShareSettings {
     return settings.enabled && hasCommunityConnection(settings);
@@ -206,14 +205,16 @@ export function canShareAprToCommunity(settings: CommunityShareSettings): boolea
         && settings.tier <= 4;
 }
 
-/** A timeline is a curated project artifact too, so it follows the APR's level. */
+/** Private Sync permits book transfers and opt-in private timelines. Reports and scene text keep their own permissions. */
 export function canShareTimelineToCommunity(settings: CommunityShareSettings): boolean {
-    return canShareAprToCommunity(settings);
+    return canShareAprToCommunity(settings) || (settings.tier === 0 && settings.audience === 'private_draft'
+        && expectsBookListSync(settings));
 }
 
 export function buildCommunityShareModeUpdate(mode: CommunityShareMode): Partial<CommunityShareSettings> {
     return {
-        enabled: mode !== 'private',
+        enabled: true,
+        ...(mode === 'private' ? { scheduledPublishEnabled: false } : {}),
         tier: COMMUNITY_SHARE_MODE_TIERS[mode],
         audience: mode === 'private' ? 'private_draft' : 'public',
         fieldPolicy: buildCommunityShareFieldPolicyForMode(mode),

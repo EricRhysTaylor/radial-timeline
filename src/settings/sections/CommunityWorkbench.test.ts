@@ -1280,7 +1280,7 @@ describe('Settings → Community Instrument Panel workbench', () => {
         expect(fold.find('ert-kicker')).toEqual([]);
 
         expect(readout('Book')?.content).toBe('The Paper Orchard');
-        expect(readout('Sharing')?.content).toBe('Level 4 — Everything above, plus scene text you send');
+        expect(readout('Sharing')?.content).toBe('Scene Sharing');
         expect(readout('Title')?.content).toBe('The Paper Orchard');
         expect(readout('Book status')?.content).toBe('Revising');
         expect(readout('Genre')?.classList.contains('is-empty')).toBe(true);

@@ -6,6 +6,7 @@ import {
     buildCommunityShareModeUpdate,
     buildDefaultCommunityShareSettings,
     canShareAprToCommunity,
+    canShareSceneText,
     deriveCommunityShareMode,
     deskLampChoices,
     expectsBookListSync,
@@ -95,7 +96,7 @@ describe('Community Share settings', () => {
 
     it('maps sharing modes to launch-safe tier, audience, and field bundles', () => {
         const privateUpdate = buildCommunityShareModeUpdate('private');
-        expect(privateUpdate.enabled).toBe(false);
+        expect(privateUpdate.enabled).toBe(true);
         expect(privateUpdate.tier).toBe(0);
         expect(privateUpdate.audience).toBe('private_draft');
         expect(Object.values(privateUpdate.fieldPolicy ?? {}).every(value => value === false)).toBe(true);
@@ -173,7 +174,11 @@ describe('hasActiveCommunityConnection', () => {
         expect(hasActiveCommunityConnection({ ...connected(), sharingPaused: true })).toBe(true);
     });
 
-    it('expects a book-list sync only while sharing runs: not paused, not Private', () => {
+    it('keeps Private Sync separate from publishing and respects pause and disable', () => {
+        const sync = { ...connected(), ...buildCommunityShareModeUpdate('private') };
+        expect(expectsBookListSync(sync)).toBe(true);
+        expect(canShareAprToCommunity(sync)).toBe(false);
+        expect(canShareSceneText(sync)).toBe(false);
         expect(expectsBookListSync(connected())).toBe(true);
         expect(expectsBookListSync({ ...connected(), sharingPaused: true })).toBe(false);
         expect(expectsBookListSync({ ...connected(), enabled: false })).toBe(false);

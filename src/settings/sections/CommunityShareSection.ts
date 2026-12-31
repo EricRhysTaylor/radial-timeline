@@ -353,7 +353,7 @@ function renderSharingAction(
 ): void {
     row.addButton(button => {
         if (state.action === 'resume') {
-            const idleText = t('ui.communityShareSection.resumeButton');
+            const idleText = t(deriveCommunityShareMode(normalizeCommunityShareSettings(plugin.settings.communityShare)) === 'private' ? 'ui.communityShareSection.resumeSync' : 'ui.communityShareSection.resumeButton');
             button.setButtonText(idleText).setCta().onClick(() => runSharingButton(plugin, button, {
                 idleText, busyText: t('ui.communityShareSection.resumingButton'), enabled: true,
                 failed: t('ui.communityShareSection.resumeFailed'),
@@ -361,7 +361,7 @@ function renderSharingAction(
                 done: () => { new Notice(t('ui.communityShareSection.resumedNotice')); redraw(); },
             }));
         } else if (state.action === 'pause') {
-            const idleText = t('ui.communityShareSection.pauseButton');
+            const idleText = t(deriveCommunityShareMode(normalizeCommunityShareSettings(plugin.settings.communityShare)) === 'private' ? 'ui.communityShareSection.pauseSync' : 'ui.communityShareSection.pauseButton');
             button.setButtonText(idleText).onClick(() => runSharingButton(plugin, button, {
                 idleText, enabled: true, failed: t('ui.communityShareSection.pauseFailed'),
                 work: () => pauseCommunitySharing(plugin),
@@ -942,7 +942,21 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
             fitSelectToSelectedLabel(dropdown.selectEl, { minPx: 112, maxPx: 460, extraPx: 18 });
         });
     policyRow.settingEl.addClass('ert-community-policy__row');
-    renderSharingAction(plugin, policyRow, sharingState, sharingState.canBegin, redraw);
+    // Older vaults could explicitly turn sync off by choosing Private. Keep
+    // those vaults stopped until their author opts in, without a public step.
+    if (mode === 'private' && isConnected && !settings.sharingPaused) {
+        if (!settings.enabled) {
+            policyRow.setDesc(t('ui.communityShareSection.privateSyncOff'));
+            policyRow.addButton(button => button.setButtonText(t('ui.communityShareSection.enablePrivateSync')).onClick(async () => {
+                await save(buildCommunityShareModeUpdate('private'));
+                await syncCommunityProjectsIfConnected(plugin);
+            }));
+        } else {
+            renderSharingAction(plugin, policyRow, { ...sharingState, action: 'pause' }, false, redraw);
+        }
+    } else if (mode !== 'private' || settings.sharingPaused) {
+        renderSharingAction(plugin, policyRow, sharingState, sharingState.canBegin, redraw);
+    }
 
     const details = policyZone.createEl('details', { cls: 'ert-communityPreviewDetails' });
     details.open = sharingDetailsOpen;

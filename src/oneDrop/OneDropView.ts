@@ -15,7 +15,7 @@ import { OnboardingService } from '../onboarding/OnboardingService';
 import { basename } from '../onboarding/paths';
 import { t, tCount } from '../i18n';
 import type { BookProfile } from '../types/settings';
-import { parseActLabels, resolveActLabel } from '../utils/acts';
+import { getConfiguredActCount, parseActLabels, resolveActLabel } from '../utils/acts';
 import { timelineSetup } from '../utils/bookSetup';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import { draftBook, EditHistory, startingEdits, startingMapping, type DraftBook } from './importDraft';
@@ -273,6 +273,7 @@ export class OneDropView extends ItemView {
         const edits = startingEdits(reading.model, {
             title: titleFromSource(source.name),
             mapping: startingMapping(reading.model, reading.fromScrivener),
+            startingActs: getConfiguredActCount(this.plugin.settings, undefined),
         }, reading.doubts);
         keptReview = { source, reading, onImported, history: new EditHistory(edits), folds: { columns: false, addingSubplot: false, acts: new Set() }, openScene: null };
         this.showReview(keptReview);

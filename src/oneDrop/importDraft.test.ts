@@ -6,8 +6,9 @@ import { OnboardingService } from '../onboarding/OnboardingService';
 import type { DoubtfulText } from './readManuscript';
 import type RadialTimelinePlugin from '../main';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
+import { resolveChapters } from '../utils/timelineChapters';
 import {
-    addSubplot, draftBook, editScene, EditHistory, moveScene, restoreActs, setColumnTarget, setIncluded, setSubplotColumn, spreadOver, startingEdits, startingMapping, startNextActAt, subplotColumn, toggleSubplot,
+    addSubplot, draftBook, editScene, EditHistory, moveScene, restoreActs, setColumnTarget, setIncluded, setSubplotColumn, spreadOver, startChapter, startingEdits, startingMapping, startNextActAt, subplotColumn, toggleSubplot,
     type ImportEdits, type Propose,
 } from './importDraft';
 
@@ -26,7 +27,7 @@ async function read(outline = true, acts?: number[], settings?: string[]): Promi
         } : null),
     }, 'Draft');
     if (result.kind !== 'ok') throw new Error(result.kind);
-    return { model: result.model, edits: startingEdits(result.model, { title: 'Pride and Prejudice', mapping: proposeScrivenerAutomap(result.model.customFields) }) };
+    return { model: result.model, edits: startingEdits(result.model, { title: 'Pride and Prejudice', mapping: proposeScrivenerAutomap(result.model.customFields), startingActs: 3 }) };
 }
 
 describe('text left out of the book', () => {
@@ -34,7 +35,7 @@ describe('text left out of the book', () => {
 
     it('starts out only when nothing in it reads as prose', async () => {
         const { model } = await read(false);
-        const edits = startingEdits(model, { title: 'Book', mapping: {} }, [doubt('properties', [0], true), doubt('before', [1]), doubt('contents', [2, 3], true), doubt('repeat', [4])]);
+        const edits = startingEdits(model, { title: 'Book', mapping: {}, startingActs: 3 }, [doubt('properties', [0], true), doubt('before', [1]), doubt('contents', [2, 3], true), doubt('repeat', [4])]);
         const draft = book(model, edits);
         expect(draft.scenes.map(scene => [scene.number, scene.id])).toEqual([[1, 1], [2, 4], [3, 5]]);
         expect(draft.words).toBe(9);
@@ -135,6 +136,50 @@ describe('the import draft', () => {
         expect(actsOf(model, [1, 2, 3, 5].reduce((next, id) => editScene(next, id, { chapter: `Chapter ${id}` }), five))).toEqual(before);
     });
 
+    describe('a chapter the author starts', () => {
+        const chaptersOf = (model: ManuscriptModel, edits: ImportEdits) => book(model, edits).proposals.map(proposal => proposal.frontmatter?.Chapter ?? '');
+
+        it('is numbered in book order, whichever is started first', async () => {
+            const { model, edits } = await read(false);
+            const started = startChapter(startChapter(edits, 2), 0);
+            expect(chaptersOf(model, started)).toEqual(['Chapter 1', '', 'Chapter 2', '', '', '']);
+            const { chapters } = resolveChapters(book(model, started).proposals.map(({ title, frontmatter }) => ({ path: title, rawFrontmatter: frontmatter })), { source: { kind: 'property' }, bookFolder: '' });
+            expect(chapters.map(chapter => chapter.scenePaths.length)).toEqual([2, 4]);
+        });
+
+        it('is numbered again when one is taken away or a scene moves', async () => {
+            const { model, edits } = await read(false);
+            const three = [0, 2, 4].reduce(startChapter, edits);
+            expect(chaptersOf(model, editScene(three, 0, { chapter: '' }))).toEqual(['', '', 'Chapter 1', '', 'Chapter 2', '']);
+            const named = editScene(three, 0, { chapter: 'Arrivals' });
+            const moved = moveScene(named, book(model, named), book(model, named).scenes[2], 1);
+            if (!moved) throw new Error('did not move');
+            expect(chaptersOf(model, moved)).toEqual(['Arrivals', '', '', 'Chapter 2', 'Chapter 3', '']);
+        });
+
+        it('leaves a title the author typed or the file gave, and never takes the same one', async () => {
+            const { model, edits } = await read(false);
+            const typed = editScene(editScene(edits, 0, { chapter: 'chapter 1' }), 4, { chapter: 'Chapter 2' });
+            const started = [2, 3, 5].reduce(startChapter, typed);
+            const titles = chaptersOf(model, started);
+            expect([titles[0], titles[4]]).toEqual(['chapter 1', 'Chapter 2']);
+            expect(new Set(titles.filter(Boolean).map(title => String(title).toLowerCase())).size).toBe(5);
+        });
+    });
+
+    it('keeps the acts it started with when the timeline goes to a book with fewer', async () => {
+        const settings = { ...DEFAULT_SETTINGS, actCount: 5 };
+        const five = new OnboardingService({ settings } as unknown as RadialTimelinePlugin); // SAFE: as above
+        const draft = (from: ImportEdits) => draftBook(model, from, (source, options) => five.buildStructureOnlyProposals(source, options));
+        const { model, edits: start } = await read(false);
+        const edits = { ...start, startingActs: 5 };
+        const moved = startNextActAt(edits, draft(edits), draft(edits).scenes[4]);
+        const before = draft(moved);
+        expect(Math.max(...before.scenes.map(scene => scene.act))).toBe(5);
+        settings.actCount = 3;
+        expect(draft({ ...moved, title: 'Another title' })).toEqual(before);
+    });
+
     it('keeps the acts the file names, all five of them, until the author picks a number', async () => {
         const { model, edits } = await read(false, [1, 1, 2, 3, 4, 5]);
         const start = book(model, edits);
@@ -174,7 +219,7 @@ describe('the import draft', () => {
         // A vault set to more acts than that can have them all named.
         const many = new OnboardingService({ settings: { ...DEFAULT_SETTINGS, actCount: 120 } } as unknown as RadialTimelinePlugin); // SAFE: as above
         const high = await read(true, undefined, ['1', '2', '3', '99', '100', '101']);
-        expect(draftBook(high.model, setColumnTarget(high.edits, setting, { target: 'rt-key', key: 'Act' }), (from, options) => many.buildStructureOnlyProposals(from, options)).scenes.map(scene => scene.act)).toEqual([1, 2, 3, 99, 100, 101]);
+        expect(draftBook(high.model, setColumnTarget(high.edits, setting, { target: 'rt-key', key: 'Act' }), (from, options) => many.buildStructureOnlyProposals(from, { ...options, startingActs: undefined })).scenes.map(scene => scene.act)).toEqual([1, 2, 3, 99, 100, 101]);
     });
 
     it('keeps every act of a book that names a hundred, in a vault with three', async () => {
@@ -182,7 +227,7 @@ describe('the import draft', () => {
         const model: ManuscriptModel = { sourceKind: 'txt', customFields: ['Part'], chapters: [{ title: null, scenes: acts.map(act => ({
             title: `Day ${act}`, rawText: 'one', knownMetadata: { Part: String(act) }, knownSynopsis: null, sourceRef: `Draft/${act} Day.txt`,
         })) }] };
-        const book = draftBook(model, startingEdits(model, { title: 'Days', mapping: { Part: { target: 'rt-key', key: 'Act' } } }), propose);
+        const book = draftBook(model, startingEdits(model, { title: 'Days', mapping: { Part: { target: 'rt-key', key: 'Act' } }, startingActs: 3 }), propose);
         expect(book.actCount).toBe(100);
         expect(book.scenes.at(-1)?.act).toBe(100);
     });
@@ -190,7 +235,7 @@ describe('the import draft', () => {
     it('keeps every property of a note under its own name, and sends an export’s columns to scene fields', () => {
         const model: ManuscriptModel = { sourceKind: 'md', chapters: [{ title: null, scenes: [{ title: 'One', rawText: 'a', knownSynopsis: null, sourceRef: 'One.md',
             knownMetadata: { Date: 'May 1', 'Story Date': 'May 2', Theme: 'Pride', Target: '900' } }] }], customFields: ['Date', 'Story Date', 'Target', 'Theme'] };
-        const [note] = book(model, startingEdits(model, { title: 'Book', mapping: startingMapping(model, false) })).proposals;
+        const [note] = book(model, startingEdits(model, { title: 'Book', mapping: startingMapping(model, false), startingActs: 3 })).proposals;
         expect(note.frontmatter).toMatchObject({ Date: 'May 1', 'Story Date': 'May 2', Theme: 'Pride', Target: '900', Subplot: ['Main Plot'] });
         expect(startingMapping(model, true)).toMatchObject({ Date: { key: 'When' }, Theme: { key: 'Subplot' }, Target: { target: 'ignore' } });
     });

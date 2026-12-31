@@ -14,8 +14,8 @@ const GUTENBERG = 'The Project Gutenberg eBook of A Tale\n\nThis eBook is for th
 const CONTACT = 'Ann Author, 12 Rose Lane, Portland, OR 97201, ann@example.com';
 
 const EXAMPLES: Array<[name: string, text: string, md: Row[], txt?: Row[]]> = [
-    ['a scene between two rules', '---\nShe had one rule: never go back.\n\n    The rain came.\n\n---\n\nHe left.', [['properties', 'on', 'She had one rule']], []],
-    ['talk between two rules', '---\n\nJO: We have to leave.\n\nANN: Where?\n\n---\n\nShe ran.', [['properties', 'on', 'JO: We have to leave.']], []],
+    ['a scene between two rules', '---\nShe had one rule: never go back.\n\n    The rain came.\n\n---\n\nHe left.', [['properties', 'off', 'She had one rule']], []],
+    ['talk between two rules', '---\n\nJO: We have to leave.\n\nANN: Where?\n\n---\n\nShe ran.', [['properties', 'off', 'JO: We have to leave.']], []],
     ['a chapter between two rules', '---\n# One\n\nJO: Where?\nANN: Home.\nJO: Now?\n---\n\n# Two\n\nRain.', [['before', 'on', '---']]],
     ['properties with a comment after a blank line', '---\nprivate: family notes\n\n# draft\ntitle: Stories\n---\n\nShe left.\n\n# One\n\nRain.', [['properties', 'off', 'private: family notes'], ['before', 'on', 'She left.']], [['before', 'on', '---']]],
     ['properties and no other opening', '---\nprivate: family notes\n\n# draft\ntitle: Stories\n---\n\n# One\n\nRain.', [['properties', 'off', 'private: family notes']], [['before', 'on', '---']]],
@@ -23,7 +23,7 @@ const EXAMPLES: Array<[name: string, text: string, md: Row[], txt?: Row[]]> = [
     ['properties with a comment like a chapter', '---\n# Jo\nprivate: family notes\n---\n\n# Jo\n\nRain.', [['properties', 'off', '# Jo']], [['before', 'on', '---'], ['repeat', 'on', 'private: family notes']]],
     ['properties as a flow mapping', '---\n{"private":"family notes"}\n---\n\nThis is my story.', [['properties', 'off', '{"private"']], []],
     ['properties with a rule inside a value', '---\nprivate: |\n  first line\n  ---\n  second line\n---\n\n# One\n\nRain.', [['properties', 'off', 'private: |']], [['before', 'on', '---']]],
-    ['properties that hold a sentence', '---\nprivate: Do not share this.\n---\n\nThis is my story.', [['properties', 'on', 'private: Do not share this.']], []],
+    ['properties that hold a sentence', '---\nprivate: Do not share this.\n---\n\nThis is my story.', [['properties', 'off', 'private: Do not share this.']], []],
     ['a quoted Gutenberg book in the last chapter', '# One\n\nHe read aloud.\n\n*** START OF THE PROJECT GUTENBERG EBOOK A TALE ***\n\nThe boats.\n\n*** END OF THE PROJECT GUTENBERG EBOOK A TALE ***\n\nShe closed the book.', []],
     ['a submission page on one line, then prose', `MY NOVEL\n\n${CONTACT}\n\nIt was dark and she left home.\n\nChapter One\n\nRain.`, [['before', 'off', 'MY NOVEL']]],
     ['a submission page under a title that repeats', `# My Novel\n\n${CONTACT}\n\n# My Novel\n\nIt was dark and she left home.\n\nChapter One\n\nRain.`, [['repeat', 'off', 'Ann Author']]],

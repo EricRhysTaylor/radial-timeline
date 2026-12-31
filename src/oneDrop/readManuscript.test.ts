@@ -110,10 +110,10 @@ describe('reading a dropped manuscript', () => {
             expect(JSON.stringify((await doubtsOf('---\nMood: calm: or not\n---\n# One\n\nShe left.')).scenes)).toContain('Mood: calm: or not');
         });
 
-        it('starts in the book when it reads as prose', async () => {
+        it('starts in the book when it reads as prose, unless it is properties', async () => {
             const startsOut = async (content: string): Promise<boolean[]> => (await scenesOf({ 'Book.md': content })).doubts.map(doubt => doubt.startsOut);
             expect(await startsOut('---\nMood: calm\ntags: [a, b]\n---\n# One\n\nShe left.')).toEqual([true]);
-            expect(await startsOut('---\nMara: "Go."\n---\n# One\n\nShe left.')).toEqual([false]);
+            expect(await startsOut('---\ntitle: My novel\nsynopsis: She leaves home. He follows.\n---\n# One\n\nShe left.')).toEqual([true]);
             const chapters = ['Jane', 'Mark', 'Rose'].map(name => `# ${name}\n\n`);
             expect(await startsOut([...chapters.map(line => `${line}Rain fell.`), ...chapters.map(line => `${line}Sun shone.`)].join('\n\n'))).toEqual([false, false, false]);
             expect(await startsOut([...chapters.map((line, i) => `${line}${i + 4}`), ...chapters.map(line => `${line}Sun shone.`)].join('\n\n'))).toEqual([true]);

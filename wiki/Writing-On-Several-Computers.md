@@ -1,6 +1,6 @@
 You can keep one Radial Timeline vault on two or three computers, kept in step by Obsidian Sync or iCloud. Your scene notes and Radial Timeline's settings travel with the vault. Each computer keeps its own Radial Timeline Community connection key.
 
-Update Radial Timeline on every computer you write on. An older version can write over settings you changed on another computer.
+Update Radial Timeline on every computer you write on. An older version can write over settings you changed on another computer. Before you change a book's acts, update Radial Timeline on every device, iPads included. An older version can put a new scene in the wrong act.
 
 ## Setting Up A New Computer
 

@@ -2067,6 +2067,17 @@ describe('standing-share exits: begin, pause, resume, session post', () => {
         expect(sent).toHaveLength(1);
     });
 
+    it('restores an existing paused public share saved before resumePublishing existed', async () => {
+        const h = createPluginHarness();
+        await armReadyToPublish(h);
+        const { plugin } = h;
+        plugin.settings.communityShare.sharingPaused = true;
+        delete plugin.settings.communityShare.resumePublishing;
+        vi.spyOn(obsidian, 'requestUrl').mockReset().mockResolvedValue({ status: 200, text: JSON.stringify(publishedBody) } as never);
+        await resumeCommunitySharing(plugin as never);
+        expect(plugin.settings.communityShare.scheduledPublishEnabled).toBe(true);
+    });
+
     it('resuming after leaving Private Sync cannot start publishing', async () => {
         const h = createPluginHarness();
         await armReadyToPublish(h);

@@ -509,7 +509,10 @@ export function normalizeCommunityShareSettings(raw?: Partial<CommunityShareSett
         // Hard-freeze flag: absent in pre-existing data normalizes to false,
         // so an untouched connection keeps its current behavior.
         sharingPaused: input?.sharingPaused === true,
-        resumePublishing: input?.sharingPaused === true && input.resumePublishing === true,
+        // Older versions offered Pause only after Begin sharing. Retain that
+        // behavior for paused public shares, never for a new explicit opt-out.
+        resumePublishing: input?.sharingPaused === true && (input.resumePublishing === true
+            || (input.resumePublishing === undefined && input.enabled === true && input.audience === 'public' && coerceTier(input.tier) > 0)),
         sharingPausedAt: input?.sharingPaused === true && isTime(input.sharingPausedAt) ? input.sharingPausedAt : undefined,
         sharingNoticeOwed: normalizeSharingNotice(input?.sharingNoticeOwed),
         sceneTextLevel: input?.sceneTextLevel === true,

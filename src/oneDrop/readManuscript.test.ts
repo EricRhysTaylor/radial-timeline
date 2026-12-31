@@ -42,6 +42,60 @@ describe('reading a dropped manuscript', () => {
         expect(flattenScenes(read.model).map(scene => scene.sourceAct)).toEqual([1, 2, undefined]);
     });
 
+    describe('text the author decides on', () => {
+        const doubtsOf = async (content: string, name = 'Book.md') => {
+            const { doubts, model } = await scenesOf({ [name]: content });
+            const scenes = flattenScenes(model);
+            return { scenes: scenes.map(({ title, rawText }) => [title, rawText]), doubts: doubts.map(({ kind, heading, scenes: ids }) => [kind, heading, ids]) };
+        };
+
+        it('is the text above the first heading, broken scenes and all', async () => {
+            expect(await doubtsOf('By Ada.\n\n***\n\nIt rained.\n\n# One\n\nShe left.')).toEqual({
+                scenes: [[expect.stringContaining('Opening'), 'By Ada.'], [expect.stringContaining('Opening'), 'It rained.'], ['One', 'She left.']],
+                doubts: [['before', '', [0, 1]]],
+            });
+        });
+
+        it('is the first text under a heading that repeats, in its own place', async () => {
+            expect(await doubtsOf('# Jane\n\nMorning.\n\n# Mark\n\nNoon.\n\n# Jane\n\nNight.')).toEqual({
+                scenes: [['Jane', 'Morning.'], ['Mark', 'Noon.'], ['Jane', 'Night.']],
+                doubts: [['repeat', 'Jane', [0]]],
+            });
+        });
+
+        it('takes a contents list for one thing', async () => {
+            const list = ['The arrival', 'The ball', 'The letter'].map((line, i) => `CHAPTER ${i + 1}\n${line}`).join('\n');
+            const book = ['She came.', 'They danced.', 'He wrote.'].map((line, i) => `CHAPTER ${i + 1}\n\n${line}`).join('\n\n');
+            const { doubts, scenes } = await doubtsOf(`${list}\n${book}`, 'Book.txt');
+            expect(doubts).toEqual([['contents', '', [0, 1, 2]]]);
+            expect(scenes).toHaveLength(6);
+        });
+
+        it('is a Markdown file’s properties, whose # is no heading', async () => {
+            expect(await doubtsOf('---\n# notes to self\nMood: calm\n---\n\n# One\n\nShe left.')).toEqual({
+                scenes: [['Properties', '# notes to self\nMood: calm'], ['One', 'She left.']],
+                doubts: [['properties', '', [0]]],
+            });
+            expect((await doubtsOf('---\n---\nShe left.')).scenes).toEqual([[null, 'She left.']]);
+            // Lines between two rules in a text file, or that are no properties, are the author's words.
+            expect((await doubtsOf('---\nMood: calm\n---\n# One\n\nShe left.', 'Book.txt')).doubts).toEqual([['before', '', expect.anything()]]);
+            expect(JSON.stringify((await doubtsOf('---\nMood: calm: or not\n---\n# One\n\nShe left.')).scenes)).toContain('Mood: calm: or not');
+        });
+
+        it('starts in the book when it reads as prose', async () => {
+            const startsOut = async (content: string): Promise<boolean[]> => (await scenesOf({ 'Book.md': content })).doubts.map(doubt => doubt.startsOut);
+            expect(await startsOut('---\nMood: calm\ntags: [a, b]\n---\n# One\n\nShe left.')).toEqual([true]);
+            expect(await startsOut('---\nMara: "Go."\n---\n# One\n\nShe left.')).toEqual([false]);
+            const chapters = ['Jane', 'Mark', 'Rose'].map(name => `# ${name}\n\n`);
+            expect(await startsOut([...chapters.map(line => `${line}Rain fell.`), ...chapters.map(line => `${line}Sun shone.`)].join('\n\n'))).toEqual([false, false, false]);
+            expect(await startsOut([...chapters.map((line, i) => `${line}${i + 4}`), ...chapters.map(line => `${line}Sun shone.`)].join('\n\n'))).toEqual([true]);
+        });
+
+        it('is never properties alone', async () => {
+            expect((await reasonFor({ 'Book.md': '---\nMood: calm\n---\n' })).message).toContain('No manuscript text');
+        });
+    });
+
     it('reads one Word file', async () => {
         const paragraph = (text: string, style = '') => `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}<w:r><w:t>${text}</w:t></w:r></w:p>`;
         const docx = zipSync({

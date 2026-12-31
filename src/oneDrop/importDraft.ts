@@ -15,6 +15,7 @@ import type { Stage } from '../utils/constants';
 import { parseActValue, resolveImportActs } from '../onboarding/extraction';
 import { DEFAULT_MAIN_PLOT_NAME } from '../utils/mainPlot';
 import { countWords } from '../utils/text';
+import type { DoubtfulText } from './readManuscript';
 import { spreadActs, SPREADS, type Spread } from './spreadActs';
 
 /** What the author changed on one scene; an absent property is as the files had it. */
@@ -35,8 +36,10 @@ export interface ImportEdits {
     /** How scenes spread when the number of acts changes. */
     spread: Spread;
     mapping: Record<string, ScrivenerFieldTarget>;
-    /** Scenes in reading order, each by its place in the files. */
+    /** Scenes in reading order, each by its place in the files. The ones left out keep their places. */
     order: number[];
+    /** Scenes that are not part of the book. */
+    leftOut: number[];
     scenes: Record<number, SceneEdit>;
     /** Subplots the author added, kept while no scene is on them. */
     addedSubplots: string[];
@@ -86,9 +89,11 @@ export function startingMapping(model: ManuscriptModel, fromScrivener: boolean):
     return Object.fromEntries(model.customFields.map(field => [field, { target: 'custom' }]));
 }
 
-export function startingEdits(model: ManuscriptModel, start: Pick<ImportEdits, 'title' | 'mapping'>): ImportEdits {
+/** Anything that could be the author's prose starts in the book. */
+export function startingEdits(model: ManuscriptModel, start: Pick<ImportEdits, 'title' | 'mapping'>, doubts: readonly DoubtfulText[] = []): ImportEdits {
     return {
-        ...start, stage: 'Zero', actCount: null, spread: 'length', order: flattenScenes(model).map((_, id) => id), scenes: {}, addedSubplots: [],
+        ...start, leftOut: doubts.filter(doubt => doubt.startsOut).flatMap(doubt => doubt.scenes),
+        stage: 'Zero', actCount: null, spread: 'length', order: flattenScenes(model).map((_, id) => id), scenes: {}, addedSubplots: [],
     };
 }
 
@@ -117,19 +122,20 @@ export function draftBook(model: ManuscriptModel, edits: ImportEdits, propose: P
     const mapped = applyMetadataMappingToModel(model, edits.mapping);
     const base = propose(mapped, { publishStage: edits.stage });
     const words = wordsOf(model);
+    const included = edits.order.filter(id => !edits.leftOut.includes(id));
     const naming = scenesNamingActs(mapped, Math.max(MAX_NAMED_ACT, base.actCount, words.length));
     const fileActCount = Math.max(base.actCount, resolveImportActs(naming, base.actCount).highest);
     const actCount = edits.actCount ?? fileActCount; // SAFE: no number picked yet, so the book keeps the one it came with
     const named = resolveImportActs(naming, fileActCount);
     let fileActs = named.acts;
     if (named.source === 'position') {
-        const spread = spreadActs(edits.order.map(id => ({ words: words[id], chapter: textOf(base.proposals[id].frontmatter?.Chapter) })), fileActCount, 'length');
-        fileActs = named.acts.map((_, id) => spread[edits.order.indexOf(id)]);
+        const spread = spreadActs(included.map(id => ({ words: words[id], chapter: textOf(base.proposals[id].frontmatter?.Chapter) })), fileActCount, 'length');
+        fileActs = named.acts.map((_, id) => spread[included.indexOf(id)]);
     }
     // A scene the author moved goes back beside its own act when its act comes from the file again.
     const isMoved = edits.order.some((id, index) => id !== index);
     const hasActEdits = Object.values(edits.scenes).some(edit => edit.act !== undefined);
-    const order = isMoved && !hasActEdits ? [...edits.order].sort((a, b) => fileActs[a] - fileActs[b]) : edits.order;
+    const order = isMoved && !hasActEdits ? [...included].sort((a, b) => fileActs[a] - fileActs[b]) : included;
     const scenes: DraftScene[] = [];
     const proposals: SceneProposal[] = [];
     order.forEach((id, index) => {
@@ -186,10 +192,35 @@ export function addSubplot(edits: ImportEdits, book: DraftBook, name: string): I
     return { ...edits, addedSubplots: [...edits.addedSubplots, clean] };
 }
 
+/** Put the book's scenes in this order. The ones left out keep their places among them. */
+function inOrder(edits: ImportEdits, ids: number[]): ImportEdits {
+    let next = 0;
+    return { ...edits, order: edits.order.map(id => edits.leftOut.includes(id) ? id : ids[next++]) };
+}
+
+/**
+ * Put text in the book, or leave it out. Null when no scene would be left. When
+ * acts are set by hand, text that comes back joins the act of the scene beside it.
+ */
+export function setIncluded(edits: ImportEdits, book: DraftBook, ids: number[], isIncluded: boolean): ImportEdits | null {
+    const leftOut = isIncluded ? edits.leftOut.filter(id => !ids.includes(id)) : [...new Set([...edits.leftOut, ...ids])];
+    if (leftOut.length >= edits.order.length) return null;
+    const next = { ...edits, leftOut };
+    if (!isIncluded || !book.scenes.some(scene => edits.scenes[scene.id]?.act !== undefined)) return next;
+    const acts = new Map(book.scenes.map(scene => [scene.id, scene.act]));
+    const actAt = (place: number): number | undefined => acts.get(edits.order[place]);
+    return ids.reduce((changed, id) => {
+        const place = edits.order.indexOf(id);
+        let before = place - 1;
+        while (before >= 0 && actAt(before) === undefined) before--;
+        return editScene(changed, id, { act: actAt(before) ?? book.scenes[0].act }); // SAFE: text above every scene joins the first one's act
+    }, next);
+}
+
 /** Pin every scene's act and place as they stand on screen, so changing one act start leaves the rest alone. */
 function withActs(edits: ImportEdits, book: DraftBook, act: (scene: DraftScene) => number): ImportEdits {
     const order = book.scenes.map(scene => scene.id);
-    return book.scenes.reduce((next, scene) => editScene(next, scene.id, { act: act(scene) }), { ...edits, order });
+    return book.scenes.reduce((next, scene) => editScene(next, scene.id, { act: act(scene) }), inOrder(edits, order));
 }
 
 /** This scene and the rest of its act go to the next act. */
@@ -210,7 +241,7 @@ export function moveScene(edits: ImportEdits, book: DraftBook, scene: DraftScene
     }
     const order = book.scenes.map(other => other.id);
     [order[scene.number - 1], order[scene.number - 1 + step]] = [order[scene.number - 1 + step], order[scene.number - 1]];
-    return { ...withActs(edits, book, other => other.act), order };
+    return inOrder(withActs(edits, book, other => other.act), order);
 }
 
 /** Drop one kind of change from every scene, where a wider choice replaces it. Undo brings it back. */

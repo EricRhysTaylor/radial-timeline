@@ -10,7 +10,7 @@
  */
 
 import { getFrontMatterInfo, parseYaml, TFile, TFolder, type App } from 'obsidian';
-import { DocxParseError, ingestDocxFile } from '../onboarding/adapters/docxAdapter';
+import { DocxParseError, extractDocxText } from '../onboarding/adapters/docxAdapter';
 import { flattenScenes, type ManuscriptModel, type ManuscriptScene } from '../onboarding/adapters/manuscriptModel';
 import { collectCustomFields, ingestMarkdownFolder, noteToScene, stripFrontmatter, type MarkdownNote } from '../onboarding/adapters/mdAdapter';
 import {
@@ -25,12 +25,13 @@ import {
     type OutlineLevel,
     type ScrivenerProblem,
 } from '../onboarding/adapters/scrivenerAdapter';
-import { ingestSingleFile } from '../onboarding/adapters/singleFileAdapter';
+import { allDivisions, divisionsToModel, extractPlainText } from '../onboarding/adapters/singleFileAdapter';
 import { detectFlow, fileExtension, isProseFileName } from '../onboarding/importFlow';
 import { applySplitsToModel, planSceneSplit } from '../onboarding/sceneSplitting';
 import { t } from '../i18n';
 import { nameList } from '../modals/OnboardingScrivenerReview';
 import { isSceneClassFrontmatter } from '../utils/sceneIds';
+import { countWords } from '../utils/text';
 
 export interface ManuscriptFile {
     /** Path as the author sees it: from the vault's root, or from the dropped folder. */
@@ -58,8 +59,21 @@ export interface ManuscriptChoice {
     canReload: boolean;
 }
 
+/** Text of one file that may not belong to the book. The review shows it, and the author keeps it or leaves it out. */
+export interface DoubtfulText {
+    kind: 'before' | 'repeat' | 'contents' | 'properties';
+    /** Nothing in it reads as prose, so it starts out of the book. */
+    startsOut: boolean;
+    /** The scenes it became, by their place in the files. */
+    scenes: number[];
+    /** The heading that comes again; '' for the other kinds. */
+    heading: string;
+    text: string;
+    words: number;
+}
+
 export type ManuscriptReading =
-    | { kind: 'read'; model: ManuscriptModel; outlineName: string | null; warnings: string[]; fromScrivener: boolean }
+    | { kind: 'read'; model: ManuscriptModel; doubts: DoubtfulText[]; outlineName: string | null; warnings: string[]; fromScrivener: boolean }
     /** The parts of an export disagree; the author can go on anyway. */
     | { kind: 'problems'; problems: ScrivenerProblem[] }
     | { kind: 'stopped'; message: string; showExportHelp: boolean };
@@ -217,6 +231,53 @@ function splitAtBreaks(model: ManuscriptModel): ManuscriptModel {
     };
 }
 
+/** A contents list repeats the headings of several chapters, with next to nothing under each. */
+const CONTENTS = { entries: 3, words: 12 };
+
+/** A line that ends as a sentence does. A page number, a chapter's name or a property hardly ever does. */
+const hasSentence = (text: string): boolean => /[.!?…]["'”’)*_]*\s*$/m.test(text);
+
+/**
+ * One file that holds the whole book. Every word of it is read: text that may
+ * not belong to the book is a scene too, and is named for the author to decide.
+ */
+function readOneFile(sourceKind: ManuscriptModel['sourceKind'], name: string, content: string): Pick<Extract<ManuscriptReading, { kind: 'read' }>, 'model' | 'doubts'> {
+    // Properties come off first, or a # among them would read as a heading. Any that can't be read stay in the text.
+    const info = fileExtension(name) === 'md' ? getFrontMatterInfo(content) : null;
+    const properties = info?.exists && !hasUnreadableProperties(content) ? info.frontmatter.trim() : null;
+    const divisions = allDivisions(properties === null ? content : stripFrontmatter(content)).filter(({ body }) => body.trim());
+    const pieces: Array<{ title: string | null; body: string; doubt: DoubtfulText['kind'] | null }> = [
+        ...(properties ? [{ title: t('ui.oneDrop.fileProperties'), body: properties, doubt: 'properties' as const }] : []),
+        ...divisions.map(piece => piece.doubt === 'before' ? { ...piece, title: t('ui.oneDrop.opening') } : piece),
+    ];
+    for (let start = 0; start < pieces.length; start++) {
+        let end = start;
+        while (pieces[end]?.doubt === 'repeat' && countWords(pieces[end].body) <= CONTENTS.words && !hasSentence(pieces[end].body)) end++;
+        if (end - start >= CONTENTS.entries) for (const piece of pieces.slice(start, end)) piece.doubt = 'contents';
+        start = Math.max(start, end - 1);
+    }
+    const whole = divisionsToModel(sourceKind, name, pieces);
+    const refs = flattenScenes(whole).map(scene => scene.sourceRef);
+    const model = splitAtBreaks(whole);
+    const scenes = flattenScenes(model);
+    const doubts: DoubtfulText[] = [];
+    pieces.forEach((piece, index) => {
+        if (!piece.doubt) return;
+        const ids = scenes.flatMap((scene, id) => scene.sourceRef === refs[index] || scene.sourceRef.startsWith(`${refs[index]}#`) ? [id] : []);
+        const words = countWords(piece.body);
+        const list = doubts[doubts.length - 1];
+        // A contents list is one thing to decide on.
+        if (piece.doubt === 'contents' && pieces[index - 1]?.doubt === 'contents') {
+            list.scenes.push(...ids);
+            list.text += ` · ${piece.title}`;
+            list.words += words;
+            return;
+        }
+        doubts.push({ kind: piece.doubt, startsOut: piece.doubt === 'contents' || piece.doubt === 'properties' && !hasSentence(piece.body), scenes: ids, heading: piece.doubt === 'repeat' ? piece.title ?? '' : '', text: piece.doubt === 'contents' ? piece.title ?? '' : piece.body, words }); // SAFE: only a file without headings has a piece without a title, and nothing in it is in doubt
+    });
+    return { model, doubts };
+}
+
 /**
  * Notes in subfolders are read in number order, folders and all. Where numbers
  * don't settle it, TOC.md can. Failing both, the notes beside the subfolders are
@@ -267,9 +328,10 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
         const [only] = prose;
         const name = fileName(only.path);
         try {
-            const model = flow === 'docx' ? ingestDocxFile(name, await only.bytes()) : ingestSingleFile(name, await only.text());
-            if (!model.chapters.some(chapter => chapter.scenes.some(scene => scene.rawText.trim()))) return stopped(t('ui.oneDrop.nothingToRead'));
-            return { kind: 'read', model: splitAtBreaks(model), outlineName: null, warnings: [], fromScrivener: false };
+            const { model, doubts } = flow === 'docx' ? readOneFile('docx', name, extractDocxText(await only.bytes())) : readOneFile('md', name, extractPlainText(name, await only.text()));
+            const notText = new Set(doubts.filter(doubt => doubt.kind === 'properties').flatMap(doubt => doubt.scenes));
+            if (!flattenScenes(model).some((scene, id) => !notText.has(id) && scene.rawText.trim())) return stopped(t('ui.oneDrop.nothingToRead'));
+            return { kind: 'read', model, doubts, outlineName: null, warnings: [], fromScrivener: false };
         } catch (error) {
             if (error instanceof DocxParseError) return stopped(t('ui.oneDrop.wordUnreadable', { name }));
             throw error;
@@ -295,7 +357,7 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
         if (!result) return stopped(t('ui.oneDrop.needsOrder'));
         sayNotCarried(result.model);
         if (result.leftOut.length > 0) leftOut.push(t('ui.oneDrop.leftOutNested', { names: nameList(result.leftOut) }));
-        return { kind: 'read', model: splitAtBreaks(result.model), outlineName: null, warnings: leftOut, fromScrivener: false };
+        return { kind: 'read', model: splitAtBreaks(result.model), doubts: [], outlineName: null, warnings: leftOut, fromScrivener: false };
     }
     if (flow === 'folder') {
         const toc = source.files.find(file => fileName(file.path).toLowerCase() === 'toc.md');
@@ -305,7 +367,7 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
         }, source.vaultFolder);
         if (result.kind !== 'ok') return stopped(t('ui.oneDrop.needsOrder'));
         sayNotCarried(result.model);
-        return { kind: 'read', model: splitAtBreaks(result.model), outlineName: null, warnings: leftOut, fromScrivener: false };
+        return { kind: 'read', model: splitAtBreaks(result.model), doubts: [], outlineName: null, warnings: leftOut, fromScrivener: false };
     }
     const result = await ingestScrivenerFolder({
         listSceneFiles: () => Promise.resolve(read),
@@ -313,5 +375,5 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
     }, source.vaultFolder || source.name, options);
     if (result.kind === 'empty') return stopped(t('ui.oneDrop.nothingToRead'), true);
     if (result.kind === 'problems') return result;
-    return { kind: 'read', model: result.model, outlineName: result.outlineName, warnings: [...result.warnings, ...leftOut], fromScrivener: true };
+    return { kind: 'read', model: result.model, doubts: [], outlineName: result.outlineName, warnings: [...result.warnings, ...leftOut], fromScrivener: true };
 }

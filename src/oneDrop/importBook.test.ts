@@ -305,10 +305,12 @@ describe('from the files to the notes', () => {
     const service = new OnboardingService({ settings: { ...DEFAULT_SETTINGS } } as unknown as RadialTimelinePlugin); // SAFE: structure-only proposals read the settings alone
 
     it.each([
-        ['a text file with repeated headings', { 'Book.txt': 'It began.\n\nChapter One\n\nShe left.\n\n***\n\nHe *stayed*.\n\n\n  Indented.\n\nChapter Two\n\nShe came back.' }],
-        ['a folder of notes with IDs and rules', { 'Notes/1 One.md': '---\nID: z1\nMood: calm\n---\nFirst.\n\n***\n\nSecond: with a colon.', 'Notes/2 One.md': '---\nID: z1\n---\n- a list\n- of two' }],
-        ['a Scrivener export', { 'Draft/1 Scene.txt': 'One “quoted”.\n\nTwo.', 'Draft/2 Scene.txt': 'Three\ttab.', 'Outline.csv': 'Title,Synopsis\nScene,Same\nScene,Same' }],
-    ])('carries every word of %s into the notes, in order', async (_what, files) => {
+        ['a text file with repeated headings', { 'Book.txt': 'It began.\n\nChapter One\n\nShe left.\n\n***\n\nHe *stayed*.\n\n\n  Indented.\n\nChapter Two\n\nShe came back.' }, 'It began. She left. He *stayed*. Indented. She came back.'],
+        ['a text file whose headings come round again', { 'Book.txt': 'Chapter One\n\nThe arrival.\n\nChapter Two\n\nThe ball.\n\nChapter One\n\nShe left.\n\nChapter Two\n\nShe came back.' }, 'The arrival. The ball. She left. She came back.'],
+        ['a folder of notes with IDs and rules', { 'Notes/1 One.md': '---\nID: z1\nMood: calm\n---\nFirst.\n\n***\n\nSecond: with a colon.', 'Notes/2 One.md': '---\nID: z1\n---\n- a list\n- of two' }, 'First. Second: with a colon. - a list - of two'],
+        ['a Scrivener export', { 'Draft/1 Scene.txt': 'One “quoted”.\n\nTwo.', 'Draft/2 Scene.txt': 'Three\ttab.', 'Outline.csv': 'Title,Synopsis\nScene,Same\nScene,Same' }, 'One “quoted”. Two. Three tab.'],
+    ])('carries every word of %s into the notes, in order', async (_what, files, text) => {
+        const words = (text as string).split(/\s+/); // SAFE: each row ends with its words
         const source = computerManuscript(Object.entries(files as Record<string, string>).map(([path, content]) => ({ path, file: new File([content], path.slice(path.lastIndexOf('/') + 1)) }))); // SAFE: each row maps paths to text
         const reading = await readManuscript(source, { importAnyway: true });
         if (reading.kind !== 'read') throw new Error(JSON.stringify(reading));
@@ -317,6 +319,9 @@ describe('from the files to the notes', () => {
         expect((await importBook(deps, planImport({ title: 'Book', folder: FOLDER, actCount: book.actCount, proposals: book.proposals }, DEFAULT_SETTINGS))).kind).toBe('done');
         const notes = [...disk.values()];
         expect(notes.map(bodyOf)).toEqual(flattenScenes(reading.model).map(scene => scene.rawText));
+        // The files' own words, not the reader's: headings, scene breaks and properties aside.
+        const written = notes.map(bodyOf).join(' ').split(/\s+/).filter(Boolean);
+        expect(written).toEqual(words);
         expect(new Set(notes.map(sceneIdOnDisk)).size).toBe(notes.length);
     });
 });

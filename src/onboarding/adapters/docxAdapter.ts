@@ -17,7 +17,7 @@
  */
 
 import { unzipSync, strFromU8 } from 'fflate';
-import type { ManuscriptModel, ManuscriptScene } from './manuscriptModel';
+import type { ManuscriptModel } from './manuscriptModel';
 import { detectDivisions, divisionsToModel } from './singleFileAdapter';
 
 /** Thrown when the given bytes are not a readable .docx (bad ZIP / missing document.xml). */

@@ -259,7 +259,7 @@ export class OneDropView extends ItemView {
         const edits = startingEdits(reading.model, {
             title: titleFromSource(source.name),
             mapping: startingMapping(reading.model, reading.fromScrivener),
-        });
+        }, reading.doubts);
         keptReview = { source, reading, history: new EditHistory(edits), folds: { columns: false, addingSubplot: false, acts: new Set() }, openScene: null };
         this.showReview(keptReview);
     }

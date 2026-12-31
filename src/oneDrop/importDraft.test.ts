@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { ingestScrivenerFolder, proposeScrivenerAutomap } from '../onboarding/adapters/scrivenerAdapter';
 import type { ManuscriptModel } from '../onboarding/adapters/manuscriptModel';
 import { OnboardingService } from '../onboarding/OnboardingService';
+import type { DoubtfulText } from './readManuscript';
 import type RadialTimelinePlugin from '../main';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import {
-    addSubplot, draftBook, editScene, EditHistory, moveScene, restoreActs, setColumnTarget, setSubplotColumn, spreadOver, startingEdits, startingMapping, startNextActAt, subplotColumn, toggleSubplot,
+    addSubplot, draftBook, editScene, EditHistory, moveScene, restoreActs, setColumnTarget, setIncluded, setSubplotColumn, spreadOver, startingEdits, startingMapping, startNextActAt, subplotColumn, toggleSubplot,
     type ImportEdits, type Propose,
 } from './importDraft';
 
@@ -27,6 +28,42 @@ async function read(outline = true, acts?: number[], settings?: string[]): Promi
     if (result.kind !== 'ok') throw new Error(result.kind);
     return { model: result.model, edits: startingEdits(result.model, { title: 'Pride and Prejudice', mapping: proposeScrivenerAutomap(result.model.customFields) }) };
 }
+
+describe('text left out of the book', () => {
+    const doubt = (kind: DoubtfulText['kind'], scenes: number[], startsOut = false): DoubtfulText => ({ kind, startsOut, scenes, heading: '', text: '', words: 3 });
+
+    it('starts out only when nothing in it reads as prose', async () => {
+        const { model } = await read(false);
+        const edits = startingEdits(model, { title: 'Book', mapping: {} }, [doubt('properties', [0], true), doubt('before', [1]), doubt('contents', [2, 3], true), doubt('repeat', [4])]);
+        const draft = book(model, edits);
+        expect(draft.scenes.map(scene => [scene.number, scene.id])).toEqual([[1, 1], [2, 4], [3, 5]]);
+        expect(draft.words).toBe(9);
+        expect(draft.scenes.map(scene => scene.act)).toEqual([1, 2, 3]);
+        expect(draft.proposals).toHaveLength(3);
+    });
+
+    it('comes back where it was, in the act of its neighbor, after scenes moved and acts were set', async () => {
+        const { model, edits } = await read(false);
+        const change = (from: ImportEdits, to: (draft: ReturnType<typeof book>) => ImportEdits | null): ImportEdits => {
+            const next = to(book(model, from));
+            if (!next) throw new Error('refused');
+            return next;
+        };
+        const out = change(edits, draft => setIncluded(edits, draft, [2], false));
+        const moved = change(out, draft => moveScene(out, draft, draft.scenes[0], 1));
+        const spread = change(moved, draft => spreadOver(moved, draft, 5, 'scenes'));
+        expect(book(model, spread).scenes.map(scene => scene.id)).toEqual([1, 0, 3, 4, 5]);
+        const back = change(spread, draft => setIncluded(spread, draft, [2], true));
+        const draft = book(model, back);
+        expect(draft.scenes.map(scene => scene.id)).toEqual([1, 0, 2, 3, 4, 5]);
+        expect(draft.scenes.map(scene => scene.act)).toEqual([1, 2, 2, 3, 4, 5]);
+    });
+
+    it('never empties the book', async () => {
+        const { model, edits } = await read(false);
+        expect(setIncluded(edits, book(model, edits), [0, 1, 2, 3, 4, 5], false)).toBeNull();
+    });
+});
 
 describe('the import draft', () => {
     it('starts as the files have it, in thirds when they name no acts', async () => {

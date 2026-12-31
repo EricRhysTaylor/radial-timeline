@@ -22,6 +22,7 @@ function harness(options: { connected?: string } = {}) {
     const communityShare = buildDefaultCommunityShareSettings();
     if (options.connected) {
         communityShare.enabled = true;
+        communityShare.tier = 2; // Public title and join workflows.
         communityShare.connection = {
             status: 'connected', connectionId: options.connected, profileId: 'profile-1', projectId: null,
             secretId: 'rt.community-share.connection-secret'

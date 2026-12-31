@@ -36,7 +36,7 @@ export function bookFromCommunityLinkRoute(
     const id = params.id?.trim() ?? ''; // SAFE: a link with no id is the incomplete link answered below
     if (!COMMUNITY_UUID_RE.test(id)) return { kind: 'notice', text: t('ui.bookFromCommunity.linkInvalid') };
     const settings = normalizeCommunityShareSettings(plugin.settings.communityShare);
-    if (!hasCommunityConnection(settings) || !settings.enabled) return { kind: 'notice', text: t('ui.bookFromCommunity.linkConnect') };
+    if (!hasCommunityConnection(settings)) return { kind: 'notice', text: t('ui.bookFromCommunity.linkConnect') };
     if (settings.sharingPaused) return { kind: 'notice', text: t('ui.bookFromCommunity.linkPaused') };
     if (!canShareTimelineToCommunity(settings)) return { kind: 'notice', text: t('ui.bookFromCommunity.linkLevel') };
     return { kind: 'open', transferId: id.toLowerCase() };

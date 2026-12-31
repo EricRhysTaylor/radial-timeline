@@ -526,6 +526,8 @@ describe('the folder', () => {
     });
 
     it('is offered at the vault root when there is no book', () => {
+        expect(suggestTransferFolder('The Lighthouse', 'Mira/Scenes', () => false)).toBe('The Lighthouse');
+        expect(suggestTransferFolder('The Lighthouse', 'Books/Mira/Scenes', () => false)).toBe('Books/The Lighthouse');
         expect(suggestTransferFolder('The Lighthouse', undefined, () => false)).toBe('The Lighthouse');
         expect(suggestTransferFolder('What? #1', '', () => false)).toBe('What 1');
     });

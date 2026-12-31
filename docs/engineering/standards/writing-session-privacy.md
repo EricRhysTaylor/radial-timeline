@@ -57,15 +57,7 @@ profile. Nothing leaves before that.
 
 ### While connected, until the author chooses Private: project shells
 
-Per the contract's share-surfaces amendment, every book in Book Manager syncs
-to the website as a **project shell** with `visibility='private'`, from the
-moment the vault connects (a fresh connection reads as Private in settings
-but has not been set to it, and does sync shells) and at Levels 2 and 3.
-Shells stop when the author **chooses Private** in Settings, pauses sharing,
-or disconnects (Eric, 2026-10-03: choosing Private means nothing about the
-books leaves). The gate is `hasActiveCommunityConnection` (Radial Timeline Community on);
-choosing Private turns Radial Timeline Community off. Shells already on the website stay
-there as they were; the plugin never deletes them (below).
+New connections start in Private Sync. Book Manager syncs private project shells and checks visibility before sending edits. Public books are skipped. Authors can opt into individual private timeline updates. Previously disabled connections stay off. Pausing or disconnecting stops sync and leaves existing books in place.
 
 - the book's public label, or its **working title** when no public label is set
 - The Description from Settings → Publish → Book details (`publicDescription`, up to 500 characters). Radial Timeline Community displays it when the book is public. An ordinary sync sends `initial_description` to fill a new book or an unconfirmed blank website book on first connection. An empty value on refresh cannot clear a saved description.

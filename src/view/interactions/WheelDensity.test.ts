@@ -139,7 +139,8 @@ describe('Larger titles and zoom', () => {
             querySelector: () => null,
             querySelectorAll: (sel: string) => sel.startsWith('.rt-scene-group') || sel === '[data-ert-detail]' ? cells : [],
         } as unknown as SVGSVGElement; // SAFE: two acts with two rings, no number or label layers
-        return { cells, resize: setWheelDensity(svg, 2, 1 / zoom)! };
+        // The same wheel on the screen has fewer CSS pixels at a higher zoom.
+        return { cells, resize: setWheelDensity(svg, 2, 0.6 / zoom)! };
     };
     const shown = (cells: { dataset: Record<string, string | number> }[]) => cells.map(c => !c.dataset.ertDetail);
 

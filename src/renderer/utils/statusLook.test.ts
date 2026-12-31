@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatRecovery, parseRecovery, restoreRecoveryData } from '../../settings/recoveryFormat';
 import type { TimelineItem } from '../../types';
+import { colorDifference, hexToRgb } from '../../utils/colour';
 import { STATUS_HEX } from '../../utils/constants';
 import { renderDefs } from '../components/Defs';
 import type { HeroPattern } from '../components/HeroPatterns';
@@ -18,13 +19,13 @@ const overdue = scene('Working', { due: '2001-01-01' });
 const tile = (svg: string, id: string): string | undefined => svg.match(new RegExp(`<pattern id="${id}"[^]*?</pattern>`))?.[0];
 
 describe('status looks', () => {
-    it('paints every status as before while nothing is chosen', () => {
+    it('patterns only Working while nothing is chosen', () => {
         for (const settings of [{}, { workingPatternId: 'wiggle', statusPatterns: {}, statusColors: {} }]) {
             const looks = statusLooks(settings);
             expect([scene('Todo'), scene('Working'), scene('Complete'), overdue].map(item => fill(item, looks)))
                 .toEqual(['url(#plaidTodoHouse)', 'url(#plaidWorkingHouse)', '#DA7847', 'var(--rt-color-due, #d05e5e)']);
             const svg = renderDefs(STAGES, 1, false, looks);
-            expect(tile(svg, 'plaidWorkingHouse')).toContain('fill="#DA7847" fill-opacity="0.4"');
+            expect(tile(svg, 'plaidWorkingHouse')).toContain('fill="#DA7847"');
             expect(tile(svg, 'plaidTodoHouse')).not.toContain('<g');
             expect(svg).not.toMatch(/plaid(Completed|Due)/);
         }
@@ -63,6 +64,37 @@ describe('status looks', () => {
         expect(due).toContain('<g fill="#000000"');
         const dark = tile(renderDefs({ Zero: '#101010' }, 1, false, statusLooks({ statusColors: { Working: '#151515' } })), 'plaidWorkingZero');
         expect(dark).toContain('<g fill="#ffffff"');
+    });
+
+    /** How far a tile's pattern stands out from the color under it. */
+    const seen = (svg: string, id: string, base: string): number => {
+        const [, ink, opacity] = /<g fill="(#\w{6})" fill-opacity="([\d.]+)"/.exec(tile(svg, id) ?? '') ?? [];
+        const [under, over] = [base, ink].map(hex => hexToRgb(hex) ?? { r: 0, g: 0, b: 0 });
+        const mix = (from: number, to: number): number => from + (to - from) * Number(opacity);
+        return colorDifference(under, { r: mix(under.r, over.r), g: mix(under.g, over.g), b: mix(under.b, over.b) });
+    };
+
+    it('makes every stage’s pattern stand out about equally, on every status', () => {
+        const stages = { Zero: '#9E70CF', Author: '#5E85CF', House: '#F2863C', Press: '#6FB971' };
+        const svg = renderDefs(stages, 1, false, statusLooks({ statusPatterns: { Todo: 'signal', Completed: 'signal', Due: 'endless-clouds' } }));
+        for (const [stage, hex] of Object.entries(stages)) {
+            for (const [status, base] of [['Todo', STATUS_HEX.Todo], ['Working', STATUS_HEX.Working], ['Completed', hex], ['Due', STATUS_HEX.Due]]) {
+                const step = seen(svg, `plaid${status}${stage}`, base);
+                expect(step, `${status} ${stage}`).toBeGreaterThan(11.9);
+                expect(step, `${status} ${stage}`).toBeLessThan(16);
+            }
+        }
+        // Black on the stage's own color was strong enough already.
+        expect(tile(svg, 'plaidCompletedPress')).toContain('<g fill="#000000" fill-opacity="0.28"');
+        // Stage Zero's purple is still purple on the red, only more solid than Author's blue.
+        expect(tile(svg, 'plaidDueZero')).toContain('<g fill="#9E70CF"');
+        expect(tile(svg, 'plaidDueAuthor')).toContain('<g fill="#5E85CF"');
+    });
+
+    it('keeps an author’s fainter pattern fainter, and a solid one solid', () => {
+        const at = (fillOpacity: number): string => renderDefs(STAGES, 1, false, statusLooks({ statusPatterns: { Due: dots.id }, customWorkingPatterns: [{ ...dots, fillOpacity }] }));
+        expect(seen(at(0.1), 'plaidDueZero', STATUS_HEX.Due)).toBeLessThan(4);
+        expect(tile(at(1), 'plaidDueZero')).toContain('fill="#9E70CF" fill-opacity="1"');
     });
 
     it('leaves subplot colors alone where completed scenes wear them', () => {

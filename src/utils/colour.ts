@@ -48,7 +48,9 @@ export function getMostAdvancedStageColor(
   return publishStageColors[maxStageName as keyof typeof publishStageColors] || publishStageColors.Zero;
 }
 
-export function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
+export interface Rgb { r: number; g: number; b: number }
+
+export function hexToRgb(hex: string): Rgb | null {
   const match = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
   if (!match) return null;
   return {
@@ -56,6 +58,27 @@ export function hexToRgb(hex: string): { r: number; g: number; b: number } | nul
     g: parseInt(match[2], 16),
     b: parseInt(match[3], 16)
   };
+}
+
+/** How different two colors look, 0 to 100: the distance between them in OKLab, where equal steps look equal. */
+export function colorDifference(a: Rgb, b: Rgb): number {
+    const [p, q] = [a, b].map(toOklab);
+    return Math.hypot(p.l - q.l, p.a - q.a, p.b - q.b) * 100;
+}
+
+function toOklab(color: Rgb): { l: number; a: number; b: number } {
+    const [r, g, b] = [color.r, color.g, color.b].map(channel => {
+        const value = channel / 255;
+        return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+    const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+    const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return {
+        l: 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+        a: 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+        b: 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+    };
 }
 
 export function rgbToHsl(r: number, g: number, b: number): { h: number; s: number; l: number } {

@@ -3,12 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 // obsidian is the shared test mock (tests/mocks/obsidian.ts); each test routes requestUrl itself.
 import * as obsidian from 'obsidian';
 import { buildDefaultCommunityShareSettings } from './communityShareSettings';
-import { connectWithCode, decideVault, orderedVaults, vaultBookSceneIds, vaultChoiceLabel, type VaultLook } from './pickVault';
+import { connectWithCode, decideVault, orderedVaults, vaultBookSceneIds, vaultChoiceLabel, type VaultLook, type VaultPick } from './pickVault';
 import { communityBookKeys } from './bookKeys';
 import { requestTitleChange } from './bookTitle';
 import { fetchCommunityShareContext, fetchTimelineShareStatus, syncCommunityProjects } from './communityShareClient';
 import { answerSameBook, sendPublicTitle, checkBookRecognition, declineBookMatch, openBookMatchFor, openBookMatches } from './bookRecognition';
 import { bookDetailsVault } from '../../tests/helpers/bookDetailsVault';
+import { computerWithFolders, openFrom } from '../../tests/helpers/vaultFolders';
 
 const VAULT_A = '77777777-7777-4777-8777-777777777777';
 const VAULT_B = '88888888-8888-4888-8888-888888888888';
@@ -209,6 +210,83 @@ describe('Pick your vault: the requests', () => {
         const closed = vi.spyOn(obsidian, 'requestUrl').mockResolvedValueOnce(answer(200, look()));
         expect(await connectWithCode(fresh as never, TOKEN, async () => null)).toBeNull();
         expect(closed).toHaveBeenCalledTimes(1);
+    });
+
+    it('A new vault copied from another vault\'s folder gets an ID of its own; any other vault keeps its ID', async () => {
+        const COPIED = `rtv_${'a'.repeat(32)}`;
+        const connect = async (pick: VaultPick, connection: string, joined: boolean, copyHere?: string) => {
+            const { plugin, secrets } = harness();
+            if (copyHere) secrets.set('rt-community-share-vault-id', copyHere);
+            plugin.settings.communityShare.vaultId = COPIED;
+            vi.spyOn(obsidian, 'requestUrl')
+                .mockResolvedValueOnce(answer(200, look()))
+                .mockResolvedValueOnce(confirmAnswer(connection, joined));
+            await connectWithCode(plugin as never, TOKEN, async () => pick);
+            return plugin.settings.communityShare.vaultId;
+        };
+        const own = await connect({ kind: 'new' }, VAULT_B, false);
+        expect(own).toMatch(/^rtv_[A-Za-z0-9_-]{32}$/);
+        expect(own).not.toBe(COPIED);
+        expect(await connect({ kind: 'join', connectionId: VAULT_A }, VAULT_A, true)).toBe(COPIED);
+        // The vault itself, connected again beside the vaults listed.
+        expect(await connect({ kind: 'new' }, VAULT_B, false, COPIED)).toBe(COPIED);
+        // A vault with an ID of its own that got another vault's settings.
+        const ITS_OWN = `rtv_${'c'.repeat(32)}`;
+        expect(await connect({ kind: 'new' }, VAULT_B, false, ITS_OWN)).toBe(ITS_OWN);
+    });
+
+    it('a vault connected without the question: a copied folder gets its own ID wherever it is opened, the vault itself keeps its ID', async () => {
+        const ID = `rtv_${'a'.repeat(32)}`;
+        const connect = async (folder: string | null, copyHere?: string) => {
+            const { plugin, secrets } = harness();
+            if (copyHere) secrets.set('rt-community-share-vault-id', copyHere);
+            plugin.settings.communityShare.vaultId = ID;
+            if (folder) openFrom(plugin, folder);
+            vi.spyOn(obsidian, 'requestUrl')
+                .mockResolvedValueOnce(answer(200, look({ vaults: [], suggested_connection_id: null })))
+                .mockResolvedValueOnce(confirmAnswer(VAULT_B, false));
+            const ask = vi.fn(async () => null);
+            await connectWithCode(plugin as never, TOKEN, ask);
+            expect(ask).not.toHaveBeenCalled();
+            return plugin.settings.communityShare.vaultId;
+        };
+        const mac = computerWithFolders('/Books/First', '/Books/Copy');
+        try {
+            mac.remember(ID, '/Books/First');
+            const copy = await connect('/Books/Copy');
+            expect(copy).toMatch(/^rtv_[A-Za-z0-9_-]{32}$/);
+            expect(copy).not.toBe(ID);
+            expect(await connect('/Books/First', ID)).toBe(ID);
+        } finally { mac.restore(); }
+        // Taken to another computer, or to an iPad, where no list says whose the ID is.
+        const otherMac = computerWithFolders('/Books/Copy');
+        try { expect(await connect('/Books/Copy')).not.toBe(ID); } finally { otherMac.restore(); }
+        const onIPad = await connect(null);
+        expect(onIPad).toMatch(/^rtv_[A-Za-z0-9_-]{32}$/);
+        expect(onIPad).not.toBe(ID);
+        expect(await connect(null, ID)).toBe(ID);
+    });
+
+    it('A new vault waits while this computer\'s copy of the ID can\'t be read, and the code stays good', async () => {
+        const { plugin, secrets } = harness();
+        const OWN = `rtv_${'c'.repeat(32)}`;
+        secrets.set('rt-community-share-vault-id', OWN);
+        plugin.settings.communityShare.vaultId = `rtv_${'a'.repeat(32)}`;
+        const storage = (plugin.app as unknown as { secretStorage: { getSecret: (id: string) => unknown } }).secretStorage;
+        const read = storage.getSecret.bind(storage);
+        let refuse = true;
+        storage.getSecret = id => {
+            if (refuse && id === 'rt-community-share-vault-id') throw new Error('locked');
+            return read(id);
+        };
+        const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValueOnce(answer(200, look()));
+        const before = request.mock.calls.length;
+        await expect(connectWithCode(plugin as never, TOKEN, async () => ({ kind: 'new' as const }))).rejects.toMatchObject({ code: 'secret_storage_unavailable' });
+        expect(request.mock.calls.length - before).toBe(1);
+        refuse = false;
+        request.mockResolvedValueOnce(answer(200, look())).mockResolvedValueOnce(confirmAnswer(VAULT_B, false));
+        await connectWithCode(plugin as never, TOKEN, async () => ({ kind: 'new' as const }));
+        expect(plugin.settings.communityShare.vaultId).toBe(OWN);
     });
 
     it('a Community without look yet: the code connects as it always has', async () => {

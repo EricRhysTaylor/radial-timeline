@@ -31,8 +31,10 @@ const prodCommunity = 'community.radialtimeline.com';
 const testCommunity = 'radial-timeline-community-test.vercel.app';
 const oldInstallation = 'rt.community-share.installation-id';
 const oldConnection = 'rt.community-share.connection-secret';
+const oldVaultId = 'rt.community-share.vault-id';
 const newInstallation = 'rt.community-test.installation-id';
 const newConnection = 'rt.community-test.connection-secret';
+const newVaultId = 'rt.community-test.vault-id';
 const roundImport = process.env.RT_ROUND_IMPORT === '1';
 const seen = new Set();
 const rewrite = {
@@ -45,7 +47,7 @@ const rewrite = {
       let text = await fs.promises.readFile(args.path, 'utf8');
       let changed = false;
       for (const [before, after] of [[prodProject,testProject],[prodCommunity,testCommunity],
-        [oldInstallation,newInstallation],[oldConnection,newConnection],['radial-timeline:','radial-timeline-community-test:']]) {
+        [oldInstallation,newInstallation],[oldConnection,newConnection],[oldVaultId,newVaultId],['radial-timeline:','radial-timeline-community-test:']]) {
         if (text.includes(before)) { text = text.replaceAll(before, after); seen.add(before); changed = true; }
       }
       if (args.path === path.join(repo, 'src/communityShare/communityShareSettings.ts')) {
@@ -80,10 +82,10 @@ const result = await esbuild.build({
     '__RT_STUDIO_READERS__': String(process.env.RT_STUDIO_READERS === '1') },
 });
 const js = result.outputFiles[0].text;
-for (const value of [prodProject, prodCommunity, oldInstallation, oldConnection]) {
+for (const value of [prodProject, prodCommunity, oldInstallation, oldConnection, oldVaultId]) {
   if (js.includes(value) || !seen.has(value)) throw new Error(`Test isolation check failed for ${value}`);
 }
-for (const value of [testProject, testCommunity, newInstallation, newConnection, 'TEST COMMUNITY']) {
+for (const value of [testProject, testCommunity, newInstallation, newConnection, newVaultId, 'TEST COMMUNITY']) {
   if (!js.includes(value)) throw new Error(`Test bundle is missing ${value}`);
 }
 if (roundImport && !js.includes('round_batch')) throw new Error('Missing TEST-only batch import.');

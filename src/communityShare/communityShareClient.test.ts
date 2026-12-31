@@ -22,6 +22,7 @@ import { publishTitleSaved } from '../settings/sections/publish/publicName';
 import { sendPublicTitle } from './bookRecognition';
 import { CommunityMailbox } from './communityMailbox';
 import { bookDetailsVault } from '../../tests/helpers/bookDetailsVault';
+import { computerWithFolders, openFrom } from '../../tests/helpers/vaultFolders';
 import { checkCommunityConnectionHere, warnIfCommunityNotConnectedHere } from './connectionHere';
 import { buildDefaultCommunityShareSettings, normalizeCommunityShareSettings } from './communityShareSettings';
 import { COMMUNITY_DAILY_BACKFILL_VERSION, buildCommunitySharePreview } from './communitySharePreview';
@@ -1668,6 +1669,7 @@ describe('Community Share activation client', () => {
         settings.tier = 4;
         settings.audience = 'public';
         settings.scheduledPublishEnabled = true;
+        settings.vaultId = `rtv_${'v'.repeat(32)}`;
         settings.connection = {
             status: 'connected',
             connectionId: 'conn-1',
@@ -2559,6 +2561,7 @@ describe('Community daily season backfill', () => {
         settings.scheduledPublishEnabled = true;
         settings.fieldPolicy['activity.words_added'] = options.wordsOn !== false;
         settings.dailyBackfill = options.backfill;
+        settings.vaultId = `rtv_${'v'.repeat(32)}`;
         settings.connection = {
             status: 'connected',
             connectionId: 'conn-1',
@@ -2588,6 +2591,147 @@ describe('Community daily season backfill', () => {
     function sentDays(mock: { mock: { calls: unknown[][] } }): Array<Array<Record<string, unknown>>> {
         return mock.mock.calls.map(call => (JSON.parse((call[0] as { body: string }).body) as { days: Array<Record<string, unknown>> }).days);
     }
+
+    describe('the vault\'s own ID', () => {
+        const COPY = 'rt-community-share-vault-id';
+        const ID_A = `rtv_${'a'.repeat(32)}`;
+        const ID_B = `rtv_${'B'.repeat(32)}`;
+        type SentIds = { vault_id?: string; former_vault_id?: string; days: unknown[] };
+        function arm(vaultId?: string, copy?: string) {
+            const harness = armDailySync({ backfill: CONFIRMED_CONN_1 });
+            harness.plugin.settings.communityShare.vaultId = vaultId;
+            if (copy) harness.secrets.set(COPY, copy);
+            const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({ status: 200, text: JSON.stringify({ ok: true }) } as never);
+            return { ...harness, request, sent: () => request.mock.calls.map(call => JSON.parse((call[0] as { body: string }).body) as SentIds) };
+        }
+
+        it('is made once, saved in the settings, and sent every time', async () => {
+            const { plugin, secrets, sent } = arm();
+            await syncCommunityDailyIfEligible(plugin as never);
+            await syncCommunityDailyIfEligible(plugin as never);
+            const id = plugin.settings.communityShare.vaultId;
+            expect(id).toMatch(/^rtv_[A-Za-z0-9_-]{32}$/);
+            expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+            expect(secrets.get(COPY)).toBe(id);
+            expect(sent().map(body => [body.vault_id, body.former_vault_id])).toEqual([[id, undefined], [id, undefined]]);
+        });
+
+        it('comes from the settings on a computer that has never sent', async () => {
+            const { plugin, sent } = arm(ID_A);
+            await syncCommunityDailyIfEligible(plugin as never);
+            expect(sent()[0]).toMatchObject({ vault_id: ID_A });
+            expect(plugin.saveSettings).not.toHaveBeenCalled();
+        });
+
+        it('is kept on that computer too, which can then give it back', async () => {
+            const { plugin, secrets, sent } = arm(ID_A);
+            await syncCommunityDailyIfEligible(plugin as never);
+            expect(secrets.get(COPY)).toBe(ID_A);
+            plugin.settings.communityShare.vaultId = undefined;
+            await syncCommunityDailyIfEligible(plugin as never);
+            expect(plugin.settings.communityShare.vaultId).toBe(ID_A);
+            expect(sent().map(body => [body.vault_id, body.former_vault_id])).toEqual([[ID_A, undefined], [ID_A, undefined]]);
+        });
+
+        it('is not made anew while the copy can\'t be read', async () => {
+            const { plugin, secrets, sent } = arm(undefined, ID_A);
+            const storage = (plugin.app as unknown as { secretStorage: { getSecret: (id: string) => unknown } }).secretStorage;
+            const read = storage.getSecret.bind(storage);
+            let refuse = true;
+            storage.getSecret = id => {
+                if (id === COPY && refuse) throw new Error('locked');
+                return read(id);
+            };
+            await syncCommunityDailyIfEligible(plugin as never);
+            expect(sent()).toEqual([]);
+            expect(secrets.get(COPY)).toBe(ID_A);
+            refuse = false;
+            await syncCommunityDailyIfEligible(plugin as never);
+            expect(sent()[0]).toMatchObject({ vault_id: ID_A });
+        });
+
+        it('is named as given up by the scheduled sync too, when another computer sent the report', async () => {
+            const { plugin, secrets, request, sent } = arm(ID_A, ID_B);
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+            plugin.settings.communityShare.connection.lastSyncedPayloadHash = 'unchanged';
+            vi.mocked(buildCommunitySharePreview).mockResolvedValueOnce({ payloadHash: 'unchanged' } as never)
+                .mockResolvedValueOnce({ payloadHash: 'unchanged' } as never).mockResolvedValueOnce({ payloadHash: 'unchanged' } as never);
+            request.mockResolvedValueOnce({ status: 503, text: JSON.stringify({ error: { code: 'unavailable', message: 'Try later.' } }) } as never);
+            for (let i = 0; i < 3; i++) await expect(syncCommunityShareIfDue(plugin as never)).resolves.toBe('skipped');
+            expect(sent().filter(body => body.days).map(body => [body.vault_id, body.former_vault_id])).toEqual([[ID_A, ID_B], [ID_A, ID_B]]);
+            expect(secrets.get(COPY)).toBe(ID_A);
+            warn.mockRestore();
+        });
+
+        it('comes back after the settings were lost', async () => {
+            const { plugin, sent } = arm(undefined, ID_A);
+            await syncCommunityDailyIfEligible(plugin as never);
+            expect(plugin.settings.communityShare.vaultId).toBe(ID_A);
+            expect(sent()[0]).toMatchObject({ vault_id: ID_A });
+        });
+
+        it('settles on the one in the settings, naming the other until Community has heard, in the usual two weeks', async () => {
+            const { plugin, secrets, request, sent } = arm(ID_A, ID_B);
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+            request.mockResolvedValueOnce({ status: 503, text: JSON.stringify({ error: { code: 'unavailable', message: 'Try later.' } }) } as never);
+            await syncCommunityDailyIfEligible(plugin as never);
+            expect(secrets.get(COPY)).toBe(ID_B);
+            await syncCommunityDailyIfEligible(plugin as never);
+            expect(secrets.get(COPY)).toBe(ID_A);
+            await syncCommunityDailyIfEligible(plugin as never);
+            expect(sent().map(body => [body.vault_id, body.former_vault_id, body.days.length])).toEqual([[ID_A, ID_B, 14], [ID_A, ID_B, 14], [ID_A, undefined, 14]]);
+            warn.mockRestore();
+        });
+
+        it('is kept on a computer that never sends the report itself', async () => {
+            const { plugin, secrets, request } = arm(ID_A);
+            plugin.settings.communityShare.connection.lastSyncedPayloadHash = 'unchanged';
+            vi.mocked(buildCommunitySharePreview).mockResolvedValueOnce({ payloadHash: 'unchanged' } as never).mockResolvedValueOnce({ payloadHash: 'unchanged' } as never);
+            const key = secrets.get('rt-community-share-connection-secret');
+            secrets.delete('rt-community-share-connection-secret');
+            await expect(syncCommunityShareIfDue(plugin as never)).resolves.toBe('skipped');
+            expect(secrets.get(COPY)).toBeUndefined();
+            secrets.set('rt-community-share-connection-secret', key ?? '');
+            await expect(syncCommunityShareIfDue(plugin as never)).resolves.toBe('skipped');
+            expect(secrets.get(COPY)).toBe(ID_A);
+            expect(request.mock.calls.filter(call => (call[0] as { body: string }).body.includes('"days"'))).toEqual([]);
+        });
+
+        it('is not another folder\'s: a copied vault sends its own and gives none up', async () => {
+            const mac = computerWithFolders('/Books/First', '/Books/Copy');
+            try {
+                const first = arm();
+                openFrom(first.plugin, '/Books/First');
+                await syncCommunityDailyIfEligible(first.plugin as never);
+                const id = first.plugin.settings.communityShare.vaultId;
+
+                const copy = arm(id);
+                openFrom(copy.plugin, '/Books/Copy');
+                copy.request.mockClear();
+                await syncCommunityDailyIfEligible(copy.plugin as never);
+                await syncCommunityDailyIfEligible(copy.plugin as never);
+                const own = copy.plugin.settings.communityShare.vaultId;
+                expect(own).not.toBe(id);
+                expect(copy.sent().map(body => [body.vault_id, body.former_vault_id])).toEqual([[own, undefined], [own, undefined]]);
+
+                // The first vault, renamed: still itself.
+                mac.move('/Books/First', '/Books/Renamed');
+                openFrom(first.plugin, '/Books/Renamed');
+                first.request.mockClear();
+                await syncCommunityDailyIfEligible(first.plugin as never);
+                expect(first.sent()[0]).toMatchObject({ vault_id: id });
+            } finally { mac.restore(); }
+        });
+
+        it('stays through a disconnect, and anything else in its place is dropped', async () => {
+            const { plugin } = arm(ID_A);
+            vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({ status: 200, text: JSON.stringify({ ok: true, status: 'disconnected' }) } as never);
+            await disconnectCommunityShare(plugin as never);
+            expect(plugin.settings.communityShare.connection.status).toBe('disconnected');
+            expect(plugin.settings.communityShare.vaultId).toBe(ID_A);
+            expect(normalizeCommunityShareSettings({ vaultId: 'My Novel' }).vaultId).toBeUndefined();
+        });
+    });
 
     it('sends the 84-day backfill on the first sync, records the marker, then resumes 14-day syncs', async () => {
         const { plugin } = armDailySync();
@@ -3027,6 +3171,7 @@ describe('One vault on several computers', () => {
         settings.tier = 4;
         settings.audience = 'public';
         settings.scheduledPublishEnabled = true;
+        settings.vaultId = `rtv_${'v'.repeat(32)}`;
         settings.connection = {
             status: 'connected',
             connectionId: 'conn-1',

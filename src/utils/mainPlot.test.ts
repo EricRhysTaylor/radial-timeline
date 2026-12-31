@@ -112,7 +112,7 @@ describe('a renamed main plot', () => {
             scene(5, 'Main Plot'), scene(6, 'Main Plot'),
         ];
 
-        const { masterSubplotOrder } = computeCacheableValues(rendererPlugin() as never, scenes, { viewMode: 'narrative', ownSubplotColors: new Map() });
+        const { masterSubplotOrder } = computeCacheableValues(rendererPlugin() as never, scenes, { viewMode: 'narrative', ownSubplotColors: new Map(), palette: DEFAULT_SETTINGS.subplotColors });
 
         expect(masterSubplotOrder).toEqual(['The Heist', 'Romance', 'Main Plot']);
     });

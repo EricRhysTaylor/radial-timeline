@@ -62,7 +62,7 @@ import { AiActivity } from './ai/activity/aiActivity';
 import { AiHistory } from './ai/activity/aiHistory';
 import { vaultSpendStore } from './ai/activity/aiSpend';
 import { AiActivityStatusBar } from './ai/activity/AiActivityStatusBar';
-import { subplotPaletteColors, ThemeService } from './services/ThemeService';
+import { ThemeService } from './services/ThemeService';
 import type { SceneAnalysisProcessingModal } from './modals/SceneAnalysisProcessingModal';
 import { TimelineMetricsService } from './services/TimelineMetricsService';
 import { migrateSceneFrontmatterIds } from './migrations/sceneIds';
@@ -98,7 +98,8 @@ import { DeskLamps } from './communityShare/deskLamps';
 import { TimetableService } from './timetable/TimetableService';
 import { markTimetableRows, refreshTimetableViews } from './timetable/timetableRegistry';
 import { bindToAllDocuments, getOpenDocuments, listenOn } from './utils/documents';
-import { SUBPLOT_COLORS_CHANGED_EVENT, syncSubplotPalette } from './renderer/utils/subplotColors';
+import { SUBPLOT_COLORS_CHANGED_EVENT } from './renderer/utils/subplotColors';
+import { syncBookSetups } from './utils/bookSetup';
 import { normalizeCanvasSubplotMemory } from './timetable/canvasSubplotMemory';
 import { DEFAULT_BOOK_TITLE, createBookId, deriveBookTitleFromSourcePath, getActiveBook, getSagaBooks, getTimelineScope, isSagaScopeAvailable, migrateVaultNarrationDefault, normalizeBookProfile, recordBookNarrations, shouldSeedBookProfileFromLegacySettings } from './utils/books';
 import { adaptPandocLayoutsToPublishingModel } from './utils/publishingModel';
@@ -350,6 +351,8 @@ export default class RadialTimelinePlugin extends Plugin {
     pulsePassages!: PulsePassageStore;
     private sceneDataService!: SceneDataService;
     private sceneTimeHeader!: SceneTimeHeader;
+    /** The active book at the last save: what a book added since starts its acts and ring colors from. */
+    private bookSetupsFrom: string | undefined;
     /** The Scene time settings the strips were last redrawn for (sceneTimeSettingsKey). */
     private sceneTimeSettingsDrawn: string | null = null;
     /** Scene time: time phrases, the author's decisions and the story clock. Writing Studio draws its strip from it. */
@@ -579,6 +582,7 @@ export default class RadialTimelinePlugin extends Plugin {
         this.syncLegacySourcePathFromActiveBook();
         this.searchService?.restartForScopeChange();
         await this.saveSettings();
+        this.setCSSColorVariables(); // This book's ring colors.
         this.maybeAutoAdoptBeatSystems();
         this.refreshTimelineIfNeeded(null);
         this.updateTimelineBookHeaders();
@@ -680,6 +684,7 @@ export default class RadialTimelinePlugin extends Plugin {
         // doesn't have to manually load the detected set.
         this.maybeAutoAdoptBeatSystems();
         await this.saveSettings();
+        this.setCSSColorVariables(); // Removing the active book makes another one active.
         this.refreshTimelineIfNeeded(null);
         this.updateTimelineBookHeaders();
         this.inquiryService?.notifyBookSettingsChanged();
@@ -1239,7 +1244,6 @@ export default class RadialTimelinePlugin extends Plugin {
         this.settings.publishStageColors = sanitizePublishStageColors(this.settings.publishStageColors, DEFAULT_SETTINGS.publishStageColors);
         this.settings.subplotColors = sanitizeSubplotColors(this.settings.subplotColors, DEFAULT_SETTINGS.subplotColors);
         this.settings.customWorkingPatterns = sanitizeStoredHeroPatterns(this.settings.customWorkingPatterns);
-        syncSubplotPalette(subplotPaletteColors(this.settings.subplotColors));
         await waitFor(loading => this.hydrateInquirySessionsFromVault(loading));
         if (this.settings.publishStageColors?.House === '#DA7847') {
             this.settings.publishStageColors.House = '#F2863C';
@@ -1406,6 +1410,10 @@ export default class RadialTimelinePlugin extends Plugin {
             delete (this.settings as LegacyPersistedSettings).canvasPendingSubplots;
             canvasSubplotMemoryMigrated = true;
         }
+
+        // Each book's acts and ring colors. The first time, every book takes the ones they shared.
+        const bookSetupsFilled = syncBookSetups(this.settings, this.settings.activeBookId);
+        this.bookSetupsFrom = this.settings.activeBookId;
 
         let timelineScopeMigrated = false;
         if (this.settings.timelineScope !== 'book' && this.settings.timelineScope !== 'saga') {
@@ -1655,7 +1663,7 @@ export default class RadialTimelinePlugin extends Plugin {
         if (!fromSync) this.rememberAsLoaded(this.lastPersistedJson);
         // After what was loaded is remembered: its record is a change made here, so a merge with a file Sync brings keeps it.
         const largeTextNoticeShown = !fromSync && await this.settleLargeTextNotice(loadedSettings);
-        if (!fromSync && (sceneTemplatesMigrated || freshInstallSeeded || gossamerRunFilterMigrated || aiSettingsMigrated || exportFolderMigrated || legacyKeysStripped || backdropTemplateMigrated || beatTemplateMigrated || pandocLayoutsMigrated || bundledPandocLayoutsRegistered || publishingModelMigrated || pandocLayoutReferenceMigrated || booksMigrated || canvasSubplotMemoryMigrated || timelineScopeMigrated || planetarySelectionMigrated || modeMigrated || stageTargetsMigrated || narrationDefaultsMigrated || contentLoggingReset || timeZoneTemplateAdded || deskLampsKeptOff || largeTextNoticeShown)) {
+        if (!fromSync && (sceneTemplatesMigrated || freshInstallSeeded || gossamerRunFilterMigrated || aiSettingsMigrated || exportFolderMigrated || legacyKeysStripped || backdropTemplateMigrated || beatTemplateMigrated || pandocLayoutsMigrated || bundledPandocLayoutsRegistered || publishingModelMigrated || pandocLayoutReferenceMigrated || booksMigrated || canvasSubplotMemoryMigrated || bookSetupsFilled || timelineScopeMigrated || planetarySelectionMigrated || modeMigrated || stageTargetsMigrated || narrationDefaultsMigrated || contentLoggingReset || timeZoneTemplateAdded || deskLampsKeptOff || largeTextNoticeShown)) {
             await this.saveSettings();
         }
     }
@@ -2162,7 +2170,9 @@ export default class RadialTimelinePlugin extends Plugin {
         }
         this.mergeSaves = 0;
         syncMainPlotName(this.settings);
-        syncSubplotPalette(subplotPaletteColors(this.settings.subplotColors));
+        // A book added since the last save starts from the book that was active then.
+        syncBookSetups(this.settings, this.bookSetupsFrom);
+        this.bookSetupsFrom = this.settings.activeBookId;
         // Redraw the Scene time strips only when a setting they draw from changed, not on every writing-session save.
         const sceneTimeKey = sceneTimeSettingsKey(this.settings);
         if (sceneTimeKey !== this.sceneTimeSettingsDrawn) {

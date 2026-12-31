@@ -245,6 +245,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     private _backdropYamlTarget?: HTMLElement;
     /** Narration names the active book's narration, so it redraws with the active book. */
     private _narrationSection?: HTMLElement;
+    /** Pattern, stage and ring colors; the ring colors are the active book's. */
+    private _colorsWrapper: HTMLElement | null = null;
     private _coreHeaderContext?: HTMLElement | null;
     private inquirySession: QuestionSession = { drafts: new Map() };
     private inquiryPanel?: ReturnType<typeof renderInquirySection>;
@@ -328,6 +330,11 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             narrationSection.empty();
             this.renderNarration(narrationSection);
         }
+        const colorsWrapper = this._colorsWrapper;
+        if (colorsWrapper?.isConnected) {
+            colorsWrapper.empty();
+            this.renderColors(colorsWrapper);
+        }
         const progressStack = this._progressStatusStack;
         const beatsWrapper = this._beatsWrapper;
         if (!progressStack?.isConnected || !beatsWrapper?.isConnected) return;
@@ -338,6 +345,12 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         // The beats panel also renders the Backdrop properties editor here.
         this._backdropYamlTarget?.empty();
         this.renderBeatProperties(beatsWrapper, scope);
+    }
+
+    private renderColors(containerEl: HTMLElement): void {
+        this.renderGuarded(t('ui.settingsTab.guardColors'), containerEl, () => {
+            renderColorsSection(containerEl, this.plugin);
+        });
     }
 
     private renderNarration(containerEl: HTMLElement): void {
@@ -1019,10 +1032,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             backdropTarget.appendChild(backdropYamlTarget);
         });
 
-        const colorsWrapper = searchableContent.createDiv();
-        this.renderGuarded(t('ui.settingsTab.guardColors'), colorsWrapper, () => {
-            renderColorsSection(colorsWrapper, this.plugin);
-        });
+        this._colorsWrapper = searchableContent.createDiv();
+        this.renderColors(this._colorsWrapper);
 
         const releaseNotesSection = searchableContent.createDiv({ attr: { [ERT_DATA.SECTION]: 'release-notes' } });
         this.releaseNotesComponent?.unload();

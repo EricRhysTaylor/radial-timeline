@@ -115,6 +115,8 @@ export interface BookTransferStart {
     /** The folder the author chose. Used only when no record exists yet. */
     folder: string;
     title: string;
+    /** The new book's act count, from the preview. Used only when no record exists yet. */
+    actCount?: number;
     profileId: string;
     connectionId: string;
 }
@@ -202,6 +204,7 @@ async function runOnce(
             bookId: createBookId(),
             folder,
             title: start.title,
+            ...(start.actCount === undefined ? {} : { actCount: start.actCount }),
             folderCreated: false,
             notes: {},
             drafts: (start.drafts ?? []).map(draft => ({ sceneId: draft.sceneId, revision: draft.revision })), // SAFE: a book with no Writing Studio drafts names none
@@ -592,7 +595,7 @@ function transferStore(plugin: RadialTimelinePlugin): BookTransferStore {
 async function registerTransferredBook(plugin: RadialTimelinePlugin, record: CommunityBookTransferRecord): Promise<void> {
     const existing = (plugin.settings.books ?? []).find(book => book.id === record.bookId); // SAFE: a vault with no books has none to find
     if (existing) await plugin.setActiveBookId(existing.id);
-    else await addBookToManager(plugin, { id: record.bookId, title: record.title, sourceFolder: record.folder });
+    else await addBookToManager(plugin, { id: record.bookId, title: record.title, sourceFolder: record.folder }, record.actCount);
     await keepTimelineUpdated(plugin, record.bookId);
 }
 

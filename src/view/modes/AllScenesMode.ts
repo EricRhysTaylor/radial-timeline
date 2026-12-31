@@ -1,3 +1,4 @@
+import { timelineSetup } from '../../utils/bookSetup';
 import { sceneGroupFor } from '../../renderer/dom/SceneDOMIndex';
 import { TFile } from 'obsidian';
 import { registerSceneDrop } from '../../timetable/timetableRegistry';
@@ -78,7 +79,7 @@ export function setupAllScenesDelegatedHover(view: RadialTimelineView, container
     const svgActs = svgActsAttr ? parseInt(svgActsAttr, 10) : NaN;
     const totalActs = Number.isFinite(svgActs) && svgActs >= 1
         ? svgActs
-        : Math.max(3, view.plugin.settings.actCount ?? 3);
+        : timelineSetup(view.plugin.settings).actCount;
     const manager = new SceneInteractionManager(view, svg, totalActs);
     // Keep manager enabled in this mode and read the user setting live at hover-time.
     // This allows toggling auto-expand without reopening the timeline view.

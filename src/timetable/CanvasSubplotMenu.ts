@@ -4,7 +4,8 @@ import type { BookProfile, CanvasSubplotChoice, RadialTimelineSettings } from '.
 import type { TimetableRow } from './timetableModel';
 import { t, tCount } from '../i18n';
 import { getActiveBook } from '../utils/books';
-import { bookOwnSubplotColors, readSubplotColorHex, SUBPLOT_COLOR_SLOTS, type SubplotColor } from '../renderer/utils/subplotColors';
+import { bookSetup } from '../utils/bookSetup';
+import { bookOwnSubplotColors, subplotColorHex, SUBPLOT_COLOR_SLOTS, type SubplotColor, type SubplotPalette } from '../renderer/utils/subplotColors';
 import { bookPlacementItems, bookSubplotChoices } from './canvasBookCards';
 import { cardColor, cardColorHex } from './canvasCardSubplots';
 import { canvasTextCards, type StoryCanvasData } from './canvasSketches';
@@ -53,9 +54,9 @@ export function ideaCards<T extends CanvasCardNode>(nodes: Iterable<T>): T[] {
     });
 }
 
-/** The palette as lower-case `#rrggbb`, slot by slot. */
-export function paletteHexes(doc: Document): string[] {
-    return Array.from({ length: SUBPLOT_COLOR_SLOTS }, (_, slot) => readSubplotColorHex(doc, { kind: 'slot', slot }));
+/** A book's palette as lower-case `#rrggbb`, slot by slot. */
+export function paletteHexes(doc: Document, palette: SubplotPalette): string[] {
+    return Array.from({ length: SUBPLOT_COLOR_SLOTS }, (_, slot) => subplotColorHex(doc, { kind: 'slot', slot }, palette));
 }
 
 /**
@@ -93,7 +94,8 @@ export function readCanvasSubplots(
     hexOf: (color: string | null) => string | null,
     wheel: ReadonlyMap<string, SubplotColor>,
 ): CanvasSubplots {
-    const rings = bookSubplotChoices(wheel, bookOwnSubplotColors(book), rows).map(ring => ({ name: ring.name, hex: readSubplotColorHex(doc, ring.color) }));
+    const palette = bookSetup(settings, book.id).subplotColors;
+    const rings = bookSubplotChoices(wheel, bookOwnSubplotColors(book), palette, rows).map(ring => ({ name: ring.name, hex: subplotColorHex(doc, ring.color, palette) }));
     const choices = canvasChoicesNow(settings.canvasSubplotMemory, canvasPath, canvasTextCards(canvasData).map(card => ({ id: card.id, hex: hexOf(cardColor(card)) })));
     const exists = (name: string): boolean => rings.some(ring => ring.name.trim().toLowerCase() === name.trim().toLowerCase());
     const waiting = waitingSubplots(settings.canvasSubplotMemory, book.id, exists, { canvasPath, choices });
@@ -200,7 +202,7 @@ export function addSubplotColorMenu(menu: Menu, host: SubplotMenuHost, nodes: It
                     const latest = host.ringsNow(book.id);
                     const directory = latest ? readCanvasSubplots(host.plugin.settings, book, bookPlacementItems(host.plugin, book.id).map(item => item.row),
                         canvasPath, data, doc, hexOf, latest).directory : read.directory;
-                    return paletteChoices(paletteHexes(doc), directory);
+                    return paletteChoices(paletteHexes(doc, bookSetup(host.plugin.settings, book.id).subplotColors), directory);
                 },
                 confirm: t('ui.canvasSketch.colorCards', { cards: tCount('card', cards.length) }),
                 onChoose: choice => choose(host, book, canvasPath, cards, { subplot: choice.name, hex: choice.color, created: true }, made),

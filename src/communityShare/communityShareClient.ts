@@ -28,6 +28,7 @@ import {
     type TransferDraftWritten,
 } from './bookTransferDocument';
 import { isPathInFolderScope } from '../utils/pathScope';
+import { getConfiguredActCount } from '../utils/acts';
 import {
     COMMUNITY_DAILY_BACKFILL_DAYS,
     COMMUNITY_DAILY_BACKFILL_VERSION,
@@ -2315,7 +2316,7 @@ async function pushTimeline(plugin: RadialTimelinePlugin, asked: Pick<BookProfil
         bookMeta,
         book,
         labelledTitle,
-        actCount: plugin.settings.actCount,
+        actCount: getConfiguredActCount(plugin.settings, book.id),
         pluginVersion: plugin.manifest.version,
         exportId: crypto.randomUUID(),
         now: new Date(),

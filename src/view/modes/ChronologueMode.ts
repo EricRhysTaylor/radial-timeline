@@ -1,3 +1,4 @@
+import { timelineSetup } from '../../utils/bookSetup';
 import { setupTimeReferenceInteractions } from '../../chronologue/timeReferences/interactions';
 /*
  * Radial Timeline (tm) Plugin for Obsidian
@@ -65,7 +66,7 @@ function setupChronologueDrag(view: RadialTimelineView, svg: SVGSVGElement, subp
  */
 function setupSceneHoverInteractions(view: RadialTimelineView, svg: SVGSVGElement): () => void {
     // Create scene interaction manager for title expansion
-    const totalActs = Math.max(3, view.plugin.settings.actCount ?? 3);
+    const totalActs = timelineSetup(view.plugin.settings).actCount;
     const manager = new SceneInteractionManager(view, svg, totalActs);
 
     manager.setTitleExpansionEnabled(true);

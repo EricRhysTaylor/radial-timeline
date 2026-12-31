@@ -7,7 +7,7 @@ import { isCompleteStatus } from '../progress/progressSnapshot';
  * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  */
 
-import { readSubplotColorValue, subplotColorOn, timelineOwnSubplotColors } from './utils/subplotColors';
+import { subplotColorOn, subplotColorValue, timelineOwnSubplotColors } from './utils/subplotColors';
 import { STAGE_ORDER, STAGES_FOR_GRID, STATUSES_FOR_GRID, SceneNumberInfo } from '../utils/constants';
 import {
     GRID_CELL_BASE,
@@ -84,6 +84,7 @@ import { getVersionCheckService } from '../services/VersionCheckService';
 import { hasActiveAlerts, type PendingNoteMigrations } from '../settings/refactorAlerts';
 import { buildTimelineSegments } from './utils/TimelineSegments';
 import { getActiveBook, getTimelineScope } from '../utils/books';
+import { timelineSetup } from '../utils/bookSetup';
 import {
     bookChapterContext,
     buildTimelineChapterResolverItems,
@@ -247,7 +248,8 @@ export function createTimelineSVG(
         ? compressedRingLayout(buildChronologueSceneSequence(scenes), -Math.PI / 2, 3 * Math.PI / 2) : null;
     const compressedAngleAt = compressedLayout?.angleAt;
     const stopPrepPerf = startPerfSegment(plugin, 'timeline.scene-prep');
-    const precomputed = computeCacheableValues(plugin, scenes, { viewMode: currentMode, runtimeView: isNarrativeRuntime, compressedAngleAt, ownSubplotColors: timelineOwnSubplotColors(settings) });
+    const palette = timelineSetup(settings).subplotColors;
+    const precomputed = computeCacheableValues(plugin, scenes, { viewMode: currentMode, runtimeView: isNarrativeRuntime, compressedAngleAt, ownSubplotColors: timelineOwnSubplotColors(settings), palette });
     stopPrepPerf();
 
     // Extract precomputed values
@@ -282,13 +284,13 @@ export function createTimelineSVG(
     const shouldApplyNumberSquareColors = currentMode !== 'gossamer';
 
     // The one subplot color lookup for this render: rings, labels, number squares and flags all paint from it.
-    // Read once per subplot name: a palette slot is a computed-style read, and every scene asks.
+    // Looked up once per subplot name: every scene asks.
     const subplotColorCache = new Map<string, string>();
     const subplotColorFor = (subplotName: string | undefined): string => {
         const key = subplotName ?? ''; // SAFE: no subplot keys the main plot's color, as subplotColorOn paints it
         let color = subplotColorCache.get(key);
         if (color === undefined) {
-            color = readSubplotColorValue(options.doc, subplotColorOn(subplotColors, subplotName));
+            color = subplotColorValue(subplotColorOn(subplotColors, subplotName), palette);
             subplotColorCache.set(key, color);
         }
         return color;

@@ -19,7 +19,7 @@ import { whenTextHasClock } from '../utils/whenFormat';
 import { normalizeBooleanValue, isStoryBeat } from '../utils/sceneHelpers';
 import { stripWikiLinks } from '../utils/text';
 import { filterBeatsBySystem, gossamerScores } from '../utils/gossamer';
-import { clampActNumber, getConfiguredActCount } from '../utils/acts';
+import { actCountForPath, clampActNumber } from '../utils/acts';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { readSceneId } from '../utils/sceneIds';
 import { isMatterClassValue, parseMatterMetaFromFrontmatter } from '../utils/matterMeta';
@@ -147,7 +147,7 @@ export class SceneDataService {
 
                     // Read actNumber from metadata, default to 1 if missing or empty
                     const actValue = metadata.Act;
-                    const configuredActs = getConfiguredActCount(this.settings);
+                    const configuredActs = actCountForPath(this.settings, file.path);
                     const actNumberRaw = (actValue !== undefined && actValue !== null && actValue !== '') ? Number(actValue) : 1;
                     const validActNumber = clampActNumber(actNumberRaw, configuredActs);
                     const sceneId = readSceneId(metadata);
@@ -338,7 +338,7 @@ export class SceneDataService {
                 } else if (metadata && isStoryBeat(metadata.Class)) {
                     // Defer processing of Plot/Beat items until after all scenes are collected
                     const actValue = metadata.Act;
-                    const configuredActs = getConfiguredActCount(this.settings);
+                    const configuredActs = actCountForPath(this.settings, file.path);
                     const actNumberRaw = (actValue !== undefined && actValue !== null && actValue !== '') ? Number(actValue) : 1;
                     const validActNumber = clampActNumber(actNumberRaw, configuredActs);
                     plotsToProcess.push({

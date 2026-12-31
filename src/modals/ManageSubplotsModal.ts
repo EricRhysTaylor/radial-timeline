@@ -13,6 +13,7 @@ import { SubplotManagementService, SubplotStats, isSubplotNameTaken } from '../s
 import { t, tCount } from '../i18n';
 import { scheduleFocusAfterPaint } from '../utils/domFocus';
 import { getActiveBookTitle } from '../utils/books';
+import { timelineSetup } from '../utils/bookSetup';
 import { IMPACT_FULL } from '../settings/SettingImpact';
 import { ensureActiveBookFolder } from './EnsureFirstBookModal';
 import { openCreateSubplotDialog } from './CreateSubplotModal';
@@ -123,7 +124,8 @@ export class ManageSubplotsModal extends ErtModal {
 
         const ringColors = assignSubplotColors(
             sorted.map((s) => s.name),
-            timelineOwnSubplotColors(this.plugin.settings)
+            timelineOwnSubplotColors(this.plugin.settings),
+            timelineSetup(this.plugin.settings).subplotColors
         );
 
         this.listContainer.empty();

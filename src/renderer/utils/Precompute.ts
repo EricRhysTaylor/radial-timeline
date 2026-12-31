@@ -24,7 +24,7 @@ import { getTimelineScope } from '../../utils/books';
 import { getTimelineSegmentCount } from './TimelineSegments';
 import { getMainPlotName } from '../../utils/mainPlot';
 import { characterLaneBandWidth, characterLanesActive, chooseLaneCharacters, laneScenes, characterLaneCast, type SceneCharacters } from './CharacterLanes';
-import { assignSubplotColors, type OwnSubplotColors, type SubplotColor } from './subplotColors';
+import { assignSubplotColors, type OwnSubplotColors, type SubplotColor, type SubplotPalette } from './subplotColors';
 
 /** One subplot's aggregated scene count, the unit {@link compareSubplotOrder} orders. */
 export interface SubplotCountEntry {
@@ -130,6 +130,8 @@ export function computeCacheableValues(
         compressedAngleAt?: (time: number) => number;
         /** The own colors of the books these scenes come from (see renderer/utils/subplotColors). */
         ownSubplotColors: OwnSubplotColors;
+        /** The 16 ring colors of the book these scenes come from; a saga's are the active book's (utils/bookSetup). */
+        palette: SubplotPalette;
     }
 ): PrecomputedRenderValues {
     const stopPrecompute = startPerfSegment(plugin, 'timeline.precompute');
@@ -249,7 +251,7 @@ export function computeCacheableValues(
     const baseSubplotOrder = subplotCounts.map(item => item.subplot);
 
     // Colors follow the ring order before the backdrop lanes are inserted, so they stay the same across modes.
-    const subplotColors = assignSubplotColors(baseSubplotOrder, options.ownSubplotColors);
+    const subplotColors = assignSubplotColors(baseSubplotOrder, options.ownSubplotColors, options.palette);
 
     let masterSubplotOrder = [...baseSubplotOrder];
 

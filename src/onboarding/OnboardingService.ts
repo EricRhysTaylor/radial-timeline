@@ -23,6 +23,7 @@ import { getCredential } from '../ai/credentials/credentials';
 import type { AIProviderId } from '../ai/types';
 import { getLocalLlmClient } from '../ai/localLlm/client';
 import { inferLocalLlmCapability } from '../ai/localLlm/capabilityInference';
+import { getConfiguredActCount } from '../utils/acts';
 import { getOverlappingBook } from '../utils/books';
 import type { BookProfile } from '../types/settings';
 import { addBookToManager } from './addBook';
@@ -171,6 +172,15 @@ export interface EntityProposal {
   role: string;
   /** Grounded prose written into the note's YAML `Summary` ('' = leave blank). */
   summary: string;
+}
+
+/**
+ * How many acts an imported book has: as many as its source names, and never
+ * fewer than a new book starts with. A number higher than the book has scenes
+ * (a year in a column mapped to Act) is no act count.
+ */
+function importedActCount(starting: number, highest: number, scenes: number): number {
+  return highest <= scenes ? Math.max(starting, highest) : starting;
 }
 
 /** Structure-only proposals plus where their acts came from (shown in the import review). */
@@ -493,9 +503,11 @@ export class OnboardingService {
    * or an even split by position. Fields the source did not carry stay empty.
    */
   buildStructureOnlyProposals(model: ManuscriptModel, options: { publishStage?: Stage } = {}): StructureOnlyImport {
-    const actCount = Math.max(3, this.plugin.settings.actCount ?? 3); // SAFE: three acts is the plugin's structural minimum and its shipped default
     const scenes = flattenScenes(model);
-    const acts = resolveImportActs(scenes, actCount);
+    const starting = getConfiguredActCount(this.plugin.settings, undefined);
+    const named = resolveImportActs(scenes, starting);
+    const actCount = importedActCount(starting, named.highest, scenes.length);
+    const acts = actCount === starting ? named : resolveImportActs(scenes, actCount);
     const proposals: SceneProposal[] = scenes.map((scene, index) => {
       const extraction = deterministicExtraction(scene);
       const frontmatter = buildSceneFrontmatter(extraction, {
@@ -531,8 +543,8 @@ export class OnboardingService {
     survey: SurveyResult | null,
     options: ExtractOptions = {}
   ): Promise<SceneProposal[]> {
-    const actCount = Math.max(3, this.plugin.settings.actCount ?? 3); // SAFE: three acts is the plugin's structural minimum and its shipped default
     const scenes = flattenScenes(model);
+    const actCount = importedActCount(getConfiguredActCount(this.plugin.settings, undefined), Math.max(0, ...scenes.map((scene) => scene.sourceAct ?? 0)), scenes.length); // SAFE: a scene outside every act folder names no act
     const subplotVocabulary = survey?.subplots ?? []; // SAFE: no survey answers yet means an empty vocabulary, which enforceSubplotVocabulary handles explicitly
     const aiClient = getAIClient(this.plugin);
     const proposals: SceneProposal[] = [];
@@ -941,7 +953,10 @@ export class OnboardingService {
     // list means "scenes only". Craft sections always stay blank.
     const bookTitle = sourceBook.title;
     const stubsCreated = await this.createEntityNotes(destFolder, entityProposals, bookTitle);
-    await this.addBook({ title: sourceBook.title, sourceFolder: destFolder });
+    // The acts the scenes were just written in: at least the ones a new book starts with.
+    const acts = proposals.map((proposal) => Number(proposal.frontmatter?.Act)).filter(Number.isFinite);
+    await addBookToManager(this.plugin, { title: sourceBook.title, sourceFolder: destFolder },
+      Math.max(getConfiguredActCount(this.plugin.settings, undefined), ...acts));
 
     return {
       bookFolder: destFolder,

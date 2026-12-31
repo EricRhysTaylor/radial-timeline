@@ -12,7 +12,7 @@
 
 import type { RadialTimelineSettings, TimelineItem } from '../types';
 import { classifyForPromotion } from '../services/PromoteToSceneService';
-import { clampActNumber, getConfiguredActCount } from '../utils/acts';
+import { actCountForPath, clampActNumber } from '../utils/acts';
 import { frontmatterValueToText, getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { compareNatural, comparePrefixTokens, extractPrefixToken } from '../utils/prefixOrder';
 import { isStoryBeat } from '../utils/sceneHelpers';
@@ -25,7 +25,7 @@ import { formatHoverMetadataValue } from '../utils/hoverMetadata';
 import { hexToRgb } from '../utils/colour';
 import { compareDateCategories, dateColoringRows, fixedColoringGroups, readDateGrouping, type DateGrouping } from './coloringDates';
 import { getMainPlotName } from '../utils/mainPlot';
-import { assignSubplotColors, subplotColorCss, type OwnSubplotColors, type SubplotColor } from '../renderer/utils/subplotColors';
+import { assignSubplotColors, subplotColorCss, type OwnSubplotColors, type SubplotColor, type SubplotPalette } from '../renderer/utils/subplotColors';
 import { readSceneId } from '../utils/sceneIds';
 import { shownSceneWhen, shownSceneZone, type SceneClock, type ZoneProblem } from '../utils/sceneClock';
 import type { StoryZone } from '../utils/timeZones';
@@ -75,7 +75,7 @@ export function buildTableRow(
     rawFrontmatter: Record<string, unknown> | undefined,
     settings: RadialTimelineSettings
 ): TimetableRow {
-    const actCount = getConfiguredActCount(settings);
+    const actCount = actCountForPath(settings, path);
     const fm = rawFrontmatter ? normalizeFrontmatterKeys(rawFrontmatter, getActiveFrontmatterMappings(settings)) : {};
     const promotion = classifyForPromotion(fm);
 
@@ -260,6 +260,7 @@ export interface RingLayout {
 export function buildRingLayout(
     wheelOrder: string[],
     own: OwnSubplotColors,
+    palette: SubplotPalette,
     rows: TimetableRow[]
 ): RingLayout {
     const wheel = wheelOrder.filter(name => name !== 'Backdrop' && name !== 'MicroBackdrop');
@@ -268,7 +269,7 @@ export function buildRingLayout(
         .filter(name => !known.has(name))
         .sort((a, b) => a.localeCompare(b));
     const order = [...wheel, ...extra];
-    return { order, colors: assignSubplotColors(order, own), offWheel: new Set(extra) };
+    return { order, colors: assignSubplotColors(order, own, palette), offWheel: new Set(extra) };
 }
 
 /** The CSS color a ring in the layout paints with. */

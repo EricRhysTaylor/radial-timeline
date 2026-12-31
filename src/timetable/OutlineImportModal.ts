@@ -23,7 +23,7 @@ export class OutlineImportModal extends ErtModal {
 
     constructor(app: App, private readonly plugin: RadialTimelinePlugin, private readonly book: BookProfile, private readonly source: TFile, private readonly snapshot: string) {
         super(app);
-        const count = getConfiguredActCount(plugin.settings);
+        const count = getConfiguredActCount(plugin.settings, book.id);
         const levels = [1, 2, 3, 4, 5, 6].map(level => ({ level, entries: parseOutlineHeadings(snapshot, level, null, count) }));
         this.sketchLevel = levels.reduce((best, level) => level.entries.length > best.entries.length ? level : best).level;
         if (this.sketchLevel > 1 && parseOutlineHeadings(snapshot, this.sketchLevel, this.sketchLevel - 1, count).some(entry => entry.act !== null)) this.actLevel = this.sketchLevel - 1;
@@ -40,7 +40,7 @@ export class OutlineImportModal extends ErtModal {
         const headingLabel = controls.createEl('label', { cls: 'ert-control', text: t('ui.timetable.outlineImportSketchLevel') });
         const heading = new DropdownComponent(headingLabel);
         for (let level = 1; level <= 6; level++) {
-            const count = parseOutlineHeadings(this.snapshot, level, null, getConfiguredActCount(this.plugin.settings)).length;
+            const count = parseOutlineHeadings(this.snapshot, level, null, getConfiguredActCount(this.plugin.settings, this.book.id)).length;
             heading.addOption(String(level), t('ui.timetable.outlineImportHeadingCount', { level, count }));
         }
         heading.setValue(String(this.sketchLevel));
@@ -89,7 +89,7 @@ export class OutlineImportModal extends ErtModal {
                 }
                 const act = new DropdownComponent(row);
                 act.addOption('', t('ui.timetable.outlineImportUnassigned'));
-                for (let n = 1; n <= getConfiguredActCount(this.plugin.settings); n++) act.addOption(String(n), t('ui.canvasSketch.actNumber', { act: n }));
+                for (let n = 1; n <= getConfiguredActCount(this.plugin.settings, this.book.id); n++) act.addOption(String(n), t('ui.canvasSketch.actNumber', { act: n }));
                 act.setValue(entry.act === null ? '' : String(entry.act)).onChange(value => { entry.act = value ? Number(value) : null; });
                 check.addEventListener('change', () => { if (check.checked) this.selected.add(entry.id); else this.selected.delete(entry.id); updateSelection(); });
             }
@@ -100,7 +100,7 @@ export class OutlineImportModal extends ErtModal {
             create.disabled = this.selected.size === 0;
         };
         const reparse = (preserve = false) => {
-            const entries = parseOutlineHeadings(this.snapshot, this.sketchLevel, this.actLevel, getConfiguredActCount(this.plugin.settings));
+            const entries = parseOutlineHeadings(this.snapshot, this.sketchLevel, this.actLevel, getConfiguredActCount(this.plugin.settings, this.book.id));
             this.entries = preserve ? preserveOutlineEdits(entries, this.entries) : entries;
             if (!preserve) this.selected = new Set(this.entries.map(entry => entry.id));
             render();

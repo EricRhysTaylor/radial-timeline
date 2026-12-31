@@ -1,8 +1,9 @@
 import type RadialTimelinePlugin from '../main';
 import type { BookProfile } from '../types/settings';
 import { compareSubplotOrder, computeCacheableValues } from '../renderer/utils/Precompute';
-import { assignSubplotColors, bookOwnSubplotColors, type OwnSubplotColors, type SubplotColor } from '../renderer/utils/subplotColors';
+import { assignSubplotColors, bookOwnSubplotColors, type OwnSubplotColors, type SubplotColor, type SubplotPalette } from '../renderer/utils/subplotColors';
 import { getBookIdForPath } from '../utils/books';
+import { bookSetup } from '../utils/bookSetup';
 import { getBookMainPlotName, getMainPlotName } from '../utils/mainPlot';
 import type { PluginRendererFacade } from '../utils/sceneHelpers';
 import { buildRingLayout, buildTableRow, type TimetableRow } from './timetableModel';
@@ -26,7 +27,7 @@ export async function bookRingColors(plugin: RadialTimelinePlugin, book: BookPro
     return computeCacheableValues(
         plugin as unknown as PluginRendererFacade, // SAFE: the plugin satisfies the renderer facade at runtime; the structural type is narrower than the class
         scenes.map(scene => ({ ...scene, bookId: book.id, bookIndex: 0 })),
-        { viewMode: 'narrative', ownSubplotColors: bookOwnSubplotColors(book) }, // Every mode has the same colors.
+        { viewMode: 'narrative', ownSubplotColors: bookOwnSubplotColors(book), palette: bookSetup(plugin.settings, book.id).subplotColors }, // Every mode has the same colors.
     ).subplotColors;
 }
 
@@ -49,8 +50,8 @@ export function bookPlacementItems(plugin: RadialTimelinePlugin, bookId: string)
  * (`wheel`, from {@link bookRingColors}), then subplots only its sketches name.
  * The Canvas card menu and Bring ideas into your book both list these.
  */
-export function bookSubplotChoices(wheel: ReadonlyMap<string, SubplotColor>, own: OwnSubplotColors, rows: TimetableRow[]): RingChoice[] {
-    const layout = buildRingLayout([...wheel.keys()], own, rows);
+export function bookSubplotChoices(wheel: ReadonlyMap<string, SubplotColor>, own: OwnSubplotColors, palette: SubplotPalette, rows: TimetableRow[]): RingChoice[] {
+    const layout = buildRingLayout([...wheel.keys()], own, palette, rows);
     return [...new Set([getMainPlotName(), ...layout.order])].map(name => ({ name, color: layout.colors.get(name) ?? { kind: 'slot', slot: 0 } })); // SAFE: a book with no scenes has no layout yet, and Main Plot always takes the first slot
 }
 
@@ -68,13 +69,13 @@ export function bookSubplotName(subplot: string, book: Pick<BookProfile, 'mainPl
  * follows scene counts, so a new subplot can move other rings; the palette
  * slots follow that order among the rings without a color of their own.
  */
-export function ringColorsWith(rows: Array<{ kind: string; subplots: string[] }>, additions: string[], own: OwnSubplotColors): Map<string, SubplotColor> {
+export function ringColorsWith(rows: Array<{ kind: string; subplots: string[] }>, additions: string[], own: OwnSubplotColors, palette: SubplotPalette): Map<string, SubplotColor> {
     const counts = new Map<string, number>();
     for (const subplot of [...rows.filter(row => row.kind === 'scene').flatMap(row => row.subplots), ...additions]) {
         counts.set(subplot, (counts.get(subplot) ?? 0) + 1); // SAFE: a subplot's first scene counts from zero
     }
     const order = [...counts].map(([subplot, count]) => ({ subplot, count })).sort(compareSubplotOrder);
-    return assignSubplotColors(order.map(({ subplot }) => subplot), own);
+    return assignSubplotColors(order.map(({ subplot }) => subplot), own, palette);
 }
 
 /**
@@ -88,12 +89,13 @@ export function ownColorsForNewSubplots(
     rows: Array<{ kind: string; subplots: string[] }>,
     additions: string[],
     own: OwnSubplotColors,
+    palette: SubplotPalette,
     chosen: ReadonlyMap<string, string>,
     hexOf: (color: SubplotColor) => string,
 ): Map<string, string> {
     const needed = new Map(chosen);
     const paint = (keep: ReadonlyMap<string, string>): Map<string, string> =>
-        new Map([...ringColorsWith(rows, additions, new Map([...own, ...keep]))].map(([name, color]) => [name, hexOf(color)]));
+        new Map([...ringColorsWith(rows, additions, new Map([...own, ...keep]), palette)].map(([name, color]) => [name, hexOf(color)]));
     for (const subplot of chosen.keys()) {
         const withOwn = paint(needed);
         const trial = new Map(needed);

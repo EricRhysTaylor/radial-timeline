@@ -8,6 +8,7 @@ import type { TimelineItem, RadialTimelineSettings, LegacyPersistedSettings, Leg
 import type { GossamerRun } from '../utils/gossamer';
 import { getVersionCheckService } from '../services/VersionCheckService';
 import { DEFAULT_BOOK_TITLE, getActiveBook, getActiveBookTitle, narrationModesSignature } from '../utils/books';
+import { timelineSetup } from '../utils/bookSetup';
 import { getActiveRecentStructuralMoves } from '../utils/recentStructuralMoves';
 import { readSharedChapterTitle } from '../utils/timelineChapters';
 import { readPartMarker } from '../utils/timelineParts';
@@ -221,7 +222,7 @@ export function createSnapshot(
         ? JSON.stringify(settings.publishStageColors)
         : '';
     // The palette and the subplots on this timeline that wear their own color.
-    const subplotColorsHash = JSON.stringify([settings.subplotColors, [...timelineOwnSubplotColors(settings)]]);
+    const subplotColorsHash = JSON.stringify([timelineSetup(settings).subplotColors, [...timelineOwnSubplotColors(settings)]]);
     const customWorkingPatternsHash = settings.customWorkingPatterns
         ? JSON.stringify(settings.customWorkingPatterns)
         : '';

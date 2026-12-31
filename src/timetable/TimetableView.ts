@@ -58,7 +58,8 @@ import { applyMainWorkspace } from './mainWorkspace';
 import type { TimelineItem } from '../types';
 import { getFormattingLocale, t, tCount } from '../i18n';
 import { getActiveBook, getBookIdForPath, getSagaBooks, getTimelineScope } from '../utils/books';
-import { getConfiguredActCount, parseActLabels, resolveActLabel } from '../utils/acts';
+import { actLabelAcross, getConfiguredActCount, parseActLabels, resolveActLabel } from '../utils/acts';
+import { bookSetup } from '../utils/bookSetup';
 import { canonicalizeFrontmatterKey, getActiveFrontmatterMappings, normalizeFrontmatterKeys, readBeatPurpose } from '../utils/frontmatter';
 import { homeClockForFolder, placeZoneNotes, readNoteTiming, type NoteTiming } from '../utils/sceneTiming';
 import type { StoryZone } from '../utils/timeZones';
@@ -192,7 +193,7 @@ import {
     STATUS_OPTIONS,
 } from '../view/interactions/SceneContextMenu';
 import { applySubplotMembershipChangeToMany } from '../services/SubplotMembership';
-import { readSubplotColor, readSubplotColorValue, sharedOwnSubplotColors, subplotColorCss, subplotColorOn, SUBPLOT_COLOR_SLOTS } from '../renderer/utils/subplotColors';
+import { paintPalette, sharedOwnSubplotColors, subplotColorCss, subplotColorOn, subplotColorValue, type SubplotPalette } from '../renderer/utils/subplotColors';
 import type { BookProfile, PlanetaryProfile } from '../types/settings';
 import { showWriteFailedNotice } from './writeFailedNotice';
 
@@ -1174,14 +1175,14 @@ export class TimetableView extends BasesView {
         const frontmatter: Record<string, unknown> | undefined = this.plugin.app.metadataCache.getFileCache(file)?.frontmatter;
         const subplots = buildTableRow(file.path, file.basename, frontmatter, this.plugin.settings).subplots;
         const primary = subplots[0];
-        const color = primary !== undefined && this.rings ? buildRingLayout(this.rings.order, this.rings.own, []).colors.get(primary) : undefined;
+        const color = primary !== undefined && this.rings ? buildRingLayout(this.rings.order, this.rings.own, this.palette(), []).colors.get(primary) : undefined;
         showSceneContextMenu({ plugin: this.plugin, openNote: created => openFromTimetable(this.plugin.app, created, undefined, this.rootEl) }, {
             file,
             itemType: 'Scene',
             ringSubplot: null,
             knownSubplots: rings,
             primarySubplot: primary,
-            subplotColor: color ? readSubplotColorValue(this.rootEl.ownerDocument, color) : undefined,
+            subplotColor: color ? subplotColorValue(color, this.palette()) : undefined,
         }, evt);
     }
 
@@ -1393,7 +1394,9 @@ export class TimetableView extends BasesView {
         } else if (kind === 'act') {
             const { settings } = this.plugin;
             const mappings = getActiveFrontmatterMappings(settings);
-            const labels = parseActLabels(settings, getConfiguredActCount(settings));
+            // Notes from several books are offered the acts every one of those books has.
+            const bookIds = [...new Set(items.map(item => getBookIdForPath(settings.books, item.entry.file.path)))];
+            const actCount = Math.min(...bookIds.map(id => getConfiguredActCount(settings, id)));
             const writeAct = (files: TFile[], act: number | null, label: string): void => {
                 void this.bulkWrite(files, fm => {
                     const key = Object.keys(fm).find(candidate => canonicalizeFrontmatterKey(candidate, mappings) === 'Act') ?? authorKeyFor('Act', settings);
@@ -1401,8 +1404,8 @@ export class TimetableView extends BasesView {
                     else fm[key] = act;
                 }, t('ui.timetable.bulkActDone', { value: label, notes: tCount('note', files.length) }));
             };
-            for (let act = 1; act <= getConfiguredActCount(settings); act++) {
-                const label = resolveActLabel(act - 1, labels);
+            for (let act = 1; act <= actCount; act++) {
+                const label = actLabelAcross(settings, bookIds, act);
                 menu.addItem(item => item.setTitle(label).onClick(() => writeAct(items.map(entry => entry.entry.file), act, label)));
             }
             // A scene always sits in an act; No act applies only to the other notes picked.
@@ -1501,7 +1504,7 @@ export class TimetableView extends BasesView {
     }
 
     private coloringSlots(): number[] {
-        return distinctColorSlots(Array.from({ length: SUBPLOT_COLOR_SLOTS }, (_, slot) => readSubplotColor(this.rootEl.ownerDocument, slot)));
+        return distinctColorSlots([...this.palette()]);
     }
 
     private planColoringFor(property: BasesPropertyId, config: SavedColoring) {
@@ -1609,7 +1612,8 @@ export class TimetableView extends BasesView {
         const mappings = getActiveFrontmatterMappings(settings);
         const frontmatter: Record<string, unknown> | undefined = this.plugin.app.metadataCache.getFileCache(file)?.frontmatter;
         const current = buildTableRow(file.path, file.basename, frontmatter, settings).act;
-        const labels = parseActLabels(settings, getConfiguredActCount(settings));
+        const bookId = getBookIdForPath(settings.books, file.path);
+        const labels = parseActLabels(settings, bookId);
         const write = (act: number | null): void => {
             void this.plugin.app.fileManager.processFrontMatter(file, (fm: Record<string, unknown>) => {
                 const key = Object.keys(fm).find(candidate => canonicalizeFrontmatterKey(candidate, mappings) === 'Act') ?? authorKeyFor('Act', settings);
@@ -1617,7 +1621,7 @@ export class TimetableView extends BasesView {
                 else fm[key] = act;
             }).then(() => this.plugin.refreshTimelineIfNeeded(file, 100));
         };
-        for (let act = 1; act <= getConfiguredActCount(settings); act++) {
+        for (let act = 1; act <= getConfiguredActCount(settings, bookId); act++) {
             menu.addItem(item => item
                 .setTitle(checkedTitle(resolveActLabel(act - 1, labels), current === act))
                 .onClick(() => write(act)));
@@ -1895,15 +1899,16 @@ export class TimetableView extends BasesView {
         const ungrouped = groups.length === 1 && groups[0].label === null;
         if (!ungrouped && groups.some(group => group.act === undefined)) return groups;
         const actGroups: TableGroup[] = [];
-        for (let act = 1; act <= getConfiguredActCount(this.plugin.settings); act++) {
+        const actCount = getConfiguredActCount(this.plugin.settings, book.id);
+        for (let act = 1; act <= actCount; act++) {
             const existing = groups.find(group => group.act === act);
             actGroups.push(existing ?? { id: `act:${act}`, label: this.actLabel(act), act, items: items.filter(item => item.row.act === act) });
         }
         if (ungrouped) {
-            const extra = items.filter(item => item.row.act === null || item.row.act < 1 || item.row.act > getConfiguredActCount(this.plugin.settings));
+            const extra = items.filter(item => item.row.act === null || item.row.act < 1 || item.row.act > actCount);
             if (extra.length) actGroups.push({ id: 'act:other', label: this.actLabel(null), act: null, items: extra });
         } else {
-            actGroups.push(...groups.filter(group => group.act === null || (typeof group.act === 'number' && (group.act < 1 || group.act > getConfiguredActCount(this.plugin.settings)))));
+            actGroups.push(...groups.filter(group => group.act === null || (typeof group.act === 'number' && (group.act < 1 || group.act > actCount))));
         }
         return actGroups;
     }
@@ -1944,8 +1949,7 @@ export class TimetableView extends BasesView {
 
     private actLabel(act: number | null): string {
         if (act === null) return t('ui.timetable.noAct');
-        const labels = parseActLabels(this.plugin.settings, getConfiguredActCount(this.plugin.settings));
-        return resolveActLabel(act - 1, labels);
+        return actLabelAcross(this.plugin.settings, this.bookIdsInView(), act);
     }
 
     // ── Wheel ring order ────────────────────────────────────────────────
@@ -1969,6 +1973,12 @@ export class TimetableView extends BasesView {
         }, delay);
     }
 
+    /** The ring colors of the book in this table. A table of several books wears the active book's, as the saga does. */
+    private palette(): SubplotPalette {
+        const ids = this.bookIdsInView();
+        return bookSetup(this.plugin.settings, ids.length === 1 ? ids[0] : undefined).subplotColors;
+    }
+
     /** Read the ring order and colors the wheel would draw for the books in this table. */
     private async loadRings(): Promise<void> {
         const generation = ++this.ringsGeneration;
@@ -1981,7 +1991,7 @@ export class TimetableView extends BasesView {
         }
         if (generation !== this.ringsGeneration) return;
         const own = sharedOwnSubplotColors(books);
-        const { masterSubplotOrder } = computeCacheableValues(this.plugin as unknown as PluginRendererFacade, scenes, { viewMode: 'narrative', ownSubplotColors: own }); // SAFE: the plugin satisfies the renderer facade at runtime; the structural type is narrower than the class. Every mode has the same subplot order
+        const { masterSubplotOrder } = computeCacheableValues(this.plugin as unknown as PluginRendererFacade, scenes, { viewMode: 'narrative', ownSubplotColors: own, palette: this.palette() }); // SAFE: the plugin satisfies the renderer facade at runtime; the structural type is narrower than the class. Every mode has the same subplot order
         const next: WheelRings = { key: ids.join('|'), order: masterSubplotOrder, own };
         const changed = !this.rings
             || this.rings.key !== next.key
@@ -2001,6 +2011,8 @@ export class TimetableView extends BasesView {
             return;
         }
         this.renderDeferred = false;
+        // This table can show another book than the timeline, so it wears its own book's palette.
+        paintPalette(this.rootEl, this.palette());
         this.panelEvents?.unload();
         this.draggedBeat = null;
         this.panelEvents = new Component();
@@ -2054,7 +2066,7 @@ export class TimetableView extends BasesView {
 
         const showRings = this.config.get('ringsColumn') !== false && this.rings !== null;
         const perLine = Math.min(8, Math.max(3, Math.round(Number(this.config.get('ringsPerLine') ?? RINGS_PER_LINE_DEFAULT)) || RINGS_PER_LINE_DEFAULT));
-        const layout = this.rings ? buildRingLayout(this.rings.order, this.rings.own, allItems.map(item => item.row)) : null;
+        const layout = this.rings ? buildRingLayout(this.rings.order, this.rings.own, this.palette(), allItems.map(item => item.row)) : null;
         const columns = this.columnsFor(mode);
         const columnCount = 1 + (showRings ? 1 : 0) + columns.length;
         const cells = this.cellContext(mode, allItems, columns);
@@ -2323,6 +2335,7 @@ export class TimetableView extends BasesView {
 
     private fillKey(button: HTMLElement, panel: HTMLElement): void {
         const state = this.modeState();
+        paintPalette(panel, this.palette()); // The key hangs from the window, outside this table.
         renderLegendSurface(panel, { title: t('ui.timetable.keyTitle'), badge: modeName(state.mode), sections: this.keySections(state) });
         placeKeyPanel(button, panel);
     }
@@ -3035,7 +3048,7 @@ export class TimetableView extends BasesView {
     private renderPanels(groups: TableGroup[], mode: ModeContext, allItems: TableItem[]): void {
         const imageFiles = this.plugin.app.vault.getFiles();
         const imageSelections = storyCharacterSelections(this.plugin, imageFiles, this.plugin.settings.storyImageStrategy ?? 'distinctive'); // SAFE: Preserve the portrait selection used before this preference existed.
-        const layout = this.rings ? buildRingLayout(this.rings.order, this.rings.own, allItems.map(item => item.row)) : null;
+        const layout = this.rings ? buildRingLayout(this.rings.order, this.rings.own, this.palette(), allItems.map(item => item.row)) : null;
         const keep = new Set<string>();
         const list = this.rootEl.createDiv({ cls: 'ert-timetable-panels' });
         const outline = this.currentLayout() === 'outline';

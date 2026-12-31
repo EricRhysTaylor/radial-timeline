@@ -8,7 +8,7 @@ import { markTimetableRows, onLinkedScene } from './timetableRegistry';
 import { CanvasStoryNavigator } from './CanvasStoryNavigator';
 import { linkedSceneViewport } from './canvasNavigation';
 import { buildTableRow, sceneVitals } from './timetableModel';
-import { SUBPLOT_COLORS_CHANGED_EVENT, subplotColorCss, type SubplotColor } from '../renderer/utils/subplotColors';
+import { SUBPLOT_COLORS_CHANGED_EVENT, subplotColorValue, type SubplotColor } from '../renderer/utils/subplotColors';
 import { cardSubplots } from './canvasCardSubplots';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { readFrontmatterProperty } from '../utils/frontmatterKeys';
@@ -25,6 +25,7 @@ import { storyImageChoice } from './storyImageStore';
 import { resolveStoryPortrait } from './storyPortrait';
 import { outlineReferenceType, type OutlineReferenceType } from './outlineDocuments';
 import { getActiveBook } from '../utils/books';
+import { bookSetup } from '../utils/bookSetup';
 import { addSubplotColorMenu, ideaCards, type CanvasCardNode } from './CanvasSubplotMenu';
 import { addMenuChoices } from './menuChoices';
 import { registerCanvasTextDrop } from './CanvasTextDrop';
@@ -264,7 +265,9 @@ export class CanvasCards {
                     ringColors = await read;
                 }
                 const subplotNames = row.subplots.filter(name => ringColors.has(name));
-                const colorOf = (name: string): string => subplotColorCss(ringColors.get(name)!); // SAFE: subplotNames keeps only names the book's rings hold
+                // Cards on one Canvas can come from several books: each takes its own book's palette.
+                const palette = bookSetup(this.plugin.settings, bookId).subplotColors;
+                const colorOf = (name: string): string => subplotColorValue(ringColors.get(name)!, palette); // SAFE: subplotNames keeps only names the book's rings hold
                 const shownSubplots = cardSubplots(data, groups, subplotNames);
                 const overdue = this.showOverdue && row.kind === 'scene' && sceneVitals(fm, this.plugin.settings, new Date()).due.kind === 'late';
                 let preview = '';

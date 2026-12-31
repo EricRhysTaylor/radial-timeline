@@ -16,6 +16,8 @@ import type { BookDesignerTemplate } from '../types/settings';
 import { ensureSceneTemplateFrontmatter } from '../utils/sceneIds';
 import { resolveBeatModelForBook } from '../utils/beatSystemState';
 import { getActiveBook, getActiveBookSourceFolder, getBookIdForPath, isBookIncludedInSaga } from '../utils/books';
+import { getConfiguredActCount } from '../utils/acts';
+import { changeBookSetup } from '../utils/bookSetup';
 import { ensureActiveBookFolder } from './EnsureFirstBookModal';
 import {
     NONLINEAR_DEMO_ACT_COUNT,
@@ -559,7 +561,7 @@ export class BookDesignerModal extends Modal {
         quantity(stepper,total,n,1,maxEntries,resize);
         button(stepper,copy('increase'),() => resize(n+1),'plus',true).disabled = n >= maxEntries;
         const acts = line(form,copy('acts')).createDiv({cls:'ert-builder-toggle'});
-        const maxAct = Math.max(this.plugin.settings.actCount || 3,3,...d.selectedActs);
+        const maxAct = Math.max(getConfiguredActCount(this.plugin.settings,this.targetBookId),...d.selectedActs);
         for (let act = 1; act <= maxAct; act++) {
             const active = d.selectedActs.includes(act);
             const b = button(acts,String(act),() => {
@@ -891,8 +893,9 @@ export class BookDesignerModal extends Modal {
     }
 
     private async ensureDemoActCount(): Promise<void> {
-        if ((this.plugin.settings.actCount ?? 3) < NONLINEAR_DEMO_ACT_COUNT) {
-            this.plugin.settings.actCount = NONLINEAR_DEMO_ACT_COUNT;
+        // Only the book the demo is written into.
+        if (getConfiguredActCount(this.plugin.settings, this.targetBookId) < NONLINEAR_DEMO_ACT_COUNT) {
+            changeBookSetup(this.plugin.settings, this.targetBookId, { actCount: NONLINEAR_DEMO_ACT_COUNT });
             await this.plugin.saveSettings();
         }
     }

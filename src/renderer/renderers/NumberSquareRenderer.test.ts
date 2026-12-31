@@ -3,6 +3,7 @@ import type { TimelineItem } from '../../types';
 import type { SceneNumberInfo } from '../../utils/constants';
 import { createSearchState } from '../../services/searchState';
 import { computeCacheableValues } from '../utils/Precompute';
+import { DEFAULT_SETTINGS } from '../../settings/defaults';
 import { renderNumberSquares } from './NumberSquareRenderer';
 
 // Square width comes from glyphs measured in a live SVG; the Node test env has
@@ -69,7 +70,7 @@ describe('renderNumberSquares — All Scenes outer ring', () => {
             scene(6, outerSubplot),
         ];
 
-        const values = computeCacheableValues(plugin as never, scenes, { viewMode: 'narrative', ownSubplotColors: new Map() });
+        const values = computeCacheableValues(plugin as never, scenes, { viewMode: 'narrative', ownSubplotColors: new Map(), palette: DEFAULT_SETTINGS.subplotColors });
         expect(values.masterSubplotOrder).toEqual([outerSubplot, 'Voyage']);
 
         const svg = renderNumberSquares({
@@ -103,7 +104,7 @@ describe('renderNumberSquares — All Scenes outer ring', () => {
     it('carries each scene’s subplot color on its square, so drag outlines and lit squares wear it', () => {
         const plugin = makePlugin({ subplotAlignment: 'fill' });
         const scenes = [scene(1, 'Main Plot'), scene(2, 'Voyage')];
-        const values = computeCacheableValues(plugin as never, scenes, { viewMode: 'narrative', ownSubplotColors: new Map([['Voyage', '#e93147']]) });
+        const values = computeCacheableValues(plugin as never, scenes, { viewMode: 'narrative', ownSubplotColors: new Map([['Voyage', '#e93147']]), palette: DEFAULT_SETTINGS.subplotColors });
         expect(values.subplotColors.get('Voyage')).toEqual({ kind: 'own', color: '#e93147' });
         const svg = renderNumberSquares({
             plugin: plugin as never,
@@ -126,7 +127,7 @@ describe('renderNumberSquares — All Scenes outer ring', () => {
 describe('renderNumberSquares — grade fill, Missing When and size', () => {
     function render(viewMode: string, scenes: TimelineItem[]) {
         const plugin = makePlugin({ subplotAlignment: 'fill' });
-        const values = computeCacheableValues(plugin as never, scenes, { viewMode, ownSubplotColors: new Map() });
+        const values = computeCacheableValues(plugin as never, scenes, { viewMode, ownSubplotColors: new Map(), palette: DEFAULT_SETTINGS.subplotColors });
         return renderNumberSquares({
             plugin: plugin as never,
             viewMode,
@@ -178,7 +179,7 @@ describe('renderNumberSquares — a crowded book', () => {
     function render(count: number) {
         const plugin = makePlugin({ subplotAlignment: 'fill' });
         const scenes = Array.from({ length: count }, (_, i) => scene(i + 1, i % 2 ? 'Voyage' : 'Main Plot'));
-        const values = computeCacheableValues(plugin as never, scenes, { viewMode: 'narrative', ownSubplotColors: new Map() });
+        const values = computeCacheableValues(plugin as never, scenes, { viewMode: 'narrative', ownSubplotColors: new Map(), palette: DEFAULT_SETTINGS.subplotColors });
         return renderNumberSquares({
             plugin: plugin as never,
             viewMode: 'narrative',

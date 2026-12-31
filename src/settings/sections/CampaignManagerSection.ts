@@ -35,6 +35,7 @@ import { ERT_CLASSES } from '../../ui/classes';
 import { fitSelectToSelectedLabel } from '../selectSizing';
 import { mountSvgPreview } from '../../utils/svgDom';
 import { getActiveBook } from '../../utils/books';
+import { bookSetup } from '../../utils/bookSetup';
 import { AuthorProgressService } from '../../services/AuthorProgressService';
 import { aprOutputFingerprint } from '../../services/authorProgress/AuthorProgressRenderService';
 import { aprDelivery } from '../../authorProgress/aprDelivery';
@@ -1126,7 +1127,7 @@ async function renderTeaserStagesPreviews(
                 stageColors: plugin.settings.publishStageColors,
                 workingPatternId: plugin.settings.workingPatternId,
                 customWorkingPatterns: plugin.settings.customWorkingPatterns,
-                actCount: plugin.settings.actCount,
+                actCount: bookSetup(plugin.settings, campaign.targetBookId).actCount,
                 ...styleService.buildRenderStyle(resolvedStyle),
                 publishStageLabel: progressService.getDisplayStageForPercent(stage.progress),
                 showRtAttribution,

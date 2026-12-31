@@ -1,3 +1,4 @@
+import { timelineSetup } from '../../utils/bookSetup';
 import type { TimelineItem } from '../../types';
 import type { PluginRendererFacade } from '../../utils/sceneHelpers';
 import { renderGossamerMonthSpokes } from '../components/MonthSpokes';
@@ -36,7 +37,7 @@ export function renderGossamerOverlay({
     const polar = { innerRadius, outerRadius: actualOuterRadius };
     const outerRingInnerRadius = ringStartRadii[numRings - 1];
     // Render spokes before the gossamer traces so they sit beneath the data layer
-    const numActs = Math.max(3, Math.floor(plugin.settings.actCount ?? 3));
+    const numActs = timelineSetup(plugin.settings).actCount;
     svg += renderGossamerMonthSpokes({ innerRadius, outerRadius: actualOuterRadius, numActs });
 
     svg += renderGossamerLayer(doc, skipDeletedBeats(scenes, plugin.settings), plugin, polar, outerRingInnerRadius);

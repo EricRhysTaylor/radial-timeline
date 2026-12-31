@@ -53,9 +53,7 @@ describe('Radial Timeline: Color by subplot, in a Canvas card menu', () => {
     let requestSave: ReturnType<typeof vi.fn>;
 
     beforeEach(() => {
-        const vars: Record<string, string> = {};
-        for (let slot = 0; slot < 16; slot++) vars[`--rt-subplot-colors-${slot}`] = slotHex(slot);
-        vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: (name: string) => vars[name] ?? '' }));
+        vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }));
         data = { nodes: [
             { id: 'a', type: 'text', text: 'Mara leaves', color: slotHex(1) },
             { id: 'b', type: 'text', text: 'Mara returns', color: slotHex(1) },
@@ -80,7 +78,7 @@ describe('Radial Timeline: Color by subplot, in a Canvas card menu', () => {
         const rings = read ? wheel : undefined;
         plugin = {
             app: { vault: { getMarkdownFiles: () => [] }, metadataCache: { getFileCache: () => ({}) } },
-            settings: { ...DEFAULT_SETTINGS, books: [book], activeBookId: 'book', canvasSubplotMemory: remembered },
+            settings: { ...DEFAULT_SETTINGS, subplotColors: Array.from({ length: 16 }, (_, slot) => slotHex(slot)), books: [book], activeBookId: 'book', canvasSubplotMemory: remembered },
             saveSettings: vi.fn(async () => {}),
         } as unknown as RadialTimelinePlugin;
         const view = { containerEl: { doc: fakeDoc() }, file: { path: 'Ideas.canvas' } } as unknown as ItemView;

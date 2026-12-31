@@ -1,5 +1,6 @@
 import type { RadialTimelineSettings } from '../../types';
-import { getConfiguredActCount, parseActLabels, resolveActLabel } from '../../utils/acts';
+import { parseActLabels, resolveActLabel } from '../../utils/acts';
+import { timelineSetup, type BookSetupSettings } from '../../utils/bookSetup';
 import { getSagaBooks, getTimelineScope } from '../../utils/books';
 
 export type TimelineSegmentKind = 'act' | 'book';
@@ -24,12 +25,12 @@ export interface TimelineSegment {
  * the renderer's narrow settings facade can ask too.
  */
 export function getTimelineSegmentCount(
-    settings: Pick<RadialTimelineSettings, 'timelineScope' | 'books' | 'actCount'>
+    settings: BookSetupSettings & Pick<RadialTimelineSettings, 'timelineScope' | 'books'>
 ): number {
     if (getTimelineScope(settings) === 'saga') {
         return Math.max(1, getSagaBooks(settings).length);
     }
-    return getConfiguredActCount(settings);
+    return timelineSetup(settings).actCount;
 }
 
 export function buildTimelineSegments(settings: RadialTimelineSettings): TimelineSegment[] {
@@ -47,7 +48,7 @@ export function buildTimelineSegments(settings: RadialTimelineSettings): Timelin
     }
 
     const actCount = getTimelineSegmentCount(settings);
-    const actLabels = parseActLabels(settings, actCount);
+    const actLabels = parseActLabels(settings, undefined);
     return buildEqualSegments(
         Array.from({ length: actCount }, (_, index) => ({
             id: `act-${index + 1}`,

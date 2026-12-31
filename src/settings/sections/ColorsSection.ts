@@ -17,6 +17,8 @@ import { DEFAULT_MAIN_PLOT_NAME } from '../../utils/mainPlot';
 import { t } from '../../i18n';
 import { bookOwnSubplotColors, subplotsWearingColor, timelineOwnSubplotColors, type SubplotColor } from '../../renderer/utils/subplotColors';
 import { getActiveBook } from '../../utils/books';
+import { bookSetup, changeBookSetup, timelineSetup } from '../../utils/bookSetup';
+import { renderBookSetupRow } from './bookSetupRow';
 import { clearOwnSubplotColor, setOwnSubplotColor } from '../../utils/ownSubplotColors';
 
 /**
@@ -30,9 +32,10 @@ function normalizeSubplotLabel(value: string): string {
 /** Each subplot's color on the timeline as it is scoped now, in ring order (backdrop lanes are not subplots). */
 async function getTimelineSubplotColors(plugin: RadialTimelinePlugin): Promise<Map<string, SubplotColor>> {
     const ownSubplotColors = timelineOwnSubplotColors(plugin.settings);
+    const palette = timelineSetup(plugin.settings).subplotColors;
     const scenes = Array.isArray(plugin.lastSceneData) ? plugin.lastSceneData : null;
     if (scenes && scenes.length > 0) {
-        return computeCacheableValues(plugin as unknown as PluginRendererFacade, scenes, { viewMode: 'narrative', ownSubplotColors }).subplotColors; // SAFE: the plugin satisfies the renderer facade at runtime; the structural type is narrower than the class. Every mode has the same colors
+        return computeCacheableValues(plugin as unknown as PluginRendererFacade, scenes, { viewMode: 'narrative', ownSubplotColors, palette }).subplotColors; // SAFE: the plugin satisfies the renderer facade at runtime; the structural type is narrower than the class. Every mode has the same colors
     }
 
     await sleep(150);
@@ -45,7 +48,7 @@ async function getTimelineSubplotColors(plugin: RadialTimelinePlugin): Promise<M
     const hydrated = Array.isArray(fetched) ? fetched : null;
     if (!hydrated || hydrated.length === 0) return new Map();
 
-    return computeCacheableValues(plugin as unknown as PluginRendererFacade, hydrated, { viewMode: 'narrative', ownSubplotColors }).subplotColors; // SAFE: the plugin satisfies the renderer facade at runtime; the structural type is narrower than the class. Every mode has the same colors
+    return computeCacheableValues(plugin as unknown as PluginRendererFacade, hydrated, { viewMode: 'narrative', ownSubplotColors, palette }).subplotColors; // SAFE: the plugin satisfies the renderer facade at runtime; the structural type is narrower than the class. Every mode has the same colors
 }
 
 /** Save a subplot color change and repaint every surface that shows subplot colors. */
@@ -77,7 +80,7 @@ function renderOwnSubplotColors(container: HTMLElement, plugin: RadialTimelinePl
         const colors = bookOwnSubplotColors(book);
         for (const [subplot, note] of notes) {
             const hex = colors.get(subplot);
-            const sharing = hex && rings.has(subplot) ? subplotsWearingColor(rings, hex, subplot).map(normalizeSubplotLabel) : [];
+            const sharing = hex && rings.has(subplot) ? subplotsWearingColor(rings, hex, subplot, timelineSetup(plugin.settings).subplotColors).map(normalizeSubplotLabel) : [];
             note.setText(sharing.length ? t('ui.colorsSection.ownColorShared', { subplots: sharing.join(', ') }) : '');
             note.hidden = sharing.length === 0;
         }
@@ -495,15 +498,24 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
     addWikiLink(subplotHeading, 'Settings-Core#subplot-ring-colors');
     subplotHeading.descEl?.addClass('ert-color-section-desc');
     applyErtHeaderLayout(subplotHeading);
+    // Each book has its own ring colors. The section is drawn again when the active book changes.
+    const colorsBook = getActiveBook(plugin.settings);
+    const updateColorsBookRow = renderBookSetupRow(subplotSection, plugin, colorsBook, 'colors');
     const subplotGrid = subplotSection.createDiv({ cls: 'ert-color-grid' });
-    const ensureArray = (arr: unknown): string[] => Array.isArray(arr) ? arr as string[] : [];
-    const subplotColors = ensureArray(plugin.settings.subplotColors);
     const subplotLabels: HTMLElement[] = [];
     // A palette edit can make the main plot's color match an own color below.
     let markOwnShared: () => Promise<void> = async () => {};
+    const saveRing = async (ring: number, hex: string): Promise<void> => {
+        const next = [...bookSetup(plugin.settings, colorsBook?.id).subplotColors];
+        next[ring] = hex;
+        changeBookSetup(plugin.settings, colorsBook?.id, { subplotColors: next });
+        await applySubplotColorChange(plugin);
+        updateColorsBookRow();
+        void markOwnShared();
+    };
     for (let i = 0; i < 16; i++) {
         const labelText = i === 0 ? t('ui.colorsSection.mainPlotLabel') : t('ui.colorsSection.ringLabel', { number: i + 1 });
-        const current = subplotColors[i] || DEFAULT_SETTINGS.subplotColors[i];
+        const current = bookSetup(plugin.settings, colorsBook?.id).subplotColors[i];
         const cell = subplotGrid.createDiv({ cls: 'ert-color-grid-item' });
         const label = cell.createDiv({ cls: 'ert-color-grid-label' });
         if (i === 0) {
@@ -523,13 +535,7 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
             onChange: (value) => { void (async () => {
                 const hex = completeHexColor(value);
                 if (hex) {
-                    const next = [...(plugin.settings.subplotColors || DEFAULT_SETTINGS.subplotColors)];
-                    next[i] = hex;
-                    plugin.settings.subplotColors = next;
-                    await plugin.saveSettings();
-                    plugin.setCSSColorVariables();
-                    plugin.onSettingChanged(IMPACT_FULL);
-                    void markOwnShared();
+                    await saveRing(i, hex);
                     inputRef?.setValue(hex);
                 }
             })(); }
@@ -540,27 +546,13 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
                 inputRef = text;
                 text.inputEl.classList.add('ert-hex-input');
                 text.setValue(current);
-                bindHexTextInput(text, swatchHandle, async (hex) => {
-                    const next = [...(plugin.settings.subplotColors || DEFAULT_SETTINGS.subplotColors)];
-                    next[i] = hex;
-                    plugin.settings.subplotColors = next;
-                    await plugin.saveSettings();
-                    plugin.setCSSColorVariables();
-                    plugin.onSettingChanged(IMPACT_FULL);
-                    void markOwnShared();
-                });
+                bindHexTextInput(text, swatchHandle, async (hex) => { await saveRing(i, hex); });
             })
             .addExtraButton(button => {
                 withTooltip(button.setIcon('reset'), t('ui.colorsSection.resetTooltip'))
                     .onClick(async () => {
                         const value = DEFAULT_SETTINGS.subplotColors[i];
-                        const next = [...(plugin.settings.subplotColors || DEFAULT_SETTINGS.subplotColors)];
-                        next[i] = value;
-                        plugin.settings.subplotColors = next;
-                        await plugin.saveSettings();
-                        plugin.setCSSColorVariables();
-                        plugin.onSettingChanged(IMPACT_FULL);
-                        void markOwnShared();
+                        await saveRing(i, value);
                         inputRef?.setValue(value);
                         swatchHandle.setValue(value);
                     });

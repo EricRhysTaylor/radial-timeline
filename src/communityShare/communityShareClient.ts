@@ -10,8 +10,8 @@ import { checkBookRecognitionQuietly, recognitionHoldFor } from './bookRecogniti
 import { clearKeyRefusedHere, recordKeyRefusedHere, warnIfCommunityNotConnectedHere } from './connectionHere';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
-import { deleteSecret, getSecret, isSecretStorageAvailable, setSecret } from '../ai/credentials/secretStorage';
-import { COMMUNITY_UUID_RE, canShareAprToCommunity, canShareSceneText, canShareTimelineToCommunity, deriveCommunityShareMode, expectsBookListSync, modeIncludesActivity, hasActiveCommunityConnection, hasCommunityConnection, normalizeCommunityShareSettings, timelineShareFor } from './communityShareSettings';
+import { deleteSecret, getSecret, isSecretStorageAvailable, lookUpSecret, setSecret } from '../ai/credentials/secretStorage';
+import { COMMUNITY_UUID_RE, canShareAprToCommunity, canShareSceneText, canShareTimelineToCommunity, deriveCommunityShareMode, expectsBookListSync, modeIncludesActivity, hasActiveCommunityConnection, hasCommunityConnection, isCommunityVaultId, normalizeCommunityShareSettings, timelineShareFor } from './communityShareSettings';
 import { buildTimelineSharePayload, hasAmbiguousSceneIdHolders, sceneIdHolders, timelinePayloadFingerprint } from './timelineSharePayload';
 import type { SceneTextProblem } from './sceneReleaseText';
 import { readBookSharingState, readServerDisconnect, readVaultSharingState, type BookSharingState, type VaultSharingState } from './sharingState';
@@ -28,6 +28,7 @@ import {
     type TransferDraftWritten,
 } from './bookTransferDocument';
 import { isPathInFolderScope } from '../utils/pathScope';
+import { getConfiguredActCount } from '../utils/acts';
 import {
     COMMUNITY_DAILY_BACKFILL_DAYS,
     COMMUNITY_DAILY_BACKFILL_VERSION,
@@ -39,6 +40,7 @@ import {
     cleanPublicString,
     communityDailyIncludesWords
 } from './communitySharePreview';
+import { isAnotherFoldersVaultId, rememberVaultFolder } from './vaultFolders';
 import type { BookProfile, CommunityShareConnectionSettings, CommunityShareFieldKey, CommunitySharePublishHistoryEntry, CommunityShareSettings, CommunitySharingNoticeOwed, CommunityTimelineShareRecord, WritingSessionMode } from '../types/settings';
 import type { SessionFeedPost } from '../services/WritingSessionLog';
 
@@ -46,6 +48,8 @@ import type { SessionFeedPost } from '../services/WritingSessionLog';
 const FUNCTIONS_BASE_URL = 'https://gjffqdfjcjdmqxuqlzsj.supabase.co/functions/v1';
 const INSTALLATION_SECRET_ID = 'rt.community-share.installation-id';
 const CONNECTION_SECRET_ID = 'rt.community-share.connection-secret';
+/** This computer's copy of the vault's ID (settings.vaultId). See vaultIdToSend. */
+const VAULT_ID_SECRET_ID = 'rt.community-share.vault-id';
 
 export interface ActivationConfirmSuccess {
     connection_id: string;
@@ -428,6 +432,71 @@ async function getOrCreateInstallationId(plugin: RadialTimelinePlugin): Promise<
     return next;
 }
 
+/**
+ * The vault's ID, sent with its writing days so Community counts them once.
+ * The settings decide: Sync gives the vault's computers the same ones. This
+ * computer keeps a copy, for two cases:
+ * - the settings were lost or started again: the vault gets its ID back;
+ * - two computers each made an ID before their settings met: the one whose ID
+ *   the settings don't hold names it once more as `former`, and Community puts
+ *   what was sent under it together with the rest.
+ * An ID that came with a copied folder is another vault's (vaultFolders.ts):
+ * this one takes its own back, or makes one, and names nothing as given up.
+ */
+async function vaultIdToSend(plugin: RadialTimelinePlugin): Promise<{ id: string; former?: string } | null> {
+    const { id: inSettings, copy: kept, copyUnreadable } = await vaultIdsHere(plugin);
+    if (inSettings && !isAnotherFoldersVaultId(plugin, inSettings)) {
+        if (!kept && !copyUnreadable) await keepVaultId(plugin, inSettings);
+        rememberVaultFolder(plugin, inSettings);
+        return { id: inSettings, former: kept === inSettings ? undefined : kept };
+    }
+    // The copy may be there: a new ID would take its place. The next sync tries again.
+    if (copyUnreadable) return null;
+
+    const id = ownVaultId(inSettings, kept);
+    commitCommunityShare(plugin, live => ({ ...live, vaultId: id }));
+    if (id !== kept) await keepVaultId(plugin, id);
+    rememberVaultFolder(plugin, id);
+    await plugin.saveSettings();
+    return { id };
+}
+
+/** The ID of a vault whose settings hold none, or another vault's: its own from before, or a new one. */
+function ownVaultId(inSettings: string | undefined, kept: string | undefined): string {
+    return kept && kept !== inSettings ? kept : `rtv_${randomBase64Url(24)}`;
+}
+
+async function vaultIdsHere(plugin: RadialTimelinePlugin): Promise<{ id?: string; copy?: string; copyUnreadable: boolean }> {
+    const { entry, failed } = await lookUpSecret(plugin.app, VAULT_ID_SECRET_ID);
+    return {
+        id: normalizeCommunityShareSettings(plugin.settings.communityShare).vaultId,
+        copy: isCommunityVaultId(entry?.value) ? entry.value : undefined,
+        copyUnreadable: failed
+    };
+}
+
+/**
+ * For a sync whose report is unchanged: does this vault's ID still have to be
+ * settled with Community? A connected computer without a copy of the ID keeps
+ * one now, because another computer may be the one that sends the reports.
+ */
+async function isVaultIdUnsettled(plugin: RadialTimelinePlugin, secretId: string): Promise<boolean> {
+    const { id, copy, copyUnreadable } = await vaultIdsHere(plugin);
+    if (!id) return false;
+    if (isAnotherFoldersVaultId(plugin, id)) return true;
+    if (!copy && !copyUnreadable && await getSecret(plugin.app, secretId)) {
+        await keepVaultId(plugin, id);
+        rememberVaultFolder(plugin, id);
+    }
+    return copy !== undefined && copy !== id;
+}
+
+async function keepVaultId(plugin: RadialTimelinePlugin, id: string): Promise<void> {
+    if (!await setSecret(plugin.app, VAULT_ID_SECRET_ID, id)) {
+        console.warn('Community Share: this computer could not keep its copy of the vault\'s ID.');
+    }
+}
+
 async function cleanupUnstoredConnection(plugin: RadialTimelinePlugin, connectionId: string, currentSecret: string): Promise<void> {
     try {
         await requestUrl({
@@ -451,18 +520,26 @@ async function cleanupUnstoredConnection(plugin: RadialTimelinePlugin, connectio
  * Use a code from My Books. With `joinConnectionId` (Pick your vault: the
  * vault the author picked, or the one this vault's settings name), this
  * computer joins that vault with its own key and the vault's other computers
- * keep theirs. Without it, the code connects the vault as before.
+ * keep theirs. Without it, the code connects the vault as before; `newVault`
+ * says that it is none of the vaults listed, if any are.
  */
 export async function confirmCommunityShareActivation(
     plugin: RadialTimelinePlugin,
     activationToken: string,
-    options: { joinConnectionId?: string } = {}
+    options: { joinConnectionId?: string; newVault?: boolean } = {}
 ): Promise<ActivationConfirmSuccess> {
     const token = activationToken.trim();
     if (token.length < 16) {
         throw new CommunityShareError('invalid_activation_token', t('ui.communityShareClient.pasteFullCode'));
     }
     if (!isSecretStorageAvailable(plugin.app)) {
+        throw new CommunityShareError('secret_storage_unavailable', t('ui.communityShareClient.secretStorageUnavailable'));
+    }
+
+    // Read before the code is used: without this computer's copy of the ID there is no telling whether a new
+    // vault has one of its own.
+    const vaultIds = await vaultIdsHere(plugin);
+    if (options.newVault && vaultIds.id && vaultIds.copyUnreadable) {
         throw new CommunityShareError('secret_storage_unavailable', t('ui.communityShareClient.secretStorageUnavailable'));
     }
 
@@ -550,8 +627,20 @@ export async function confirmCommunityShareActivation(
     const timelineShares = current.timelineShares
         ? Object.fromEntries(Object.entries(current.timelineShares).map(([bookId, record]) => [bookId, { ...record, lastError: undefined }]))
         : undefined;
+    // This is none of the vaults Community lists, or another folder on this
+    // computer has the ID. A vault made by copying another's folder came
+    // with that vault's ID, but without this computer's copy of it, which
+    // Obsidian keeps per vault: it gets its own.
+    const copied = vaultIds.id !== undefined && !vaultIds.copyUnreadable
+        && (isAnotherFoldersVaultId(plugin, vaultIds.id) || (options.newVault === true && vaultIds.copy !== vaultIds.id));
+    const vaultId = copied ? ownVaultId(vaultIds.id, vaultIds.copy) : current.vaultId;
+    if (copied && vaultId) {
+        await keepVaultId(plugin, vaultId);
+        rememberVaultFolder(plugin, vaultId);
+    }
     plugin.settings.communityShare = normalizeCommunityShareSettings({
         ...current,
+        vaultId,
         enabled: true,
         sharingPaused: false,
         // A notice owed to the old connection is not this one's to tell.
@@ -1787,6 +1876,10 @@ export async function syncCommunityDailyIfEligible(plugin: RadialTimelinePlugin)
         const currentSecret = await getSecret(plugin.app, current.connection.secretId);
         if (!currentSecret) return;
 
+        const vault = await vaultIdToSend(plugin);
+        if (!vault) return;
+        // An ID this vault gave up needs no wider window: naming it is enough for Community to
+        // join every day sent under it, and the sessions kept here may not reach back that far.
         const backfillDue = isDailyBackfillDue(current);
         // Resolves to what was delivered (null when nothing was sent).
         const sendDays = async (windowDays: number): Promise<{ wordsIncluded: boolean } | null> => {
@@ -1807,6 +1900,8 @@ export async function syncCommunityDailyIfEligible(plugin: RadialTimelinePlugin)
                 {
                     connection_id: current.connection.connectionId,
                     current_secret: currentSecret,
+                    vault_id: vault.id,
+                    ...(vault.former ? { former_vault_id: vault.former } : {}),
                     days,
                     hour_mode_mix: hourModeMix
                 },
@@ -1814,6 +1909,8 @@ export async function syncCommunityDailyIfEligible(plugin: RadialTimelinePlugin)
                 { code: 'daily_sync_failed', message: t('ui.communityShareClient.dailySyncFailed') },
                 t('ui.communityShareClient.dailySyncUnexpected')
             );
+            // Community has heard which ID was given up: from now on this computer goes by the one kept.
+            if (vault.former) await keepVaultId(plugin, vault.id);
             // Truth from the payload itself, not from settings that may have
             // changed while the entries were building.
             return { wordsIncluded: days.every(day => day.words_added !== undefined && day.words_logged !== undefined) };
@@ -1915,7 +2012,8 @@ async function runShareSync(plugin: RadialTimelinePlugin): Promise<'synced' | 's
             // not wait for new writing (a paused author would never get it).
             // syncCommunityDailyIfEligible applies its own pause/tier/connection
             // gates and records the marker only on server success.
-            if (isDailyBackfillDue(current)) await syncCommunityDailyIfEligible(plugin);
+            // The same goes for the vault's ID while it isn't settled.
+            if (await isVaultIdUnsettled(plugin, current.connection.secretId) || isDailyBackfillDue(current)) await syncCommunityDailyIfEligible(plugin);
             return 'skipped';
         }
         // A Pause or Disconnect that landed while the preview was building is
@@ -2315,7 +2413,7 @@ async function pushTimeline(plugin: RadialTimelinePlugin, asked: Pick<BookProfil
         bookMeta,
         book,
         labelledTitle,
-        actCount: plugin.settings.actCount,
+        actCount: getConfiguredActCount(plugin.settings, book.id),
         pluginVersion: plugin.manifest.version,
         exportId: crypto.randomUUID(),
         now: new Date(),

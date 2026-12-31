@@ -9,18 +9,18 @@
  */
 
 import { ButtonComponent, DropdownComponent, setIcon, TextComponent, ToggleComponent, type Component } from 'obsidian';
+import { isTitleCut } from '../communityShare/bookTransferPlan';
 import { missingOutlineText, renderTargetSelect, truncate } from '../modals/OnboardingScrivenerReview';
 import { flattenScenes } from '../onboarding/adapters/manuscriptModel';
 import { bareFieldName, isDerivedOutlineField, mappingConflicts } from '../onboarding/adapters/scrivenerAdapter';
-import { summarizeImport } from '../onboarding/importSummary';
 import { t, tCount } from '../i18n';
 import { STAGE_ORDER, type Stage } from '../utils/constants';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import {
-    addSubplot, editScene, moveScene, restoreActs, setColumnTarget, setSubplotColumn, spreadOver, startNextActAt, subplotColumn, toggleSubplot,
+    addSubplot, editScene, moveScene, restoreActs, setColumnTarget, setIncluded, setSubplotColumn, spreadOver, startNextActAt, subplotColumn, toggleSubplot,
     type DraftBook, type DraftScene, type ImportEdits,
 } from './importDraft';
-import type { ManuscriptReading } from './readManuscript';
+import type { DoubtfulText, ManuscriptReading } from './readManuscript';
 import { SPREADS, type Spread } from './spreadActs';
 
 /** Parts of the panel the author opened. They stay as left while the review is open. */
@@ -89,6 +89,44 @@ function renderBook(host: ReviewHost, panel: HTMLElement): void {
 
     const notes = [...host.reading.warnings, ...(host.reading.fromScrivener && !host.reading.outlineName ? [missingOutlineText()] : [])];
     for (const note of notes) panel.createDiv({ cls: 'ert-onb-warn', text: note });
+    warnLongTitles(panel.createDiv({ cls: 'ert-one-drop__long-titles' }), host.book);
+}
+
+function warnLongTitles(place: HTMLElement, book: DraftBook): void {
+    place.empty();
+    const count = book.proposals.filter(proposal => isTitleCut(proposal.title)).length;
+    if (count > 0) place.createDiv({ cls: 'ert-onb-warn', text: t('ui.oneDrop.longTitles', { scenes: tCount('scene', count) }) });
+}
+
+export const isLeftOut = (edits: ImportEdits, doubt: DoubtfulText): boolean => doubt.scenes.every(id => edits.leftOut.includes(id));
+
+/** Text that may not be part of the book, each with a switch. */
+function renderDoubts(host: ReviewHost, panel: HTMLElement): void {
+    const { doubts } = host.reading;
+    if (doubts.length === 0) return;
+    const section = panel.createDiv({ cls: 'ert-one-drop__section' });
+    section.createDiv({ cls: 'ert-one-drop__label', text: t('ui.oneDrop.checkText') });
+    section.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.checkTextMeans') });
+    const nameOf = ({ kind, heading }: DoubtfulText): string => ({
+        before: t('ui.oneDrop.doubtBefore'), first: t('ui.oneDrop.doubtFirst', { heading }), repeat: t('ui.oneDrop.doubtRepeat', { heading }), contents: t('ui.oneDrop.doubtContents'), properties: t('ui.oneDrop.doubtProperties'),
+    })[kind];
+    for (const [index, doubt] of doubts.entries()) {
+        const isIn = !isLeftOut(host.edits, doubt);
+        const row = section.createDiv({ cls: 'ert-one-drop__doubt' });
+        row.toggleClass('is-out', !isIn);
+        const about = row.createDiv({ cls: 'ert-one-drop__doubt-about' });
+        about.createDiv({ text: nameOf(doubt) });
+        about.createDiv({ cls: 'ert-one-drop__muted', text: truncate(doubt.text.replace(/\s+/g, ' '), 160) });
+        row.createSpan({ cls: 'ert-one-drop__count', text: wordsText(doubt.words) });
+        const change = (): ImportEdits | null => setIncluded(host.edits, host.book, doubt.scenes, !isIn);
+        const toggle = new ToggleComponent(row).setValue(isIn).setDisabled(change() === null).onChange(() => {
+            const next = change();
+            if (!next) return;
+            if (host.openScene !== null && next.leftOut.includes(host.openScene)) host.openScene = null;
+            host.commit(next);
+        });
+        setAccessibleLabel(keep(toggle.toggleEl, `doubt-${index}`), t('ui.oneDrop.keepText', { name: nameOf(doubt) }));
+    }
 }
 
 function segments(host: ReviewHost, parent: HTMLElement, name: string, choices: Array<{ key: string; text: string; label: string; on: boolean; disabled?: boolean; pick: () => void }>): void {
@@ -187,7 +225,6 @@ function renderSubplots(host: ReviewHost, panel: HTMLElement): void {
 function renderColumns(host: ReviewHost, panel: HTMLElement): void {
     const { edits, reading } = host;
     const columns = columnsOf(reading);
-    const summary = summarizeImport(host.book.proposals);
     if (columns.length > 0) {
         const fold = panel.createEl('details', { cls: 'ert-one-drop__fold' });
         fold.open = host.folds.columns;
@@ -206,17 +243,6 @@ function renderColumns(host: ReviewHost, panel: HTMLElement): void {
             if (select) keep(select, `column-${field}`);
         }
         for (const key of mappingConflicts(edits.mapping)) fold.createDiv({ cls: 'ert-onb-warn', text: t('ui.onboardingScrivenerReview.mappingConflict', { field: key }) });
-    }
-    const notes = [
-        { names: summary.characters, text: t('ui.onboardingScrivenerReview.createCharacterNotesCount', { count: summary.characters.length }), key: 'createCharacterNotes' as const },
-        { names: summary.places, text: t('ui.onboardingScrivenerReview.createPlaceNotesCount', { count: summary.places.length }), key: 'createPlaceNotes' as const },
-    ].filter(note => note.names.length > 0);
-    for (const note of notes) {
-        const row = panel.createDiv({ cls: 'ert-onb-check' });
-        const toggle = new ToggleComponent(row).setValue(edits[note.key]).onChange(on => host.commit({ ...host.edits, [note.key]: on }));
-        keep(toggle.toggleEl, note.key);
-        setAccessibleLabel(toggle.toggleEl, note.text);
-        row.createSpan({ cls: 'ert-one-drop__muted', text: note.text });
     }
 }
 
@@ -325,7 +351,10 @@ function renderScenes(host: ReviewHost, panel: HTMLElement): void {
 }
 
 /** After typing: the rows show the new titles while the box the author is in stays as it is. */
+/** While a title is typed: the list's names, and the warning, without a redraw. */
 export function refreshSceneTitles(panel: HTMLElement, book: DraftBook): void {
+    const warning = panel.querySelector<HTMLElement>('.ert-one-drop__long-titles');
+    if (warning) warnLongTitles(warning, book);
     for (const scene of book.scenes) {
         panel.querySelector(`[data-scene="${scene.id}"] .ert-one-drop__scene-title`)?.setText(scene.title);
     }
@@ -338,6 +367,7 @@ export function renderReviewPanel(host: ReviewHost, panel: HTMLElement): void {
     const scroll = panel.scrollTop;
     panel.empty();
     renderBook(host, panel);
+    renderDoubts(host, panel);
     renderActs(host, panel);
     renderSubplots(host, panel);
     renderColumns(host, panel);

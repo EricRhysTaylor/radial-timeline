@@ -301,6 +301,22 @@ body:not(.is-mobile) .workspace-leaf-content[data-type="radial-timeline-one-drop
   white-space: nowrap;
 }
 
+.ert-one-drop__doubt {
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-sm);
+  padding: var(--ert-gap-xs) 0;
+}
+
+.ert-one-drop__doubt-about {
+  flex: 1;
+  min-width: 0;
+}
+
+.ert-one-drop__doubt .ert-one-drop__count { white-space: nowrap; }
+
+.ert-one-drop__doubt.is-out .ert-one-drop__doubt-about { opacity: 0.6; }
+
 .ert-one-drop__count,
 .ert-one-drop__number {
   font-variant-numeric: tabular-nums;

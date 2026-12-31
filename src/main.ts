@@ -63,7 +63,7 @@ import { AiActivity } from './ai/activity/aiActivity';
 import { AiHistory } from './ai/activity/aiHistory';
 import { vaultSpendStore } from './ai/activity/aiSpend';
 import { AiActivityStatusBar } from './ai/activity/AiActivityStatusBar';
-import { subplotPaletteColors, ThemeService } from './services/ThemeService';
+import { ThemeService } from './services/ThemeService';
 import type { SceneAnalysisProcessingModal } from './modals/SceneAnalysisProcessingModal';
 import { TimelineMetricsService } from './services/TimelineMetricsService';
 import { migrateSceneFrontmatterIds } from './migrations/sceneIds';
@@ -99,7 +99,8 @@ import { DeskLamps } from './communityShare/deskLamps';
 import { TimetableService } from './timetable/TimetableService';
 import { markTimetableRows, refreshTimetableViews } from './timetable/timetableRegistry';
 import { bindToAllDocuments, getOpenDocuments, listenOn } from './utils/documents';
-import { SUBPLOT_COLORS_CHANGED_EVENT, syncSubplotPalette } from './renderer/utils/subplotColors';
+import { SUBPLOT_COLORS_CHANGED_EVENT } from './renderer/utils/subplotColors';
+import { loadBookSetups, syncBookSetups, withBookSetups, withSetupsWorthSaving } from './utils/bookSetup';
 import { normalizeCanvasSubplotMemory } from './timetable/canvasSubplotMemory';
 import { DEFAULT_BOOK_TITLE, createBookId, deriveBookTitleFromSourcePath, getActiveBook, getSagaBooks, getTimelineScope, isSagaScopeAvailable, migrateVaultNarrationDefault, normalizeBookProfile, recordBookNarrations, shouldSeedBookProfileFromLegacySettings } from './utils/books';
 import { adaptPandocLayoutsToPublishingModel } from './utils/publishingModel';
@@ -120,6 +121,7 @@ import type { GossamerCacheEntry } from './gossamer/cacheWindow';
 import { detectBetaFeatures } from './settings/featureGate';
 import { judgeAbsentSettings, type SettingsHold } from './settings/missingSettingsGuard';
 import { warnIfCommunityNotConnectedHere } from './communityShare/connectionHere';
+import { claimVaultFolder } from './communityShare/vaultFolders';
 import { executeCommandById } from './utils/obsidianInternals';
 import { noticeFragment } from './utils/noticeFragment';
 import { changesAuthorSettings, isSameAsLastPersisted, persistedJson, replaceSettingsInPlace, sceneTimeSettingsKey, withViewStateOf } from './settings/externalSettingsChange';
@@ -215,6 +217,9 @@ const FINISHED_DEPRECATION_KEYS = [
     '_isResuming',
     '_resumingMode'
 ] as const;
+
+/** A settings file's text with each book's acts and ring colors worked out, as loading does. */
+const withSetupsAsText = (json: string): string => persistedJson(withBookSetups(JSON.parse(json) as Record<string, unknown>)); // SAFE: persistedJson wrote this text from a settings object
 
 export default class RadialTimelinePlugin extends Plugin {
     settings: RadialTimelineSettings;
@@ -353,6 +358,8 @@ export default class RadialTimelinePlugin extends Plugin {
     pulsePassages!: PulsePassageStore;
     private sceneDataService!: SceneDataService;
     private sceneTimeHeader!: SceneTimeHeader;
+    /** The active book at the last save: what a book added since starts its acts and ring colors from. */
+    private bookSetupsFrom: string | undefined;
     /** The Scene time settings the strips were last redrawn for (sceneTimeSettingsKey). */
     private sceneTimeSettingsDrawn: string | null = null;
     /** Scene time: time phrases, the author's decisions and the story clock. Writing Studio draws its strip from it. */
@@ -582,6 +589,7 @@ export default class RadialTimelinePlugin extends Plugin {
         this.syncLegacySourcePathFromActiveBook();
         this.searchService?.restartForScopeChange();
         await this.saveSettings();
+        this.setCSSColorVariables(); // This book's ring colors.
         this.maybeAutoAdoptBeatSystems();
         this.refreshTimelineIfNeeded(null);
         this.updateTimelineBookHeaders();
@@ -683,6 +691,7 @@ export default class RadialTimelinePlugin extends Plugin {
         // doesn't have to manually load the detected set.
         this.maybeAutoAdoptBeatSystems();
         await this.saveSettings();
+        this.setCSSColorVariables(); // Removing the active book makes another one active.
         this.refreshTimelineIfNeeded(null);
         this.updateTimelineBookHeaders();
         this.inquiryService?.notifyBookSettingsChanged();
@@ -737,6 +746,7 @@ export default class RadialTimelinePlugin extends Plugin {
         ensureButtonComponentCompatibility();
         this.settingsService = new SettingsService(this);
         await this.loadSettings();
+        claimVaultFolder(this);
         readStampsFrom(() => this.settings);
         this.registerInterval(window.setInterval(() => void this.lookAtSettingsFile(), RadialTimelinePlugin.SETTINGS_FILE_LOOK_MS));
         // Every AI request (cloud, key check, local server, model data)
@@ -1139,12 +1149,16 @@ export default class RadialTimelinePlugin extends Plugin {
     }
 
     /** Absolute vault-relative path of this plugin's data.json. */
-    private getSettingsFilePath(): string {
+    /** The folder Obsidian loaded this plugin from, where data.json is. */
+    pluginFolder(): string {
         // manifest.dir is optional in the Obsidian API surface; the config-dir
         // plugin folder is the only location Obsidian ever loads a plugin from,
         // so it is the correct reconstruction rather than a guess.
-        const dir = this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`; // SAFE: manifest.dir is typed optional; this is the canonical plugin folder Obsidian loaded us from
-        return `${dir}/data.json`;
+        return this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`; // SAFE: manifest.dir is typed optional; this is the canonical plugin folder Obsidian loaded us from
+    }
+
+    private getSettingsFilePath(): string {
+        return `${this.pluginFolder()}/data.json`;
     }
 
     /**
@@ -1156,7 +1170,7 @@ export default class RadialTimelinePlugin extends Plugin {
      * "brand-new vault" and then overwriting the damaged file with defaults.
      * This reader keeps the three states apart.
      */
-    private async readPersistedSettings(): Promise<PersistedSettingsRead> {
+    async readPersistedSettings(): Promise<PersistedSettingsRead> {
         const path = this.getSettingsFilePath();
         const adapter = this.app.vault.adapter; // SAFE: data.json lives under .obsidian/, outside the Vault file index — the adapter is the only API that can reach it
         let raw: string;
@@ -1194,7 +1208,7 @@ export default class RadialTimelinePlugin extends Plugin {
         if (read.kind === 'loaded') this.lastPersistedJson = persistedJson(read.data);
         if (!fromSync && this.lastPersistedJson !== null) {
             this.settingsFileHistory.holds(this.lastPersistedJson);
-            this.settingsSettled = this.lastPersistedJson;
+            this.settingsSettled = withSetupsAsText(this.lastPersistedJson);
         }
         if (read.kind === 'unreadable') {
             // Blocked state: run on defaults so the UI is usable, but never
@@ -1244,7 +1258,6 @@ export default class RadialTimelinePlugin extends Plugin {
         this.settings.publishStageColors = sanitizePublishStageColors(this.settings.publishStageColors, DEFAULT_SETTINGS.publishStageColors);
         this.settings.subplotColors = sanitizeSubplotColors(this.settings.subplotColors, DEFAULT_SETTINGS.subplotColors);
         this.settings.customWorkingPatterns = sanitizeStoredHeroPatterns(this.settings.customWorkingPatterns);
-        syncSubplotPalette(subplotPaletteColors(this.settings.subplotColors));
         await waitFor(loading => this.hydrateInquirySessionsFromVault(loading));
         if (this.settings.publishStageColors?.House === '#DA7847') {
             this.settings.publishStageColors.House = '#F2863C';
@@ -1411,6 +1424,12 @@ export default class RadialTimelinePlugin extends Plugin {
             delete (this.settings as LegacyPersistedSettings).canvasPendingSubplots;
             canvasSubplotMemoryMigrated = true;
         }
+
+        // Each book's acts and ring colors. The first time, every book takes the ones they shared.
+        // A book without its own came from an older version, which showed it with the shared ones. This alone saves
+        // nothing: every load works out the same, and a save made only for it could write over another computer's change.
+        loadBookSetups(this.settings);
+        this.bookSetupsFrom = this.settings.activeBookId;
 
         let timelineScopeMigrated = false;
         if (this.settings.timelineScope !== 'book' && this.settings.timelineScope !== 'saga') {
@@ -2078,7 +2097,7 @@ export default class RadialTimelinePlugin extends Plugin {
             // settings from before the day's first change. One changed while the copy is written needs a new copy.
             for (let copied: string | null = null; ;) {
                 const own = this.settingsChangedHere();
-                arriving = putBack ? restoreLiveFile(plainCopy(read.data), own) : mergeSettings(base, own, plainCopy(read.data));
+                arriving = putBack ? withBookSetups(restoreLiveFile(plainCopy(read.data), own)) : mergeSettings(base, own, plainCopy(read.data));
                 noticeable = changesAuthorSettings(persistedJson(own), arriving);
                 settled = !putBack && this.settingsSettled !== null && sameHeld(this.settingsSettled, own);
                 if (!noticeable || ownPersisted === null || (copied !== null && !changesAuthorSettings(copied, own))) break;
@@ -2088,7 +2107,7 @@ export default class RadialTimelinePlugin extends Plugin {
         }
         // A session kept here counts too: nothing else may save it before Obsidian closes.
         const keptOwn = source === 'another-computer'
-            && (putBack || changesAuthorSettings(arrivedJson, arriving) || !sameRunningSession(plainCopy(JSON.parse(arrivedJson)), arriving)
+            && (putBack || changesAuthorSettings(persistedJson(withSetupsWorthSaving(plainCopy(read.data))), withSetupsWorthSaving(arriving)) || !sameRunningSession(plainCopy(JSON.parse(arrivedJson)), arriving)
                 || this.settingsFileHistory.lacksOlderSave(plainCopy(JSON.parse(arrivedJson)), arriving, this.settingsComputer()));
         const liveBefore = JSON.stringify(live);
         const stored = persistedJson(arriving);
@@ -2165,13 +2184,16 @@ export default class RadialTimelinePlugin extends Plugin {
     }
 
     async saveSettings(): Promise<void> {
+        // A book added since the last save starts from the book that was active then. Before a wait for an arriving
+        // file: that file is merged with these settings.
+        syncBookSetups(this.settings, this.bookSetupsFrom);
+        this.bookSetupsFrom = this.settings.activeBookId;
         if (this.settingsReloading || this.saveTakingInFile) {
             this.saveDeferredByReload = true;
             return;
         }
         this.mergeSaves = 0;
         syncMainPlotName(this.settings);
-        syncSubplotPalette(subplotPaletteColors(this.settings.subplotColors));
         // Redraw the Scene time strips only when a setting they draw from changed, not on every writing-session save.
         const sceneTimeKey = sceneTimeSettingsKey(this.settings);
         if (sceneTimeKey !== this.sceneTimeSettingsDrawn) {
@@ -2441,7 +2463,7 @@ export default class RadialTimelinePlugin extends Plugin {
     }
 
     /** This computer's name in `savedBy`. */
-    private settingsComputer(): string {
+    settingsComputer(): string {
         const stored: unknown = this.app.loadLocalStorage(RadialTimelinePlugin.SETTINGS_COMPUTER_STORAGE);
         if (typeof stored === 'string' && stored) return stored;
         const name = window.crypto.randomUUID().slice(0, 8);
@@ -2451,7 +2473,7 @@ export default class RadialTimelinePlugin extends Plugin {
 
     /** `stored` is the file, or the settings, that memory was just loaded from. */
     private rememberAsLoaded(stored: string | null): void {
-        this.settingsAsLoaded = stored === null ? null : { loaded: persistedJson(this.settingsForFile()), stored };
+        this.settingsAsLoaded = stored === null ? null : { loaded: persistedJson(this.settingsForFile()), stored: withSetupsAsText(stored) };
     }
 
     /** This computer's settings for a merge: what loading tidied counts as unchanged. */

@@ -358,7 +358,8 @@ function resolveBundledVaultPath(plugin: RadialTimelinePlugin, relativePath: str
     return normalizePath(`${pandocFolder}/${normalized}`);
 }
 
-function getVaultBasePath(plugin: RadialTimelinePlugin): string | undefined {
+/** The vault's folder on this computer. An iPad gives none. */
+export function getVaultBasePath(plugin: RadialTimelinePlugin): string | undefined {
     const adapter = plugin.app.vault.adapter as { getBasePath?: () => string } | undefined; // SAFE: adapter.getBasePath is required to generate absolute local font paths for XeLaTeX.
     return typeof adapter?.getBasePath === 'function' ? adapter.getBasePath() : undefined;
 }

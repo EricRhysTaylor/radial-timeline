@@ -5,7 +5,7 @@
  */
 import type { TimelineItem } from '../types';
 import type { CompletionEstimate } from '../services/TimelineMetricsService';
-import type { BookProfile, ChronologueBackdropMicroRing, ReadabilityScale } from '../types/settings';
+import type { RadialTimelineSettings, BookProfile, ChronologueBackdropMicroRing, ReadabilityScale } from '../types/settings';
 import type { GossamerHistoricalRunOverlay, GossamerRun } from './gossamer';
 import { parseWhenField } from './date';
 import { sceneMoment } from './timeZones';
@@ -245,6 +245,9 @@ export interface PluginRendererFacade {
         activeBookId?: string;
         readabilityScale?: ReadabilityScale;
         actCount?: number;
+        actLabelsRaw?: string;
+        /** Each book's acts and ring colors (utils/bookSetup). */
+        bookSetups?: RadialTimelineSettings['bookSetups'];
         timelapseYearSimulation?: {
             enabled?: boolean;
             startDate?: string;

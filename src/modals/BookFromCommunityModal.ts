@@ -1,4 +1,3 @@
-import { openSetup, setupPrompt } from '../ui/modalSetup';
 /*
  * Radial Timeline (tm) Plugin for Obsidian
  * Copyright (c) 2025 Eric Rhys Taylor
@@ -30,7 +29,7 @@ import {
     checkTransferFolder,
     planBookTransfer,
     suggestTransferFolder,
-    transferActCounts,
+    transferActCount,
     transferSubplotCount,
     type BookTransferPlan,
     type TransferFolderProblem,
@@ -39,10 +38,10 @@ import {
     obsidianBookTransferDeps,
     runBookTransfer,
     settleUnreadableTransfer,
-    takenInVault,
     type BookTransferProgress,
 } from '../communityShare/bookTransferWriter';
 import { t, tCount } from '../i18n';
+import { takenInVault } from '../onboarding/newBookVault';
 import { ERT_CLASSES } from '../ui/classes';
 import { ErtModal } from '../ui/ErtModal';
 import { getOverlappingBook } from '../utils/books';
@@ -270,12 +269,10 @@ export class BookFromCommunityModal extends ErtModal {
         const read = this.read;
         if (!plan || !read) return;
         const { contentEl } = this;
-        const acts = transferActCounts(read.document, this.plugin.settings);
 
-        // Acts: the count the book takes in this vault; a book this vault cannot hold shows its own.
         const figures: Array<[string, number]> = [
             [t('ui.bookFromCommunity.figureScenes'), plan.notes.length],
-            [t('ui.bookFromCommunity.figureActs'), acts.blocked ? acts.book : acts.vault],
+            [t('ui.bookFromCommunity.figureActs'), transferActCount(read.document)],
             [t('ui.bookFromCommunity.figureSubplots'), transferSubplotCount(read.document)],
         ];
         if (plan.drafts.length > 0) figures.push([t('ui.bookFromCommunity.figureDrafts'), plan.drafts.length]);
@@ -293,7 +290,7 @@ export class BookFromCommunityModal extends ErtModal {
             const { folder, problem } = this.checkFolder();
             folderNote.setText(problem ? folderProblemText(folder, problem) : t('ui.bookFromCommunity.folderHelp'));
             folderNote.toggleClass('is-problem', problem !== null);
-            create?.setDisabled(this.running || acts.blocked || problem !== null);
+            create?.setDisabled(this.running || problem !== null);
         };
         field.setValue(this.folder).onChange(value => {
             this.folder = value;
@@ -302,10 +299,6 @@ export class BookFromCommunityModal extends ErtModal {
         });
 
         contentEl.createDiv({ cls: 'ert-bookFromCommunity__summary', text: t('ui.bookFromCommunity.summary') });
-        if (acts.blocked) {
-            setupPrompt(contentEl, t('modalSetup.actMismatch', { book: acts.book, vault: acts.vault }),
-                t('modalSetup.acts'), () => openSetup(this.plugin, 'acts', this), () => this.render());
-        }
         if (plan.textDiffersCount > 0) this.mountAttention(t('ui.bookFromCommunity.textDiffers', { notes: tCount('sceneNote', plan.textDiffersCount) }));
         if (plan.detailsKeptCount > 0) this.mountAttention(t('ui.bookFromCommunity.detailsKept', { notes: tCount('sceneNote', plan.detailsKeptCount) }));
 
@@ -364,6 +357,7 @@ export class BookFromCommunityModal extends ErtModal {
                 drafts: this.plan?.drafts,
                 folder,
                 title,
+                actCount: this.read ? transferActCount(this.read.document) : undefined,
                 profileId: connection.profileId,
                 connectionId: connection.connectionId,
             }, progress => { this.progressEl?.setText(progressText(progress)); });

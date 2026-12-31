@@ -24,7 +24,7 @@ import { dirname, sanitizeFileName } from '../onboarding/paths';
 import { wallClockWhen } from '../services/export/timelineExportFormat';
 import { completeImportedScene } from '../timetable/sceneIntakeTemplate';
 import type { BookProfile, RadialTimelineSettings } from '../types/settings';
-import { getConfiguredActCount } from '../utils/acts';
+import { normalizeActCount } from '../utils/bookSetup';
 import { getOverlappingBook } from '../utils/books';
 import { parseWhenField } from '../utils/date';
 import { SCENE_NARRATION_KEY, authorKeyFromMappings, getActiveFrontmatterMappings } from '../utils/frontmatter';
@@ -60,6 +60,9 @@ export function nameProblem(name: string): 'trailing' | 'reserved' | null {
 
 /** A sanitized name with the periods and spaces Windows would drop from its end removed. */
 const withoutTrailingDots = (name: string): string => name.replace(/[. ]+$/, '');
+
+/** This title is longer than a file name keeps. */
+export const isTitleCut = (title: string): boolean => [...sanitizeFileName(title)].length > MAX_TITLE_IN_FILE_NAME;
 
 /** The digits every scene number is padded to: two, or as many as the last scene's number has. */
 export function sceneNumberWidth(scenes: readonly Pick<TransferScene, 'order'>[]): number {
@@ -168,23 +171,9 @@ export function checkTransferFolder(
 
 // ── Acts ─────────────────────────────────────────────────────────────────────
 
-export interface TransferActCounts {
-    /** The book's act count on Community. */
-    book: number;
-    /** The vault's act count, which every book in the vault shares. */
-    vault: number;
-    /**
-     * True when the vault has fewer acts than the book uses. The timeline reads
-     * a scene in a higher act as being in the vault's last act, so the notes are
-     * not written until the author raises the vault's act count.
-     */
-    blocked: boolean;
-}
-
-export function transferActCounts(document: TransferDocument, settings: Pick<RadialTimelineSettings, 'actCount'>): TransferActCounts {
-    const vault = getConfiguredActCount(settings);
-    const used = Math.max(document.book.actCount, ...document.scenes.map(scene => scene.act));
-    return { book: document.book.actCount, vault, blocked: used > vault };
+/** The new book's act count: the one it has on Community, and enough for every scene. */
+export function transferActCount(document: TransferDocument): number {
+    return normalizeActCount(Math.max(document.book.actCount, ...document.scenes.map(scene => scene.act)));
 }
 
 /** The book's subplots: the distinct subplot names across its scenes, Main Plot one of them. */

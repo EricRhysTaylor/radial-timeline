@@ -33,12 +33,12 @@ function book(settings: Partial<typeof DEFAULT_SETTINGS>) {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe('createTimelineSVG with another window in front', () => {
-    it("draws with the colors of the timeline's own window", () => {
-        const timelineWindow = fakeWindow({ ...palette, '--rt-subplot-colors-0': '#ff0000' });
+    it("draws the book's ring colors, with the inks of the timeline's own window", () => {
+        const timelineWindow = fakeWindow({ ...palette, '--rt-subplot-colors-0': '#ffffff' });
         vi.stubGlobal('activeDocument', fakeWindow({}));
         vi.stubGlobal('getComputedStyle', (el: { vars: Record<string, string> }) => ({ getPropertyValue: (name: string) => el.vars[name] ?? '' }));
         vi.stubGlobal('createEl', () => ({ getContext: () => null }));
-        const { plugin, scenes } = book({ currentMode: 'narrative' });
+        const { plugin, scenes } = book({ currentMode: 'narrative', subplotColors: ['#ff0000', ...DEFAULT_SETTINGS.subplotColors.slice(1)] });
         const { svgString } = createTimelineSVG(plugin, scenes, { doc: timelineWindow, viewMode: 'narrative' });
         expect(svgString).toContain('#ff0000');
         expect(svgString).toMatch(/class="rt-scene-title[^"]*"[^>]*color="var\(--ert-color-near-black\)"/);

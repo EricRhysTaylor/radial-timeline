@@ -1,7 +1,6 @@
 import { previewPrice, previewRun } from '../ai/cost/runPreview';
 import { getLocalLlmSettings } from '../ai/localLlm/settings';
 import { validateAiSettings } from '../ai/settings/validateAiSettings';
-import { openSetup } from '../ui/modalSetup';
 import { setTooltip, setAccessibleLabel, withAccessibleLabel } from '../utils/domTooltip';
 /*
  * OnboardingModal — imports an existing manuscript into a new book.
@@ -553,7 +552,6 @@ export class OnboardingModal extends Modal {
     };
     remember();
     renderScrivenerReview(this.contentEl, state, {
-      reviewActs: () => openSetup(this.plugin, 'acts', this),
       propose: (model, publishStage) => this.service.buildStructureOnlyProposals(model, { publishStage }),
       destinationFor: (target) => this.service.destinationFor(target),
       destinationExists: (target) => this.service.destinationExists(target),

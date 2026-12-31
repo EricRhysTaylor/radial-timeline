@@ -332,10 +332,16 @@ export class ManuscriptOptionsModal extends Modal {
     private manuscriptPreset: ManuscriptPreset = 'novel';
     private outlinePreset: OutlinePreset = 'beat-sheet';
     private outputFormat: ExportFormat = 'markdown';
-    // On tablets a saved desktop profile must not turn an export into a vault edit.
-    // Closing an unconfigured book saves this desktop preference even on a tablet.
+    // The computer's choice, saved with presets and with the book.
     private updateWordCounts = true;
-    private tabletWordCounts = false;
+    // Set only when the author changes the switch on a tablet, for this export. Until then the tablet follows the computer's choice.
+    private tabletWordCounts?: boolean;
+    private wordCountBookId?: string;
+    /** The book's own word count choice, set aside while a preset is used for a folder or single file. */
+    private bookWordCounts?: { computer: boolean; tablet?: boolean };
+    private savedChoicesLoading = false;
+    /** Goes up each time the author picks or saves a preset, so a slower earlier one can tell it was replaced. */
+    private presetPickId = 0;
 
     private refreshTabletWordCountHelp(): void {
         this.tabletWordCountHelp?.setText(this.updateWordCounts
@@ -344,12 +350,47 @@ export class ManuscriptOptionsModal extends Modal {
     }
 
     private get exportWordCounts(): boolean {
-        return this.desktop ? this.updateWordCounts : this.tabletWordCounts;
+        return this.desktop || this.tabletWordCounts === undefined ? this.updateWordCounts : this.tabletWordCounts;
     }
 
     private set exportWordCounts(value: boolean) {
         if (this.desktop) this.updateWordCounts = value;
-        else this.tabletWordCounts = value;
+        // Showing the current choice on the switch also lands here; only a real change counts.
+        else if (value !== this.exportWordCounts) this.tabletWordCounts = value;
+    }
+
+    private syncWordCountsToggle(): void {
+        this.refreshTabletWordCountHelp();
+        this.updateWordCountsToggle?.setValue(this.exportWordCounts);
+    }
+
+    /**
+     * Back from a folder or single file, the same book has its own choice again.
+     * On a tablet, another book brings its own saved choice. A switch the author turned off stays off.
+     */
+    private followBookWordCounts(): void {
+        const book = this.getSourceBook();
+        if (!book) return;
+        const setAside = this.bookWordCounts;
+        this.bookWordCounts = undefined;
+        if (book.id === this.wordCountBookId) {
+            if (!setAside) return;
+            this.updateWordCounts = setAside.computer;
+            this.tabletWordCounts = setAside.tablet;
+            this.syncWordCountsToggle();
+            return;
+        }
+        this.wordCountBookId = book.id;
+        if (this.desktop) return;
+        const preferences = this.getActiveBookPublishingPreferences();
+        const presets = this.getTemplateList();
+        const lastUsedId = preferences ? preferences.lastUsedExportProfileId : this.plugin.settings.lastUsedExportProfileId;
+        const saved = presets.find(item => item.id === lastUsedId)
+            ?? preferences?.lastUsedExportProfileSnapshot
+            ?? presets.find(item => item.id === preferences?.defaultExportProfileId);
+        this.updateWordCounts = saved ? !!saved.updateWordCounts : true;
+        if (this.tabletWordCounts) this.tabletWordCounts = undefined;
+        this.syncWordCountsToggle();
     }
     private includeMatter: boolean = true;
     private saveMarkdownArtifact: boolean = true;
@@ -642,13 +683,25 @@ export class ManuscriptOptionsModal extends Modal {
         ];
         const metadataRef = this.app.metadataCache.on('changed', onSourceChange);
         this.detachProofEvents = () => { refs.forEach(ref => this.app.vault.offref(ref)); this.app.metadataCache.offref(metadataRef); };
-        await this.loadSubplots();
-        if (this.proofClosed) return;
-        await this.loadScenesForOrder();
-        if (this.proofClosed) return;
-        if (this.publishStart) this.syncExportUi();
-        else await this.restoreLastUsedTemplate();
-        if (this.initialFilePath) await this.chooseSource('file', this.initialFilePath);
+        await this.loadSavedChoices();
+    }
+
+    /** The controls wait for the saved choices, which would undo a change made before them. */
+    private async loadSavedChoices(): Promise<void> {
+        if (this.controlsEl) this.controlsEl.inert = true;
+        this.savedChoicesLoading = true;
+        try {
+            await this.loadSubplots();
+            if (this.proofClosed) return;
+            await this.loadScenesForOrder();
+            if (this.proofClosed) return;
+            if (this.publishStart) { this.followBookWordCounts(); this.syncExportUi(); }
+            else await this.restoreLastUsedTemplate();
+            if (this.initialFilePath) await this.chooseSource('file', this.initialFilePath);
+        } finally {
+            this.savedChoicesLoading = false;
+            if (this.controlsEl) this.controlsEl.inert = false;
+        }
     }
 
     onClose(): void {
@@ -1027,6 +1080,7 @@ export class ManuscriptOptionsModal extends Modal {
             if (!book) { new Notice(t('ui.manuscriptOptionsModal.addBookNotice')); return; }
             this.clearSavedSourceSelection();
             this.source = { kind: 'book', bookId: book.id };
+            this.followBookWordCounts();
             this.captureOpenScenes(book.sourceFolder);
             this.sourceReviewed = true;
             this.subplot = 'All Subplots';
@@ -1057,6 +1111,7 @@ export class ManuscriptOptionsModal extends Modal {
             new DropdownComponent(row).addOptions(Object.fromEntries(this.plugin.settings.books.map(book => [book.id, book.title])))
                 .setValue(source.bookId).onChange(id => {
                     this.source = { kind: 'book', bookId: id };
+                    this.followBookWordCounts();
                     this.captureOpenScenes(this.getSourceBook()?.sourceFolder || '');
                     this.subplot = 'All Subplots';
                     this.renderSourceCard();
@@ -1245,6 +1300,7 @@ export class ManuscriptOptionsModal extends Modal {
                 this.syncExportUi();
                 this.updateTemplateActionButtonState();
                 this.updateExportProfileSummary();
+                this.presetPickId += 1;
                 void this.rememberLastUsedTemplate(null);
                 return;
             }
@@ -2004,6 +2060,13 @@ export class ManuscriptOptionsModal extends Modal {
     private async rememberLastUsedTemplate(templateId: string | null): Promise<void> {
         if (this.bookLastUsedBelongsToComputer()) return;
         if (!this.lastUsedBelongsToComputer()) this.plugin.settings.lastUsedExportProfileId = templateId || undefined;
+        this.rememberForBook(templateId);
+        await this.plugin.saveSettings();
+    }
+
+    /** The book's own part of it. The caller saves. */
+    private rememberForBook(templateId: string | null): void {
+        if (this.bookLastUsedBelongsToComputer()) return;
         const activeBook = this.getSourceBook();
         if (activeBook) {
             const preferences = Array.isArray(this.plugin.settings.bookPublishingPreferences)
@@ -2023,7 +2086,6 @@ export class ManuscriptOptionsModal extends Modal {
             }
             this.plugin.settings.bookPublishingPreferences = preferences;
         }
-        await this.plugin.saveSettings();
     }
 
     private refreshTemplateDropdown(): void {
@@ -2123,6 +2185,8 @@ export class ManuscriptOptionsModal extends Modal {
     private createTemplateSnapshot(name: string, existingId?: string): ModalExportProfile {
         const mode = this.getUiMode();
         const selectedLayoutId = this.resolveLayoutIdForProfile(this.selectedExportProfile);
+        // The switch is hidden for a folder or file, so a saved preset keeps its own choice.
+        const kept = this.source && this.source.kind !== 'book' ? this.getTemplateList().find(item => item.id === existingId) : undefined;
         return {
             id: existingId ?? `${Date.now()}`,
             name,
@@ -2138,7 +2202,7 @@ export class ManuscriptOptionsModal extends Modal {
             includeMatter: mode.showIncludeMatter ? this.includeMatterUserChoice : false,
             includeSynopsis: mode.isOutline ? this.includeSynopsisUserChoice : false,
             // Save the computer preference. The tablet toggle is only for this export.
-            updateWordCounts: mode.showWordCount && this.updateWordCounts,
+            updateWordCounts: mode.showWordCount && (kept ? !!kept.updateWordCounts : this.updateWordCounts),
             saveMarkdownArtifact: mode.showSavePrecompile ? this.saveMarkdownArtifact : false,
             lineBreaksAsParagraphs: mode.showLineBreaksAsParagraphs ? this.lineBreaksAsParagraphs : false,
             cleanup: mode.isManuscript
@@ -2287,10 +2351,16 @@ export class ManuscriptOptionsModal extends Modal {
         const template = this.createTemplateSnapshot(name, existingId);
         const current = this.getTemplateList().filter(item => item.id !== template.id);
         current.unshift(template);
-        await this.persistTemplateList(current);
+        // Selected and remembered for the book open now, before the save finishes. A later pick then wins.
+        const pickId = ++this.presetPickId;
+        const bookId = this.getSourceBook()?.id;
+        this.rememberForBook(template.id);
+        const saving = this.persistTemplateList(current);
         this.selectedExportProfileId = template.id;
         this.selectedExportProfile = template;
-        await this.rememberLastUsedTemplate(template.id);
+        await saving;
+        // The preset last used anywhere waits: every save hands it to the active book when that book has nothing saved.
+        if (pickId === this.presetPickId && this.getSourceBook()?.id === bookId) await this.rememberLastUsedTemplate(template.id);
         this.refreshTemplateDropdown();
         this.updateExportProfileSummary();
         new Notice(existingId
@@ -2355,7 +2425,15 @@ export class ManuscriptOptionsModal extends Modal {
             new Notice(t('ui.manuscriptOptionsModal.presetNotFound'));
             return;
         }
+        // A folder or file has no word counts to update, so the choice the book had comes back with the book.
+        if (this.wordCountBookId && this.source?.kind !== 'book') {
+            this.bookWordCounts ??= { computer: this.updateWordCounts, tablet: this.tabletWordCounts };
+        }
+        const pickId = ++this.presetPickId;
+        const bookId = this.getSourceBook()?.id;
         await this.applyTemplate(template);
+        // Another preset was picked or the author changed book while this one was loading, so it isn't the choice to remember.
+        if (pickId !== this.presetPickId || this.getSourceBook()?.id !== bookId) return;
         await this.rememberLastUsedTemplate(template.id);
     }
 
@@ -2365,9 +2443,9 @@ export class ManuscriptOptionsModal extends Modal {
     ): Promise<void> {
         // Keep the computer preference even when the tablet cannot load the format.
         this.updateWordCounts = !!template.updateWordCounts;
-        this.tabletWordCounts = false;
-        this.refreshTabletWordCountHelp();
-        this.updateWordCountsToggle?.setValue(this.exportWordCounts);
+        // A built-in preset doesn't own word counts, so a change made on the tablet stays.
+        if (!getExportPurposeForPresetId(template.id)) this.tabletWordCounts = undefined;
+        this.syncWordCountsToggle();
         // Last used on the computer for a Word or PDF file: start here as a new Markdown export.
         if (!this.isOffered(template)) {
             this.refreshTemplateDropdown();
@@ -2420,10 +2498,13 @@ export class ManuscriptOptionsModal extends Modal {
         this.subplotDropdown?.setValue(this.subplot);
 
         this.syncExportUi();
-        await this.loadScenesForOrder();
+        const loading = this.loadScenesForOrder();
+        const loadId = this.sourceLoadId;
+        await loading;
         // loadScenesForOrder resets range to the full book; restore the
-        // template's saved range (if any) against the book as it stands now.
-        const savedRange = this.source?.kind === 'book' && !requestedOpenScenes
+        // template's saved range (if any) against the book as it stands now,
+        // unless another preset or book has loaded its own scenes meanwhile.
+        const savedRange = loadId === this.sourceLoadId && this.source?.kind === 'book' && !requestedOpenScenes
             ? restoreSceneRange(template.rangeStart, template.rangeEnd, this.totalScenes)
             : null;
         if (savedRange) {
@@ -2435,7 +2516,7 @@ export class ManuscriptOptionsModal extends Modal {
         this.refreshTemplateDropdown();
         this.updateExportProfileSummary();
 
-        if (showNotice) {
+        if (showNotice && this.selectedExportProfileId === template.id) {
             new Notice(t('ui.manuscriptOptionsModal.presetApplied', { name: template.name }));
         }
     }
@@ -2448,6 +2529,7 @@ export class ManuscriptOptionsModal extends Modal {
      * used the same order and subplot.
      */
     private async restoreLastUsedTemplate(): Promise<void> {
+        this.wordCountBookId = this.getSourceBook()?.id;
         const activePreferences = this.getActiveBookPublishingPreferences();
         const snapshot = activePreferences?.lastUsedExportProfileSnapshot;
         const lastUsedPurpose = getExportPurposeForPresetId(this.lastUsedPresetId);
@@ -2491,6 +2573,8 @@ export class ManuscriptOptionsModal extends Modal {
     }
 
     private async persistCurrentSnapshot(): Promise<void> {
+        // Closed before the saved choices were in: the window still holds only its own defaults.
+        if (this.savedChoicesLoading) return;
         if ((this.publishStart && !this.exportCompleted) || this.bookLastUsedBelongsToComputer()) return;
         const activeBook = this.getSourceBook();
         if (!activeBook) return;
@@ -2718,7 +2802,6 @@ export class ManuscriptOptionsModal extends Modal {
             this.exportType = 'manuscript';
             this.includeMatter = false;
             this.includeMatterUserChoice = false;
-            this.exportWordCounts = false;
             this.includeSceneId = false;
             if (this.tocMode !== 'document') this.tocMode = 'none';
             this.order = 'narrative';
@@ -4295,7 +4378,8 @@ export class ManuscriptOptionsModal extends Modal {
             manuscriptPreset: this.exportType === 'manuscript' ? this.manuscriptPreset : undefined,
             outlinePreset: this.outlinePreset,
             outputFormat: mode.isOutline ? 'markdown' : this.outputFormat,
-            updateWordCounts: mode.showWordCount ? this.exportWordCounts : false,
+            // A folder or single file never updates word counts.
+            updateWordCounts: mode.showWordCount && this.source?.kind === 'book' && this.exportWordCounts,
             includeSynopsis,
             includeMatter,
             saveMarkdownArtifact: mode.showSavePrecompile ? this.saveMarkdownArtifact : false,

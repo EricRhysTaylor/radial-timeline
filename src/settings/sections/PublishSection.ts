@@ -693,8 +693,7 @@ export function renderPublishSection({ app, plugin, containerEl, scope, rerender
         const ctx = buildSpreadValidationContext(plugin, {
             layout: options.layout,
             // Book-wide counts prefetched in `refreshBookChapterCounts` so the
-            // CHAPTER status / warning surfaces here. `actCount` already falls
-            // back to `plugin.settings.actCount` inside the helper.
+            // CHAPTER status / warning surfaces here.
             bookPartMarkerCount: cachedBookPartMarkerCount,
             bookChapterFieldCount: cachedBookChapterFieldCount,
             bookChapterTitlePopulatedCount: cachedBookChapterTitlePopulatedCount,

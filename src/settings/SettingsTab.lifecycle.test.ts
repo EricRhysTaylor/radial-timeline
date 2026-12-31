@@ -118,6 +118,19 @@ describe('panels that follow the active book, while the author types in one', ()
         tab.refreshActiveBookSections();
         expect(beatsWrapper.empty).toHaveBeenCalledOnce();
     });
+
+    it('keeps a ring color being typed when the same book is saved, and shows the other book’s when it changes', () => {
+        const { tab, settings } = typing();
+        const colors = fakePanel();
+        colors.ownerDocument.activeElement = { tagName: 'INPUT', type: 'text' };
+        const redrawColors = vi.fn();
+        Object.assign(tab as unknown as Record<string, unknown>, { dashboardEl: { isConnected: true }, _colorsSection: colors, _redrawRingColors: redrawColors }); // SAFE: only the panel this redraw reads
+        tab.refreshActiveBookSections();
+        expect(redrawColors).not.toHaveBeenCalled();
+        settings.activeBookId = 'book-2';
+        tab.refreshActiveBookSections();
+        expect(redrawColors).toHaveBeenCalledOnce();
+    });
 });
 
 describe('an open Settings page while data.json changes', () => {

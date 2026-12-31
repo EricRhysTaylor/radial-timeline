@@ -272,7 +272,7 @@ export function withRecommendedColumns(parsed: Record<string, unknown>, viewName
  * the book's act count must never disappear from them.
  */
 export function buildBookTimetableContent(
-    book: Pick<BookProfile, 'sourceFolder'>,
+    book: Pick<BookProfile, 'id' | 'sourceFolder'>,
     settings: RadialTimelineSettings,
     names: TimetableViewNames,
     includeBoards: boolean,
@@ -284,7 +284,7 @@ export function buildBookTimetableContent(
     const subplot = authorKeyFor('Subplot', settings);
     const synopsis = authorKeyFor('Synopsis', settings);
     const classKey = authorKeyFor('Class', settings);
-    const actCount = getConfiguredActCount(settings);
+    const actCount = getConfiguredActCount(settings, book.id);
     const byAct = { property: act, direction: 'ASC' as const };
 
     const views: BaseView[] = [

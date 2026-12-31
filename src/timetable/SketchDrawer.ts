@@ -19,6 +19,7 @@ import { Component, getFrontMatterInfo, MarkdownRenderer, setIcon, type TFile } 
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { getConfiguredActCount, parseActLabels, resolveActLabel } from '../utils/acts';
+import { getBookIdForPath } from '../utils/books';
 import { canonicalizeFrontmatterKey, getActiveFrontmatterMappings } from '../utils/frontmatter';
 import { isUntitledName, splitNumberPrefix } from '../utils/noteTitle';
 import { authorKeyFor } from './timetableFiles';
@@ -208,8 +209,9 @@ export class SketchDrawer extends Component {
         actField.createSpan({ text: t('ui.timetable.drawerAct') });
         const actSelect = actField.createEl('select', { cls: 'dropdown ert-timetable__drawer-act' });
         actSelect.createEl('option', { value: '', text: t('ui.timetable.noAct') });
-        const actCount = getConfiguredActCount(settings);
-        const labels = parseActLabels(settings, actCount);
+        const bookId = getBookIdForPath(settings.books, this.file.path);
+        const actCount = getConfiguredActCount(settings, bookId);
+        const labels = parseActLabels(settings, bookId);
         for (let act = 1; act <= actCount; act++) {
             actSelect.createEl('option', { value: String(act), text: resolveActLabel(act - 1, labels) });
         }

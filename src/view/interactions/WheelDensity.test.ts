@@ -79,7 +79,7 @@ describe('Resizing a mounted wheel', () => {
             getAttribute: () => null, querySelector: () => null
         }));
         const svg = {
-            dataset: {}, hasAttribute: (name: string) => name === 'data-runtime-view', getAttribute: () => 'narrative',
+            dataset: {}, style: { getPropertyValue: () => '' }, hasAttribute: (name: string) => name === 'data-runtime-view', getAttribute: () => 'narrative',
             ownerDocument: { win: { createEl: () => ({ getContext: () => null }),
                 createSvg: (_tag: string, opts: { attr: { r: number } }) => opts.attr.r } },
             querySelector: (sel: string) => sel === '.rt-runtime-overlay' ? { prepend: (r: number) => edges.push(r) } : null,
@@ -98,7 +98,7 @@ describe('Resizing a mounted wheel', () => {
             querySelector: () => null
         }));
         const svg = {
-            dataset: {}, hasAttribute: () => false, getAttribute: () => mode,
+            dataset: {}, style: { getPropertyValue: () => '' }, hasAttribute: () => false, getAttribute: () => mode,
             ownerDocument: { win: { createEl: () => ({ getContext: () => null }) } },
             querySelector: () => null,
             querySelectorAll: (sel: string) => sel.startsWith('.rt-scene-group') || sel === '[data-ert-detail]' ? cells : [],
@@ -115,6 +115,68 @@ describe('Resizing a mounted wheel', () => {
         expect(resize(1)).toBe(true);
         expect(levels()).toEqual([undefined, undefined, undefined, undefined]);
         expect(svg.dataset.ertDensity).toBeUndefined();
+    });
+});
+
+describe('Larger titles and zoom', () => {
+    // Two acts. Ring 1 is roomy in both. Ring 0 is roomy in one act and tight in the other.
+    const wheel = (arcs: number[], drawn: string, zoom: number) => {
+        const cells = arcs.map((arc, i) => {
+            const title = { textContent: 'Scene', size: '', style: { setProperty: (_name: string, value: string) => { title.size = value; } } };
+            return {
+                title,
+                dataset: { act: String(i >> 1), ring: i % 2 ? '0' : '1', innerR: 660, outerR: 700,
+                    startAngleRaw: 0, endAngleRaw: arc / 700, titleInset: 0 } as Record<string, string | number>,
+                style: { setProperty: () => undefined, removeProperty: () => undefined },
+                getAttribute: () => null,
+                querySelector: (sel: string) => sel === '.rt-scene-title' ? title : null,
+            };
+        });
+        const svg = {
+            dataset: {}, style: { getPropertyValue: () => drawn }, hasAttribute: () => false, getAttribute: () => 'narrative',
+            ownerDocument: { win: { createEl: () => ({ getContext: () => null }),
+                electronWindow: { webContents: { getZoomFactor: () => zoom } } } },
+            querySelector: () => null,
+            querySelectorAll: (sel: string) => sel.startsWith('.rt-scene-group') || sel === '[data-ert-detail]' ? cells : [],
+        } as unknown as SVGSVGElement; // SAFE: two acts with two rings, no number or label layers
+        // The same wheel on the screen has fewer CSS pixels at a higher zoom.
+        return { cells, resize: setWheelDensity(svg, 2, 0.6 / zoom)! };
+    };
+    const shown = (cells: { dataset: Record<string, string | number> }[]) => cells.map(c => !c.dataset.ertDetail);
+
+    it('grows each ring into the room of its tightest section that shows titles', () => {
+        const { cells } = wheel([200, 200, 200, 46], '22.8px', 1);
+        expect(shown(cells)).toEqual([true, true, true, true]);
+        const sizes = cells.map(c => parseFloat(c.title.size));
+        expect(sizes[0]).toBe(22.8);
+        expect(sizes[2]).toBe(22.8);
+        expect(sizes[1]).toBe(sizes[3]);
+        expect(sizes[3]).toBeGreaterThanOrEqual(19);
+        expect(sizes[3]).toBeLessThan(22.8);
+    });
+
+    it('lets a ring grow when its only tight section shows no titles anyway', () => {
+        const { cells } = wheel([200, 200, 200, 20], '22.8px', 1);
+        expect(shown(cells)).toEqual([true, true, true, false]);
+        expect(cells[1].title.size).toBe('22.80px');
+    });
+
+    it('shows the same titles at every zoom and text size, and leaves Normal alone', () => {
+        for (const arcs of [[200, 200, 200, 46], [60, 43, 100, 20], [24, 60, 12, 45]]) {
+            const today = shown(wheel(arcs, '19px', 1).cells);
+            for (const zoom of [1.2, 1.44, 1.728]) for (const drawn of ['19px', '20.4px', '22.8px']) {
+                const { cells } = wheel(arcs, drawn, zoom);
+                expect(shown(cells)).toEqual(today);
+                if (drawn === '19px') expect(cells.every(c => c.title.size === '')).toBe(true);
+            }
+        }
+    });
+
+    it('still hides titles when the wheel really is small on the screen', () => {
+        const { cells, resize } = wheel([60, 60, 60, 60], '22.8px', 1.728);
+        expect(shown(cells)).toEqual([true, true, true, true]);
+        expect(resize(0.36 / 1.728)).toBe(true);
+        expect(shown(cells)).toEqual([false, false, false, false]);
     });
 });
 
@@ -152,7 +214,7 @@ describe('Missing dates in crowded subplot rings', () => {
             return { group, arc, mark };
         });
         const svg = {
-            dataset: {}, hasAttribute: () => false, getAttribute: () => mode,
+            dataset: {}, style: { getPropertyValue: () => '' }, hasAttribute: () => false, getAttribute: () => mode,
             ownerDocument: { win: { createEl: () => ({ getContext: () => null }) } },
             querySelector: () => null,
             querySelectorAll: (sel: string) => {

@@ -22,9 +22,14 @@ import { isNewerSchemaRecord } from './ownSubplotColors';
  * seen and given to the books that still had the shared value. Once there is a
  * record, only an older version changes the shared set.
  *
- * A removed book's setup stays in the record. The book can come back: from
- * another computer that changed it, or from Community. And when no book is left,
- * the next one starts from the last one's (`last`).
+ * A removed book's setup stays in the record, under `removed`. The book can come
+ * back: from another computer that changed it, or from Community.
+ *
+ * With no book left, the next one has an entry of its own (`next`). It starts as
+ * the last book's setup. What the author changes while there is no book goes
+ * there, in this version or an older one, and always wins. An older version may
+ * only merge its change in once another computer has added that book. So the
+ * record notes what the book started with (`started`).
  *
  * The record is keyed by book id beside `books`, not kept on the profiles:
  * an older version drops the profile fields it doesn't know when it saves, and
@@ -82,52 +87,102 @@ export function withSharedChanges(setup: BookSetup, was: BookSetup, is: BookSetu
     };
 }
 
+/** A setup worked out part by part: the act count, the labels, and each ring's color. `pick` reads the part from a setup. */
+export function eachPart(setups: readonly BookSetup[], part: <T extends string | number>(pick: (setup: BookSetup) => T) => T): BookSetup {
+    return {
+        actCount: part(setup => setup.actCount),
+        actLabelsRaw: part(setup => setup.actLabelsRaw),
+        // Every setup has the same rings: normalizeSetup fills them in.
+        subplotColors: Array.from({ length: Math.max(...setups.map(setup => setup.subplotColors.length)) }, (_, i) => part(setup => setup.subplotColors[i])),
+    };
+}
+
+/** The setup with every part that changed from `was` to `is`, whatever it had. */
+const withChanges = (setup: BookSetup, was: BookSetup, is: BookSetup): BookSetup =>
+    eachPart([setup, was, is], pick => pick(was) === pick(is) ? pick(setup) : pick(is));
+
+/** What the next book starts with, while there is none, and what it was when the last one went. */
+export interface NextBook { setup: BookSetup; was: BookSetup }
+
 /** What settings say, whichever version wrote them. */
 export interface Setups {
     shared: BookSetup;
     /** Each book's own, removed ones too, with the changes an older version made to the shared one since. */
     own: Map<string, BookSetup>;
-    /** While there is no book: the last one that was open. */
-    last?: string;
+    /** The books in the list. */
+    listed: ReadonlySet<string>;
+    /** Only while the list is empty. */
+    next?: NextBook;
+    /** What a listed book started with that was added while there was none. */
+    started: Map<string, BookSetup>;
 }
 
-function recordedSetups(settings: BookSetupSettings): Setups {
+/** The books a list holds. Loading repairs those that can't be read. */
+const listedIn = (books: unknown): Set<string> => new Set((Array.isArray(books) ? books as unknown[] : [])
+    .map(book => (book as { id?: unknown } | null)?.id) // SAFE: only `id` is read, and checked
+    .filter((id): id is string => typeof id === 'string' && id !== ''));
+
+/** Each part as the author chose it for one of these books, the last in the list. The shared one where none has its own. */
+export const chosenInAny = (setups: readonly BookSetup[], shared: BookSetup): BookSetup =>
+    eachPart([shared, ...setups], pick => setups.map(pick).reverse().find(value => value !== pick(shared)) ?? pick(shared));
+
+/** Books an older version added have no setup yet: `added` gives a book what it starts with. */
+function recordedSetups(settings: BookSetupSettings): { setups: Setups; added: (id: string) => BookSetup } {
     const stored = settings.bookSetups;
-    const saved: Record<string, unknown> = stored && typeof stored === 'object' && stored.books && typeof stored.books === 'object' && !Array.isArray(stored.books)
-        ? { ...stored.books } : {};
+    const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value);
+    const read = (value: unknown): BookSetup | undefined => isObject(value) ? normalizeSetup(value) : undefined;
+    const entries = (value: unknown): Array<[string, BookSetup]> => Object.entries(isObject(value) ? value : {})
+        .flatMap(([id, entry]) => isObject(entry) ? [[id, normalizeSetup(entry)] as [string, BookSetup]] : []);
     const shared = sharedSetup(settings);
-    const noted = stored?.shared && typeof stored.shared === 'object' ? normalizeSetup(stored.shared) : shared;
-    const own = new Map(Object.entries(saved)
-        .filter((entry): entry is [string, object] => !!entry[1] && typeof entry[1] === 'object')
-        .map(([id, setup]) => [id, withSharedChanges(normalizeSetup(setup), noted, shared)]));
-    return { shared, own, ...(typeof stored?.last === 'string' && own.has(stored.last) ? { last: stored.last } : {}) };
+    const noted = read(stored?.shared) ?? shared;
+    const listed = listedIn(settings.books);
+    const books = entries(stored?.books);
+    const removed = new Map(entries(stored?.removed));
+    const started = new Map(entries(stored?.started));
+    // Saved with no book. Or an older version removed every book this record lists, and may have added others since.
+    const wasEmptied = !!stored && !books.some(([id]) => listed.has(id)) && (books.length > 0 || !listed.size);
+    const setup = read(stored?.next) ?? (wasEmptied ? chosenInAny(books.map(([, own]) => own), noted) : undefined);
+    const next = setup && { setup: withChanges(setup, noted, shared), was: read(stored?.nextWas) ?? setup };
+    const own = new Map([...removed, ...books].map(([id, its]) => {
+        // It came back to a vault without a book: what the author typed there is for it.
+        const back = next && listed.has(id) && !books.some(([book]) => book === id);
+        const start = started.get(id);
+        const now = withSharedChanges(back ? withChanges(its, next.was, next.setup) : its, noted, shared);
+        return [id, start ? eachPart([now, its, start, noted, shared], pick => pick(its) === pick(start) && pick(noted) !== pick(shared) ? pick(shared) : pick(now)) : now];
+    }));
+    const added = (id: string): BookSetup => {
+        if (next) started.set(id, next.setup);
+        return next ? next.setup : shared;
+    };
+    return { setups: { shared, own, listed, started, ...(next && !listed.size ? { next } : {}) }, added };
 }
-
-/** With no book left, the one the next book starts from. An older version that removed the last book didn't note it: then the newest recorded one. */
-export const lastBook = (own: Map<string, BookSetup>, last: string | undefined): string | undefined =>
-    last !== undefined && own.has(last) ? last : [...own.keys()].pop();
 
 /** The record as this build writes it: its shared setup is in every book that follows it. */
-export function setupsRecord({ shared, own, last }: Setups): BookSetupsRecord {
+export function setupsRecord({ shared, own, listed, next, started }: Setups): BookSetupsRecord {
     const copy = ({ actCount, actLabelsRaw, subplotColors }: BookSetup): BookSetup => ({ actCount, actLabelsRaw, subplotColors: [...subplotColors] });
+    const part = (setups: Map<string, BookSetup>, inList: boolean) => Object.fromEntries([...setups].filter(([id]) => listed.has(id) === inList).map(([id, setup]) => [id, copy(setup)]));
+    const [removed, start] = [part(own, false), part(started, true)];
     return {
         schemaVersion: BOOK_SETUPS_SCHEMA_VERSION,
-        books: Object.fromEntries([...own].map(([id, setup]) => [id, copy(setup)])),
+        books: part(own, true),
+        ...(Object.keys(removed).length ? { removed } : {}),
+        ...(next && !listed.size ? { next: copy(next.setup), nextWas: copy(next.was) } : {}),
+        ...(Object.keys(start).length ? { started: start } : {}),
         shared: copy(shared),
-        ...(last === undefined ? {} : { last }),
     };
 }
 
-/** The active book, or while there is none, the last one that was: the next book starts from it. */
 const activeBookId = (settings: BookSetupSettings): string | undefined =>
-    getActiveBook({ books: settings.books ?? [], activeBookId: settings.activeBookId })?.id ?? recordOf(settings)?.last; // SAFE: a new vault has no books
+    getActiveBook({ books: settings.books ?? [], activeBookId: settings.activeBookId })?.id; // SAFE: a new vault has no books
 
 /**
  * A book's setup. `undefined` is a note outside every book, or a timeline of
- * several: it takes the active book's.
+ * several: it takes the active book's. With no book, what the next one starts
+ * with.
  */
 export function bookSetup(settings: BookSetupSettings, bookId: string | undefined): BookSetup {
-    return storedSetup(settings, bookId ?? activeBookId(settings)) ?? sharedSetup(settings);
+    const id = bookId ?? activeBookId(settings);
+    return (id === undefined ? recordOf(settings)?.next : storedSetup(settings, id)) ?? sharedSetup(settings);
 }
 
 /** The setup of the timeline as it is scoped now. A saga has one segment per book and wears the active book's ring colors. */
@@ -135,12 +190,17 @@ export function timelineSetup(settings: BookSetupSettings): BookSetup {
     return bookSetup(settings, undefined);
 }
 
-/** Change part of a book's setup. With no book yet, the change is kept for the first one. */
+/** Change part of a book's setup. With no book, the change is kept for the next one. */
 export function changeBookSetup(settings: BookSetupSettings, bookId: string | undefined, change: Partial<BookSetup>): void {
     const id = bookId ?? activeBookId(settings);
     const record = recordOf(settings);
-    if (id === undefined || !record) {
+    if (!record) {
         Object.assign(settings, change);
+        return;
+    }
+    if (id === undefined) {
+        const next = bookSetup(settings, id);
+        settings.bookSetups = { ...record, next: normalizeSetup({ ...next, ...change }), nextWas: record.nextWas ?? next };
         return;
     }
     settings.bookSetups = { ...record, books: { ...record.books, [id]: normalizeSetup({ ...bookSetup(settings, id), ...change }) } };
@@ -180,11 +240,13 @@ export function loadBookSetups(settings: BookSetupSettings): boolean {
 function fillIn(settings: BookSetupSettings, here: { activeBefore: string | undefined } | null): boolean {
     const books = settings.books ?? []; // SAFE: a new vault has no books
     if (isNewerSchemaRecord(settings.bookSetups, BOOK_SETUPS_SCHEMA_VERSION) || (!settings.bookSetups && !books.length)) return false;
-    const { shared, own, last } = recordedSetups(settings);
-    const before = here?.activeBefore ?? last;
-    const start = (here && before !== undefined ? own.get(before) : undefined) ?? shared;
-    for (const { id, copy } of books) if (!own.has(id)) own.set(id, (here && copy ? own.get(copy.sourceBookId) : undefined) ?? start);
-    const next = setupsRecord({ shared, own, last: books.length ? undefined : lastBook(own, before) });
+    const { setups, added } = recordedSetups(settings);
+    const { own } = setups;
+    const before = here?.activeBefore === undefined ? undefined : own.get(here.activeBefore);
+    for (const { id, copy } of books) if (!own.has(id)) own.set(id, (here && copy ? own.get(copy.sourceBookId) : undefined) ?? before ?? added(id));
+    // The last book just went here.
+    if (setups.next && before && !settings.bookSetups?.next) setups.next = { setup: before, was: before };
+    const next = setupsRecord(setups);
     if (same(settings.bookSetups, next)) return false;
     settings.bookSetups = next;
     return true;
@@ -195,12 +257,8 @@ type SettingsFile = Record<string, unknown>;
 /** What a settings file says about its books, with those an older version added. Null when a newer Radial Timeline wrote its record. */
 export function setupsIn(file: SettingsFile): Setups | null {
     if (isNewerSchemaRecord(file.bookSetups, BOOK_SETUPS_SCHEMA_VERSION)) return null;
-    const setups = recordedSetups(file);
-    // Only the books that can be read. Loading repairs the others.
-    for (const book of Array.isArray(file.books) ? file.books as unknown[] : []) {
-        const id = (book as { id?: unknown } | null)?.id; // SAFE: only `id` is read, and checked
-        if (typeof id === 'string' && id !== '' && !setups.own.has(id)) setups.own.set(id, setups.shared);
-    }
+    const { setups, added } = recordedSetups(file);
+    for (const id of setups.listed) if (!setups.own.has(id)) setups.own.set(id, added(id));
     return setups;
 }
 
@@ -217,9 +275,6 @@ export function withBookSetups(file: SettingsFile): SettingsFile {
 export function withSetupsWorthSaving(file: SettingsFile): SettingsFile {
     const setups = setupsIn(file);
     if (!setups) return file;
-    const listed = new Set((Array.isArray(file.books) ? file.books as unknown[] : []).map(book => (book as { id?: unknown } | null)?.id)); // SAFE: only `id` is read, and compared
-    const own = new Map([...setups.own].filter(([id, setup]) => listed.has(id) || !same(setup, setups.shared)));
-    // Without a note, loading the file works out the last book, and that is what it says.
-    const last = listed.size ? undefined : lastBook(setups.own, setups.last);
-    return { ...file, bookSetups: setupsRecord({ ...setups, own, last: last !== undefined && own.has(last) ? last : undefined }) };
+    const own = new Map([...setups.own].filter(([id, setup]) => setups.listed.has(id) || !same(setup, setups.shared)));
+    return { ...file, bookSetups: setupsRecord({ ...setups, own }) };
 }

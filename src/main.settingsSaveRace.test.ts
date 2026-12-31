@@ -1774,4 +1774,57 @@ describe('each book’s own acts, with a laptop on an older version', () => {
         await restarted.saveSettings();
         expect(acts(vault.read())).toEqual([7]);
     });
+
+    /** A vault updated here whose only book had 7 acts, and has none now. */
+    async function openEmptied() {
+        const { vault, plugin } = await openUpdated();
+        plugin.settings.books = plugin.settings.books.slice(0, 1);
+        await plugin.saveSettings();
+        plugin.settings.books = [];
+        plugin.settings.activeBookId = undefined;
+        await plugin.saveSettings();
+        return { vault, plugin };
+    }
+    const third = { id: 'book-3', title: 'Third', sourceFolder: 'Third' };
+
+    it('gives the next book the acts typed here while there was none, also when the laptop adds it at the same time', async () => {
+        const { vault, plugin } = await openEmptied();
+        const both = vault.read();
+        changeBookSetup(plugin.settings, undefined, { actCount: 5 });
+        await plugin.saveSettings();
+        await vault.syncBrings(data => { data.books = [third]; }, { from: both });
+        await plugin.onExternalSettingsChange();
+        expect(acts(plugin.settings)).toEqual([5]);
+        expect(acts(vault.read())).toEqual([5]);
+    });
+
+    it('gives the next book the acts typed on the laptop, also when it is added here at the same time', async () => {
+        const { vault, plugin } = await openEmptied();
+        const both = vault.read();
+        plugin.settings.books = [{ ...third }];
+        plugin.settings.activeBookId = 'book-3';
+        await plugin.saveSettings();
+        expect(acts(plugin.settings)).toEqual([7]);
+        await vault.syncBrings(data => { data.actCount = 5; }, { from: both });
+        await plugin.onExternalSettingsChange();
+        expect(acts(plugin.settings)).toEqual([5]);
+    });
+
+    it('starts the next book from the one the laptop removed last, not from one removed before it', async () => {
+        // The shared acts are 5, and the book with 7 went first.
+        const { vault, plugin } = await openVault({ ...twoBooks(), actCount: 5 });
+        changeBookSetup(plugin.settings, 'book-2', { actCount: 7 });
+        await plugin.saveSettings();
+        plugin.settings.books = plugin.settings.books.slice(0, 1);
+        plugin.settings.activeBookId = 'book-1';
+        await plugin.saveSettings();
+        // Obsidian is closed here meanwhile.
+        vault.files.set(DATA, JSON.stringify({ ...vault.read(), books: [], sourcePath: '' }, null, 2));
+        const restarted = makePlugin(vault);
+        await restarted.loadSettings();
+        restarted.settings.books = [{ ...third }];
+        restarted.settings.activeBookId = 'book-3';
+        await restarted.saveSettings();
+        expect(acts(vault.read())).toEqual([5]);
+    });
 });

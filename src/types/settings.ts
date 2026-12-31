@@ -583,14 +583,20 @@ export interface BookSetup {
     subplotColors: string[];
 }
 
-/** Each book's setup, by book id. A removed book's stays: the book can come back. */
+/** Each book's setup, by book id. */
 export interface BookSetupsRecord {
     schemaVersion: 1;
     books: Record<string, BookSetup>;
+    /** Those of removed books: a book can come back. */
+    removed?: Record<string, BookSetup>;
+    /** Only while there is no book: what the next one starts with. */
+    next?: BookSetup;
+    /** What `next` was when the last book went. A difference is what the author changed since. */
+    nextWas?: BookSetup;
+    /** What a book started with that was added while there was none. A part that is still so follows a change made in an older version. */
+    started?: Record<string, BookSetup>;
     /** The shared acts and colors as they were at the last save. A difference means an older version changed them since. */
     shared?: BookSetup;
-    /** Only while there is no book: the last one that was active. The next book starts from its setup. */
-    last?: string;
 }
 
 /**

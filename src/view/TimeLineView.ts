@@ -3573,9 +3573,11 @@ export class RadialTimelineView extends ItemView {
         const center = createDiv({ cls: 'ert-timeline-zero' });
         center.createDiv({ cls: 'ert-timeline-zero__title', text: t('ui.welcomeScreen.emptyTitle') });
         center.createDiv({ cls: 'ert-timeline-zero__hint', text: t('ui.welcomeScreen.emptyHint') });
-        const open = center.createEl('button', { text: t('ui.welcomeScreen.openTimetable'), cls: 'ert-timeline-zero__action' });
+        const open = center.createEl('button', { cls: 'ert-timeline-zero__action' });
+        open.createSpan({ text: t('ui.welcomeScreen.openTimetable'), cls: 'ert-timeline-zero__pill' });
         this.renderScope.registerDomEvent(open, 'click', () => { void this.plugin.openTimetable(); });
-        const bringIn = center.createEl('button', { text: t('ui.onboardingModal.importTitle'), cls: 'ert-timeline-zero__action ert-timeline-zero__action--second' });
+        const bringIn = center.createEl('button', { cls: 'ert-timeline-zero__action ert-timeline-zero__action--second' });
+        bringIn.createSpan({ text: t('ui.onboardingModal.importTitle'), cls: 'ert-timeline-zero__pill' });
         this.renderScope.registerDomEvent(bringIn, 'click', () => { void this.plugin.openImport(); });
         const welcome = center.createEl('a', { text: t('ui.welcomeScreen.showAgain'), cls: 'ert-timeline-zero__welcome', href: '#' });
         this.renderScope.registerDomEvent(welcome, 'click', (event) => {

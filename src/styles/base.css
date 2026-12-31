@@ -209,6 +209,32 @@
 }
 .ert-timeline-zero__welcome:hover { color: var(--text-muted); text-decoration: underline; }
 
+/* Finger-size on a tablet: the import takes a tap about 44 points tall when the timeline fills the screen.
+   The button is the tap area and the pill in it is what shows. A long language needs the room,
+   so there the areas shrink. */
+.is-mobile .ert-timeline-zero { padding-top: 1.2em; }
+.is-mobile .ert-timeline-zero > * { flex-shrink: 0; }
+.is-mobile .ert-timeline-zero__hint { margin-block: 0.4em 0.2em; }
+.is-mobile .ert-timeline-zero button.ert-timeline-zero__action {
+  flex: 0 3 3.6em;
+  min-height: 2em;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.is-mobile .ert-timeline-zero button.ert-timeline-zero__action--second { flex: 0 1 5.15em; }
+.is-mobile .ert-timeline-zero__pill {
+  padding: 0.25em 1.2em;
+  border-radius: 100em;
+  background: var(--interactive-normal);
+}
+@media (hover: hover) {
+  .is-mobile .ert-timeline-zero__action:hover .ert-timeline-zero__pill { background: var(--interactive-hover); }
+}
+.is-mobile .ert-timeline-zero__welcome { margin-top: 0; }
+
 /* Background logo */
 .ert-welcome-bg-icon {
   position: absolute;

@@ -418,6 +418,9 @@ body:not(.is-mobile) .workspace-leaf-content[data-type="radial-timeline-one-drop
 
 .ert-one-drop button.ert-one-drop__scenerow:hover { background: var(--background-modifier-hover); }
 
+/* Finger-size on a tablet. */
+.is-mobile .ert-one-drop button.ert-one-drop__scenerow { min-height: 44px; }
+
 .ert-one-drop__number { text-align: end; }
 
 .ert-one-drop__scene-title {

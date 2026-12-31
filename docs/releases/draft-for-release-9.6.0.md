@@ -24,6 +24,10 @@ Open your story on an iPad, drag a scene to a new subplot and keep writing in Wr
 
 - **Private revision tasks.** If you use Editorialist, choose **Create private task in Editorialist** on a marker. Write a reminder in your own words. Only the reminder and the references needed to find the scene and marker go into Pending edits.
 
+## Thank you
+
+Thanks to Devin for suggesting the marker folder option introduced in 9.5.0, and to Seth (SCBionicle) for requesting a Git-friendly project settings file and flagging the difference between estimated and actual token counts on local servers.
+
 ## Fixes
 
 - Scene numbers share a height within each ring. Wider numbers have more room on both sides.

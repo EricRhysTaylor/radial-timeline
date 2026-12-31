@@ -845,11 +845,12 @@ export class AIClient {
 
         // Estimation never reads credentials or contacts a provider. Count the
         // composed request locally, including evidence and output-schema overhead.
+        // A Local request carries its schema only inside the prompt, already counted.
         const countedEstimate = estimateInputTokens({
             systemPrompt,
             userPrompt,
             evidenceDocuments,
-            jsonSchema: request.responseSchema,
+            jsonSchema: provider === 'ollama' ? undefined : request.responseSchema,
             safeInputBudget: effectiveInputCeiling
         });
         const tokenEstimateInput = countedEstimate.inputTokens;

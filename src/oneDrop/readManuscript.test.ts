@@ -20,56 +20,74 @@ async function reasonFor(files: Record<string, string>, project = false) {
     return reading;
 }
 
+/**
+ * Every "… Notes" and "… MetaData" folder the reviews raised: files in, chapters out. `was` is what version 9.6.0 reads
+ * from the same folder, found by running it. Where the two differ, `why` says so. STOP: it says what to do instead.
+ */
+const NOTES_CASES: Array<{ files: string[]; toc?: string[]; outline?: string[]; reads: string[] | 'STOP'; was?: string[] | 'STOP'; why?: string }> = [
+    // Text files are Scrivener's.
+    { files: ['1 One.txt', '1 One Notes.txt', '1 One MetaData.txt', '2 Two.txt'], reads: ['One', 'Two'] },
+    { files: ['01 Opening.txt', '02 Art Notes.txt', '03 Ending.txt'], reads: ['Opening', 'Ending'] },
+    { files: ['1 One.txt', '2 Two.txt', '3 Art Notes.txt'], outline: ['One', 'Two'], reads: ['One', 'Two'] },
+    { files: ['01 Art Notes.txt'], reads: 'STOP' },
+    { files: ['1 One.txt', '1 One Notes.md', '2 Two.txt'], reads: ['One', 'Two'] },
+    { files: ['1 One.txt', '2 Field Notes.md', '3 Three.txt'], reads: ['One', 'Three'] },
+    // Beside its own scene.
+    { files: ['1 One.md', '1 One Notes.md', '2 Two.md', '2 Two Notes.md'], reads: ['One', 'Two'], was: ['One Notes', 'One', 'Two Notes', 'Two'], why: 'private notes came in as scenes' },
+    { files: ['1 One.md', '1 One Notes.md', '1 One MetaData.txt', '2 Two.md', '2 Two Notes.md'], reads: ['One', 'Two'], was: ['One Notes', 'One', 'Two Notes', 'Two'], why: 'the same' },
+    { files: ['1 One.md', '1 One Notes.MD', '2 Two.md', '2 Two Notes.txt'], reads: ['One', 'Two'] },
+    { files: ['1 One.md', '1 One MetaData.md', '2 Two.md', '2 Two Notes.txt'], reads: ['One', 'Two'], was: ['One MetaData', 'One', 'Two'], why: 'metadata came in as a scene' },
+    { files: ['1 One.md', '2 Two.md', '3 Map MetaData.md'], reads: ['One', 'Two'], was: ['One', 'Two', 'Map MetaData'], why: 'a document without text still has metadata' },
+    { files: ['Opening.md', 'Ending.md', 'Opening Notes.md', 'Ending Notes.txt'], toc: ['Opening', 'Ending'], reads: ['Opening', 'Ending'], was: 'STOP', why: 'the order is clear without the notes' },
+    { files: ['1 One.md', '1 One Notes.md', '2 Two.md', 'One Snapshots/TOC.md: 1 One Notes', 'Research/TOC.md: 1 One Notes'], reads: ['One', 'Two'], was: ['One Notes', 'One', 'Two'], why: 'a contents list speaks for its own folder' },
+    // With a place of its own: a chapter.
+    { files: ['01 Opening.md', '02 Field Notes.md', '03 Ending.md'], reads: ['Opening', 'Field Notes', 'Ending'] },
+    { files: ['01 Field Notes.md', '02 Travel Notes.md'], reads: ['Field Notes', 'Travel Notes'], was: 'STOP', why: 'both are chapters' },
+    { files: ['01 Field Notes.md', '02 Travel Notes.md', 'Author Notes.txt'], reads: ['Field Notes', 'Travel Notes'], was: 'STOP', why: 'both are chapters' },
+    { files: ['01 Opening.md', '02 Field Notes.md'], reads: ['Opening', 'Field Notes'], was: ['Opening'], why: 'the second chapter was lost' },
+    { files: ['01 Field.md', '02 Field Notes.md'], reads: ['Field', 'Field Notes'], was: ['Field'], why: 'the second chapter was lost' },
+    { files: ['Field Notes.md'], reads: ['Field Notes'], was: 'STOP', why: 'it is the whole book' },
+    { files: ['Field Notes.md'], toc: ['Field Notes'], reads: ['Field Notes'], was: 'STOP', why: 'it is the whole book' },
+    { files: ['Art Notes.md'], reads: ['Art Notes'], was: 'STOP', why: 'nothing tells it from a book, and the author sees it before importing' },
+    // Without a place: left out, and named.
+    { files: ['01 Opening.md', '02 Ending.md', 'Story Notes.md'], reads: ['Opening', 'Ending'], was: 'STOP', why: 'the numbered files are in order' },
+    { files: ['1 One.md', '2 Two.md', '2 Two Notes.txt', 'Author Notes.md'], reads: ['One', 'Two'], was: 'STOP', why: 'the same' },
+    { files: ['My Novel.md', 'Character Notes.md'], reads: ['My Novel'] },
+    { files: ['My Novel.txt', 'Character Notes.md'], reads: ['My Novel'] },
+    { files: ['Opening.md', 'Field Notes.md', 'Ending.md'], reads: 'STOP' },
+    // TOC.md names it.
+    { files: ['Opening.md', 'Field Notes.md', 'Ending.md', 'Opening Notes.txt'], toc: ['Opening', 'Field Notes', 'Ending'], reads: ['Opening', 'Field Notes', 'Ending'] },
+    { files: ['Opening.md', 'Field Notes.md', 'Opening Notes.txt'], toc: ['Opening', 'Field Notes'], reads: ['Opening', 'Field Notes'], was: ['Opening'], why: 'the second chapter was lost' },
+    { files: ['Winter.md', 'Winter Notes.md', 'Spring.md'], toc: ['Winter', 'Winter Notes', 'Spring'], reads: ['Winter', 'Winter Notes', 'Spring'] },
+    // An outline makes it Scrivener's export.
+    { files: ['1 One.md', '2 Two.md', '3 Art Notes.md'], outline: ['One', 'Two', 'Art'], reads: ['One', 'Two'] },
+    { files: ['1 One.md', '2 Two.md', '3 Art Notes.md'], outline: ['One', 'Two'], reads: ['One', 'Two'] },
+    { files: ['1 One.md', '2 Field Notes.md'], outline: ['One', 'Field Notes'], reads: ['One'] },
+];
+
 describe('reading a dropped manuscript', () => {
-    it('leaves Scrivener’s own notes out of its export, and names every one', async () => {
-        const notes = Array.from({ length: 12 }, (_, index) => `${index + 3} Art Notes.txt`);
-        const files = { 'Draft/1 One.txt': 'a', 'Draft/1 One Notes.txt': 'n', 'Draft/1 One MetaData.txt': 'm', 'Draft/2 Two.txt': 'b', ...Object.fromEntries(notes.map(name => [`Draft/${name}`, 'n'])) };
-        for (const outline of [{}, { 'Draft/Draft.csv': 'Title,Synopsis\nOne,x\nTwo,y' }]) {
-            const read = await scenesOf({ ...files, ...outline });
-            expect(read.titles).toEqual(['One', 'Two']);
-            for (const name of [...notes, '1 One Notes.txt', '1 One MetaData.txt']) expect(read.warnings.join()).toContain(name);
+    it('reads the chapters and names what is left out, for every kind of “… Notes” folder', async () => {
+        for (const { files, toc, outline, reads, was, why } of NOTES_CASES) {
+            // Each file says its own name, so what is read tells which files were.
+            const folder = Object.fromEntries(files.map(name => name.includes(': ') ? [`Book/${name.split(': ')[0]}`, `- [[${name.split(': ')[1]}]]`] : [`Book/${name}`, name]));
+            if (toc) folder['Book/TOC.md'] = toc.map(name => `- [[${name}]]`).join('\n');
+            if (outline) folder['Book/Book.csv'] = ['Title,Synopsis', ...outline.map(name => `${name},It rains.`)].join('\n');
+            const reading = await readManuscript(drop(folder));
+            const found = reading.kind === 'read' ? flattenScenes(reading.model).map(scene => scene.rawText.trim()) : [];
+            const named = files.join(', ');
+            expect(reading.kind === 'read' ? found.map(name => name.replace(/^\d+ |\.\w+$/g, '')) : 'STOP', named).toEqual(reads);
+            if (reading.kind === 'read') for (const name of files.filter(name => !name.includes(': ') && !found.includes(name))) expect(reading.warnings.join(), named).toContain(name);
+            expect(was === undefined, `${named}: say why it differs from 9.6.0`).toBe(why === undefined);
         }
-        const outlined = await scenesOf({ 'Draft/1 One.md': 'a', 'Draft/2 Two.md': 'b', 'Draft/3 Art Notes.md': 'n', 'Draft/Draft.csv': 'Title,Synopsis\nOne,x\nTwo,y' });
-        expect([outlined.titles, outlined.warnings.join().includes('3 Art Notes.md')]).toEqual([['One', 'Two'], true]);
     });
 
-    it('reads every note of a Markdown folder, whatever its name', async () => {
-        expect((await scenesOf({ 'Book/01 Opening.md': 'a', 'Book/02 Field Notes.md': 'b', 'Book/03 Ending.md': 'c' })).titles).toEqual(['Opening', 'Field Notes', 'Ending']);
-        expect((await scenesOf({ 'Book/01 Field Notes.md': 'a', 'Book/02 Travel Notes.md': 'b' })).titles).toEqual(['Field Notes', 'Travel Notes']);
-        const names = Array.from({ length: 9 }, (_, index) => [`Winter ${index}`, `Winter ${index} Notes`]).flat();
-        const listed = await scenesOf({ ...Object.fromEntries(names.map(name => [`Book/${name}.md`, 'a'])), 'Book/TOC.md': names.map(name => `- [[${name}]]`).join('\n') });
-        expect([listed.titles, listed.warnings]).toEqual([names, []]);
-    });
-
-    it('reads every chapter of a Markdown folder that has text files beside it', async () => {
-        const chapters = { 'Book/Opening.md': 'a', 'Book/Field Notes.md': 'b', 'Book/Ending.md': 'c', 'Book/TOC.md': '- [[Opening]]\n- [[Field Notes]]\n- [[Ending]]' };
-        const listed = await scenesOf({ ...chapters, 'Book/Opening Notes.txt': 'n' });
-        expect([listed.titles, listed.warnings.join().includes('Opening Notes.txt'), listed.warnings.join().includes('Field Notes.md')]).toEqual([['Opening', 'Field Notes', 'Ending'], true, false]);
-        expect((await scenesOf({ 'Book/01 Field Notes.md': 'a', 'Book/02 Travel Notes.md': 'b', 'Book/Author Notes.txt': 'n' })).titles).toEqual(['Field Notes', 'Travel Notes']);
-        // One named scene, and the contents list names the other.
-        const { ['Book/Ending.md']: _ending, ...two } = chapters;
-        expect((await scenesOf({ ...two, 'Book/TOC.md': '- [[Opening]]\n- [[Field Notes]]', 'Book/Opening Notes.txt': 'n' })).titles).toEqual(['Opening', 'Field Notes']);
-        const exported = await scenesOf({ 'Draft/1 One.txt': 'a', 'Draft/1 One Notes.md': 'n', 'Draft/2 Two.txt': 'b' });
-        expect([exported.titles, exported.warnings.join().includes('1 One Notes.md')]).toEqual([['One', 'Two'], true]);
-    });
-
-    it('leaves a scene’s own notes out of a Markdown export from Scrivener, and names them', async () => {
-        const scenes = { 'Draft/1 One.md': 'a', 'Draft/1 One Notes.md': 'n', 'Draft/2 Two.md': 'b' };
-        for (const more of ['1 One MetaData.txt', '2 Two Notes.txt']) {
-            const read = await scenesOf({ ...scenes, [`Draft/${more}`]: 'n' });
-            expect([read.titles, read.warnings.join().includes('1 One Notes.md'), read.warnings.join().includes(more)], more).toEqual([['One', 'Two'], true, true]);
-        }
-        const listed = await scenesOf({ 'Book/Opening.md': 'a', 'Book/Ending.md': 'b', 'Book/Opening Notes.md': 'n', 'Book/Ending Notes.txt': 'n', 'Book/TOC.md': '- [[Opening]]\n- [[Ending]]' });
-        expect([listed.titles, listed.warnings.join().includes('Opening Notes.md')]).toEqual([['Opening', 'Ending'], true]);
-    });
-
-    it('reads one whole book with notes beside it, and a book that is named Notes, but no folder of Scrivener’s notes', async () => {
+    it('takes a document chosen by itself for the book, and nothing from beside a Word file', async () => {
         const book = '# One\n\na\n\n# Two\n\nb';
-        const read = await scenesOf({ 'Novel/My Novel.md': book, 'Novel/Character Notes.md': 'n' });
-        expect([read.titles, read.warnings.join().includes('Character Notes.md')]).toEqual([['One', 'Two'], true]);
-        for (const name of ['Field Notes.md', 'Field Notes.txt']) expect((await scenesOf({ [name]: book })).titles).toEqual(['One', 'Two']);
+        for (const name of ['Field Notes.md', 'Field Notes.txt', 'Salt MetaData.txt']) expect((await scenesOf({ [name]: book })).titles).toEqual(['One', 'Two']);
         for (const toc of [{}, { 'Field Notes/TOC.md': '- [[Field Notes]]' }]) expect((await scenesOf({ 'Field Notes/Field Notes.md': book, ...toc })).titles).toEqual(['One', 'Two']);
         expect((await reasonFor({ 'Export/01 Art Notes.txt': 'Draw a ship.' })).message).toContain('01 Art Notes.txt');
+        const page = await scenesOf({ 'Novel/Novel.html': '<h1>One</h1><p>a</p>', 'Novel/Character Notes.md': 'n', 'Novel/TOC.md': '- [[Novel]]\n- [[Character Notes]]' });
+        expect([page.titles.length, page.warnings.join().includes('Character Notes.md')]).toEqual([1, true]);
     });
 
     it('reads a Scrivener export in number order, folders and all, with its outline beside it', async () => {

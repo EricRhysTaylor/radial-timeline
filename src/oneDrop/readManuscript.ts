@@ -330,28 +330,34 @@ async function readNestedNotes(notes: MarkdownNote[], source: ManuscriptFiles): 
 }
 
 /**
- * Scrivener exports a document's notes beside it, as “Dawn Notes.txt” for “Dawn.txt”.
- * They are left out of its export, and out of a folder with one whole book in it.
- * A folder of Markdown scenes can have a chapter named so. TOC.md settles it. Without
- * one it is a chapter, unless text notes lie beside it and it has a scene's own name.
+ * Scrivener exports a document's notes beside it: "1 Dawn Notes.txt" and "1 Dawn MetaData.txt" for "1 Dawn.txt".
+ * Those are no part of the book, and an export of text files, or one with an outline, has no others. In a folder of
+ * Markdown a chapter can have such a name too, so there each file is judged by itself:
+ *   - A text file, or any MetaData, is Scrivener's.
+ *   - A "… Notes.md" that TOC.md names is a chapter.
+ *   - Beside its own scene, such as "1 Dawn.md", it is that scene's notes.
+ *   - Otherwise it is a chapter when it has a place in the book: a number, or no other file to be the book.
+ * A document the author chose by itself is the manuscript, whatever its name.
  */
 async function splitOffNotes(source: ManuscriptFiles, hasOutline: boolean): Promise<{ scenes: ManuscriptFile[]; notes: string[] }> {
-    const isText = (file: ManuscriptFile): boolean => fileExtension(file.path) === 'txt';
+    const lower = (file: ManuscriptFile): string => file.path.toLowerCase();
     const isNotes = (file: ManuscriptFile): boolean => isScrivenerAuxiliaryFile(fileName(file.path));
     const files = source.files.filter(file => !inSnapshots(file.path) && (isProseFileName(fileName(file.path)) || isNotes(file)));
-    const named = files.filter(file => !isNotes(file));
-    const isExport = hasOutline || named.some(isText) || files.some(file => / MetaData\.txt$/i.test(file.path));
-    const toc = await source.files.find(file => fileName(file.path).toLowerCase() === 'toc.md')?.text();
-    const isOfScene = (file: ManuscriptFile): boolean => named.some(scene => scene.path === file.path.replace(/ Notes(?=\.md$)/i, ''));
-    const isBook = named.length !== 1 && (files.length === 1 || files.filter(file => !isText(file)).length > 1);
+    if (files.length === 1 && source.name === fileName(files[0].path)) return { scenes: files, notes: [] };
+    const others = files.filter(file => !isNotes(file));
+    const noExtension = new Set(others.map(file => lower(file).replace(/\.[^./]*$/, '')));
+    const isMarkdown = !hasOutline && others.every(file => fileExtension(file.path) === 'md');
+    // TOC.md speaks for its own folder and those in it.
+    const contents = await Promise.all(source.files.filter(file => fileName(file.path).toLowerCase() === 'toc.md')
+        .map(async file => ({ folder: file.path.slice(0, file.path.lastIndexOf('/') + 1), text: await file.text() })));
     const isChapter = (file: ManuscriptFile): boolean => {
-        if (isText(file) || isExport) return false;
-        if (toc !== undefined && isListedInToc(fileName(file.path), toc)) return true;
-        return isBook && !(files.some(isText) && (toc !== undefined || isOfScene(file)));
+        const name = fileName(file.path);
+        if (!isMarkdown || !/ notes\.md$/i.test(name)) return false;
+        if (contents.some(toc => file.path.startsWith(toc.folder) && isListedInToc(name, toc.text))) return true;
+        if (noExtension.has(lower(file).replace(/ notes\.md$/, ''))) return false;
+        return /^\s*\d/.test(name) || others.length === 0;
     };
-    // A document the author chose by itself is the manuscript, whatever its name.
-    const isDocument = files.length === 1 && source.name === fileName(files[0].path);
-    const isLeftOut = (file: ManuscriptFile): boolean => isNotes(file) && !isDocument && !isChapter(file);
+    const isLeftOut = (file: ManuscriptFile): boolean => isNotes(file) && !isChapter(file);
     return { scenes: files.filter(file => !isLeftOut(file)), notes: files.filter(isLeftOut).map(file => fileName(file.path)) };
 }
 

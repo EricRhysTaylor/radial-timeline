@@ -192,6 +192,10 @@ describe('the Words switch', () => {
         const { modal, settings, toggle, openBook } = await openOnTablet({ a: false, b: true }, { desktop, source: file });
         openBook('a');
         expect([modal['exportWordCounts'], toggle.shown]).toEqual([false, false]);
+        openBook('b');
+        expect([modal['exportWordCounts'], toggle.shown]).toEqual([true, true]);
+        openBook('a');
+        expect([modal['exportWordCounts'], toggle.shown]).toEqual([false, false]);
         modal.onClose();
         expect(settings.bookPublishingPreferences?.map(book => book.lastUsedExportProfileSnapshot?.updateWordCounts)).toEqual([false, true]);
     });

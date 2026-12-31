@@ -337,6 +337,8 @@ export class ManuscriptOptionsModal extends Modal {
     // Set only when the author changes the switch on a tablet, for this export. Until then the tablet follows the computer's choice.
     private tabletWordCounts?: boolean;
     private wordCountBookId?: string;
+    /** The window opened on a saved folder or single file, so the switch did not start with a book's choice. */
+    private openedOnFile = false;
     /** The book's own word count choice, set aside while a preset is used for a folder or single file. */
     private bookWordCounts?: { computer: boolean; tablet?: boolean };
     private savedChoicesLoading = false;
@@ -381,9 +383,8 @@ export class ManuscriptOptionsModal extends Modal {
             this.syncWordCountsToggle();
             return;
         }
-        const openedOnFile = this.wordCountBookId === undefined && !this.publishStart;
         this.wordCountBookId = book.id;
-        if (this.desktop && !openedOnFile) return;
+        if (this.desktop && !this.openedOnFile) return;
         const preferences = this.getActiveBookPublishingPreferences();
         const presets = this.getTemplateList();
         const lastUsedId = preferences ? preferences.lastUsedExportProfileId : this.plugin.settings.lastUsedExportProfileId;
@@ -2532,6 +2533,7 @@ export class ManuscriptOptionsModal extends Modal {
      */
     private async restoreLastUsedTemplate(): Promise<void> {
         this.wordCountBookId = this.getSourceBook()?.id;
+        this.openedOnFile = !this.wordCountBookId;
         const activePreferences = this.getActiveBookPublishingPreferences();
         const snapshot = activePreferences?.lastUsedExportProfileSnapshot;
         const lastUsedPurpose = getExportPurposeForPresetId(this.lastUsedPresetId);

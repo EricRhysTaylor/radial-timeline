@@ -18,6 +18,7 @@ import { resolveBeatModelForBook } from '../utils/beatSystemState';
 import { getActiveBook, getActiveBookSourceFolder, getBookIdForPath, isBookIncludedInSaga } from '../utils/books';
 import { getConfiguredActCount } from '../utils/acts';
 import { changeBookSetup } from '../utils/bookSetup';
+import { IMPACT_FULL } from '../settings/SettingImpact';
 import { ensureActiveBookFolder } from './EnsureFirstBookModal';
 import {
     NONLINEAR_DEMO_ACT_COUNT,
@@ -561,7 +562,8 @@ export class BookDesignerModal extends Modal {
         quantity(stepper,total,n,1,maxEntries,resize);
         button(stepper,copy('increase'),() => resize(n+1),'plus',true).disabled = n >= maxEntries;
         const acts = line(form,copy('acts')).createDiv({cls:'ert-builder-toggle'});
-        const maxAct = Math.max(getConfiguredActCount(this.plugin.settings,this.targetBookId),...d.selectedActs);
+        const bookActs = getConfiguredActCount(this.plugin.settings,this.targetBookId);
+        const maxAct = Math.max(bookActs,...d.selectedActs);
         for (let act = 1; act <= maxAct; act++) {
             const active = d.selectedActs.includes(act);
             const b = button(acts,String(act),() => {
@@ -571,6 +573,12 @@ export class BookDesignerModal extends Modal {
                 this.render();
             });
             b.setAttr('aria-pressed',String(active));
+        }
+        if (maxAct > bookActs) {
+            // From a saved layout, or another book. The timeline would show these scenes in the book's last act.
+            form.createDiv({cls:'ert-builder-hint',text:copy('actsBeyond',{count:bookActs})});
+            const more = form.createDiv({cls:'ert-builder-beat-setup'});
+            button(more,copy('giveActs',{count:maxAct}),() => { void this.giveActs(maxAct); },'plus');
         }
         if (d.entryKind === 'Scene') this.chapterControls(form);
         const plots = form.createDiv({cls:'ert-builder-plots'});
@@ -707,6 +715,12 @@ export class BookDesignerModal extends Modal {
         const { folder,book,rows,beats,system,preset } = plan;
         if (!folder || !book || getBookIdForPath(settings.books,folder) !== book.id || !rows.length) {
             new Notice(copy('invalid'));
+            return;
+        }
+        const bookActs = getConfiguredActCount(settings,book.id);
+        if (rows.some(row => row.act > bookActs)) {
+            this.render();
+            new Notice(copy('actsBeyond',{count:bookActs}));
             return;
         }
         if (plan.conflict) {
@@ -892,12 +906,16 @@ export class BookDesignerModal extends Modal {
         return true;
     }
 
+    /** Raise the act count of the book these notes go into. Other books keep theirs. */
+    private async giveActs(actCount: number): Promise<void> {
+        changeBookSetup(this.plugin.settings, this.targetBookId, { actCount });
+        await this.plugin.saveSettings();
+        this.plugin.onSettingChanged(IMPACT_FULL);
+        if (!this.closed) this.render();
+    }
+
     private async ensureDemoActCount(): Promise<void> {
-        // Only the book the demo is written into.
-        if (getConfiguredActCount(this.plugin.settings, this.targetBookId) < NONLINEAR_DEMO_ACT_COUNT) {
-            changeBookSetup(this.plugin.settings, this.targetBookId, { actCount: NONLINEAR_DEMO_ACT_COUNT });
-            await this.plugin.saveSettings();
-        }
+        if (getConfiguredActCount(this.plugin.settings, this.targetBookId) < NONLINEAR_DEMO_ACT_COUNT) await this.giveActs(NONLINEAR_DEMO_ACT_COUNT);
     }
 
     private async generateNonlinearDemoProject(startDate: string): Promise<void> {

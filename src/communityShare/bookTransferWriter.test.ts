@@ -7,6 +7,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { t } from '../i18n';
+import { DEFAULT_SETTINGS } from '../settings/defaults';
+import { getConfiguredActCount } from '../utils/acts';
 import { CommunityShareError } from './communityShareClient';
 import { obsidianBookTransferDeps, runBookTransfer, settleUnreadableTransfer, type BookTransferDeps, type BookTransferStart } from './bookTransferWriter';
 import type { PlannedSceneNote } from './bookTransferPlan';
@@ -826,5 +828,34 @@ describe('a folder that can\'t be made', () => {
         expect(outcome).toMatchObject({ kind: 'stopped', folderGone: true });
         expect(w.records.size).toBe(0);
         expect(w.files.size).toBe(0);
+    });
+});
+
+describe('a book started before each book had its own act count', () => {
+    it('takes the count from the preview read again when notes were still being written', async () => {
+        const w = world();
+        await appClosesBeforeFolderIsMade(w);
+        expect(w.records.get(TRANSFER_ID)?.actCount).toBeUndefined();
+        expect(await runBookTransfer(w.deps, start({ actCount: 5 }))).toMatchObject({ kind: 'done' });
+        expect(w.registered[0].actCount).toBe(5);
+    });
+
+    it('in Obsidian: reads the acts from the notes when they were all written', async () => {
+        const book = { id: 'open', title: 'Emma', sourceFolder: 'Emma' };
+        const settings: Record<string, unknown> = { ...DEFAULT_SETTINGS, books: [book], activeBookId: 'open' };
+        const notes: Record<string, string> = {
+            [`${FOLDER}/01 The Docks.md`]: note('scn_0a1b2c3d', '').content,
+            [`${FOLDER}/02 Night Watch.md`]: note('scn_0a1b2c3e', '').content.replace('Act: 1', 'Act: 5'),
+        };
+        const plugin = {
+            app: { vault: { getFileByPath: (path: string) => (path in notes ? { path } : null), read: async (file: { path: string }) => notes[file.path] } },
+            settings, persistBookSettings: async () => undefined, saveSettings: async () => undefined,
+            setActiveBookId: async (id: string) => { settings.activeBookId = id; },
+        };
+        const record = { bookId: 'new', title: 'The Lighthouse', folder: FOLDER, notes: { scn_0a1b2c3d: `${FOLDER}/01 The Docks.md`, scn_0a1b2c3e: `${FOLDER}/02 Night Watch.md` } } as unknown as CommunityBookTransferRecord;
+        // Turning on Keep timeline updated needs a Community connection; the book is added before it.
+        await obsidianBookTransferDeps(plugin as never).register(record).catch(() => undefined);
+        expect(getConfiguredActCount(settings, 'new')).toBe(5);
+        expect(getConfiguredActCount(settings, 'open')).toBe(3);
     });
 });

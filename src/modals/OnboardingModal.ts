@@ -1,7 +1,6 @@
 import { previewPrice, previewRun } from '../ai/cost/runPreview';
 import { getLocalLlmSettings } from '../ai/localLlm/settings';
 import { validateAiSettings } from '../ai/settings/validateAiSettings';
-import { openSetup } from '../ui/modalSetup';
 import { setTooltip, setAccessibleLabel, withAccessibleLabel } from '../utils/domTooltip';
 /*
  * OnboardingModal — imports an existing manuscript into a new book.

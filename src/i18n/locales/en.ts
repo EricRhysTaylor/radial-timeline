@@ -1684,6 +1684,7 @@ export const en = {
         unavailable: 'Could not open Book Designer. Your notes are still in the selected book.',
         tooMany: 'Use a whole number between 1 and {{max}}.', decrease: 'Decrease count', increase: 'Increase count',
         repeated: 'Give this layout a new name or update the saved layout.',
+        actsBeyond: 'This book has {{count}} acts. Turn off the higher ones, or give the book more.', giveActs: 'Give this book {{count}} acts',
     },
     bookDesigner: {
         saveTemplate: {

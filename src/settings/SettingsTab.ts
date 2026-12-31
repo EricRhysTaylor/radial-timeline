@@ -171,6 +171,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this.inquiryPanel = undefined;
         this._redrawSocialHeader = undefined;
         this._redrawCommunitySection = undefined;
+        this._redrawRingColors = undefined;
         this._advancedSectionLifecycle?.dispose();
         this._advancedSectionLifecycle = undefined;
         this._advancedBookStale = false;
@@ -246,7 +247,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     /** Narration names the active book's narration, so it redraws with the active book. */
     private _narrationSection?: HTMLElement;
     /** Pattern, stage and ring colors; the ring colors are the active book's. */
-    private _colorsWrapper: HTMLElement | null = null;
+    private _redrawRingColors?: () => void;
     private _coreHeaderContext?: HTMLElement | null;
     private inquirySession: QuestionSession = { drafts: new Map() };
     private inquiryPanel?: ReturnType<typeof renderInquirySection>;
@@ -330,11 +331,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             narrationSection.empty();
             this.renderNarration(narrationSection);
         }
-        const colorsWrapper = this._colorsWrapper;
-        if (colorsWrapper?.isConnected) {
-            colorsWrapper.empty();
-            this.renderColors(colorsWrapper);
-        }
+        if (this.dashboardEl?.isConnected) this._redrawRingColors?.();
         const progressStack = this._progressStatusStack;
         const beatsWrapper = this._beatsWrapper;
         if (!progressStack?.isConnected || !beatsWrapper?.isConnected) return;
@@ -349,7 +346,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
 
     private renderColors(containerEl: HTMLElement): void {
         this.renderGuarded(t('ui.settingsTab.guardColors'), containerEl, () => {
-            renderColorsSection(containerEl, this.plugin);
+            this._redrawRingColors = renderColorsSection(containerEl, this.plugin);
         });
     }
 
@@ -1032,8 +1029,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             backdropTarget.appendChild(backdropYamlTarget);
         });
 
-        this._colorsWrapper = searchableContent.createDiv();
-        this.renderColors(this._colorsWrapper);
+        this.renderColors(searchableContent.createDiv());
 
         const releaseNotesSection = searchableContent.createDiv({ attr: { [ERT_DATA.SECTION]: 'release-notes' } });
         this.releaseNotesComponent?.unload();

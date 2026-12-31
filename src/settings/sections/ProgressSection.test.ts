@@ -151,10 +151,15 @@ describe('progress in Core settings', () => {
     });
 
     it('says what is left past the two-year table', async () => {
-        const { root } = draw({ ...pace('fresh'), remaining: 40, rate: 0.2, labelText: '?', date: new Date(Date.now() + 1200 * 86400000) });
-        await vi.waitFor(() => expect(root.find('ert-completion-projection-bar').length).toBeGreaterThan(0));
-        expect(root.find('ert-completion-projection-row')).toHaveLength(24);
-        expect(root.content).toMatch(/\d+ more scenes after .* · estimated finish /);
+        // A month with no scene due has no row, so how many rows there are depends on the day.
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2026, 11, 30, 12));
+        try {
+            const { root } = draw({ ...pace('fresh'), remaining: 40, rate: 0.2, labelText: '?', date: new Date(Date.now() + 1200 * 86400000) });
+            await vi.waitFor(() => expect(root.find('ert-completion-projection-bar').length).toBeGreaterThan(0));
+            expect(root.find('ert-completion-projection-row')).toHaveLength(24);
+            expect(root.content).toMatch(/\d+ more scenes after .* · estimated finish /);
+        } finally { vi.useRealTimers(); }
     });
 
     it('adds no note when the table reaches the finish', async () => {

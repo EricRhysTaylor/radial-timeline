@@ -12,7 +12,7 @@
  * - a setting changed on one side only takes that side's value;
  * - a list whose items have ids (books, worlds, saved beat systems, writing
  *   sessions) is merged item by item, and so are the lists in SETS;
- * - an item changed on one side and removed on the other stays;
+ * - an item changed on one side and removed on the other stays, a book with its acts and ring colors;
  * - of the running writing session, the copy with the latest activity stands (mergeRunningSession);
  * - the same setting changed on both sides takes the arriving value. The
  *   caller keeps a copy of this computer's settings and tells the author
@@ -20,6 +20,7 @@
  */
 
 import { LOCAL_KEY_SERVER_FIELD, localKeyOf } from '../ai/settings/migrateAiSettings';
+import { keepSetupsOfKeptBooks, withBookSetups } from '../utils/bookSetup';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { canonicalJson } from './externalSettingsChange';
 
@@ -263,9 +264,14 @@ export function asStored(loaded: unknown, current: unknown, stored: unknown): un
  * (settingsFileHistory.ts); null when it isn't known, and then every arriving value wins.
  */
 export function mergeSettings(grewFrom: GrewFrom | null, ours: SettingsRecord, theirs: SettingsRecord): SettingsRecord {
-    const before = grewFrom ?? { here: {}, there: {}, thereToo: {} };
+    let before = grewFrom ?? { here: {}, there: {}, thereToo: {} };
+    // Files from before and after books had their own acts and ring colors are compared book by book.
+    if (ours.bookSetups !== undefined || theirs.bookSetups !== undefined) {
+        [before, ours, theirs] = [part(before, withBookSetups), withBookSetups(ours), withBookSetups(theirs)];
+    }
     let merged = mergeRecords(before, ours, theirs);
     if (merged.books !== undefined) merged.books = oneBookPerFolder(merged.books, ours.books, theirs.books);
+    merged = keepSetupsOfKeptBooks(merged, [ours, theirs, before.here]);
     for (const together of KEPT_TOGETHER) {
         if (together.every(path => valueAt(theirs, path) === undefined)) continue;
         const changed = (was: SettingsRecord, is: SettingsRecord) => together.some(path => !same(valueAt(was, path), valueAt(is, path)));

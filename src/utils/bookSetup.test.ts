@@ -180,6 +180,79 @@ describe('two computers on one vault', () => {
     });
 });
 
+describe('two computers, before and after the update', () => {
+    type File = Record<string, unknown>;
+    /** The arriving settings and this computer's as one, loaded as main.ts loads them. */
+    const meet = (base: File, here: unknown, there: unknown): BookSetupSettings => {
+        const merged = mergeSettings({ here: base, there: base, thereToo: base }, saved(here as BookSetupSettings), saved(there as BookSetupSettings)) as BookSetupSettings;
+        syncBookSetups(merged, merged.activeBookId);
+        return merged;
+    };
+    const updated = (settings = before()): BookSetupSettings => { syncBookSetups(settings, 'a'); return settings; };
+
+    it('keeps both changes when each computer updated by itself and changed a different book', () => {
+        const [here, there] = [updated(), updated()];
+        changeBookSetup(here, 'a', { actCount: 6 });
+        changeBookSetup(there, 'b', { actLabelsRaw: 'Dawn, Dusk' });
+        for (const merged of [meet(saved(before()), here, there), meet(saved(before()), there, here)]) {
+            expect(bookSetup(merged, 'a')).toMatchObject({ actCount: 6, actLabelsRaw: 'Start, Rise, Fall, End' });
+            expect(bookSetup(merged, 'b')).toMatchObject({ actCount: 4, actLabelsRaw: 'Dawn, Dusk' });
+        }
+    });
+
+    it('keeps the acts and colors of a book removed on one computer and renamed on the other', () => {
+        const removed = { ...two(), books: [book('a')] };
+        syncBookSetups(removed, 'a');
+        const renamed = { ...two(), books: [book('a'), book('b', { title: 'Renamed' })] };
+        for (const merged of [meet(saved(two()), removed, renamed), meet(saved(two()), renamed, removed)]) {
+            expect(merged.books?.map(({ title }) => title)).toEqual(['a', 'Renamed']);
+            expect(bookSetup(merged, 'b')).toEqual(bookSetup(two(), 'b'));
+        }
+    });
+
+    it('keeps them when the computer that removed it has no book left', () => {
+        const emptied = { ...two(), books: [], activeBookId: undefined };
+        syncBookSetups(emptied, 'a');
+        const renamed = { ...two(), books: [book('a'), book('b', { title: 'Renamed' })] };
+        expect(bookSetup(meet(saved(two()), emptied, renamed), 'b')).toEqual(bookSetup(two(), 'b'));
+    });
+
+    it('leaves a damaged book list for loading to repair', () => {
+        const damaged = { ...saved(before()), books: [book('a'), null] };
+        expect(() => mergeSettings({ here: damaged, there: damaged, thereToo: damaged }, damaged, saved(two()))).not.toThrow();
+    });
+
+    it('still removes a book that only one computer touched', () => {
+        const removed = { ...two(), books: [book('a')] };
+        syncBookSetups(removed, 'a');
+        expect(Object.keys(booksIn(meet(saved(two()), removed, two())))).toEqual(['a']);
+    });
+
+    it('takes a change made in an older version for the books that still had the shared one', () => {
+        const here = updated();
+        changeBookSetup(here, 'b', { actCount: 6 });
+        // The older version writes the shared settings and leaves the record as it is.
+        const older = { ...saved(here), actCount: 5, subplotColors: colors('#abcdef') } as BookSetupSettings;
+        const merged = meet(saved(here), here, older);
+        expect(getConfiguredActCount(merged, 'a')).toBe(5);
+        expect(getConfiguredActCount(merged, 'b')).toBe(6);
+        expect(bookSetup(merged, 'a').subplotColors[0]).toBe('#abcdef');
+        expect(bookSetup(merged, 'b').subplotColors[0]).toBe('#abcdef');
+        // Taken in once: the book's own change afterwards stays.
+        changeBookSetup(merged, 'a', { actCount: 3 });
+        expect(syncBookSetups(merged, 'a')).toBe(false);
+        expect(getConfiguredActCount(merged, 'a')).toBe(3);
+    });
+
+    it('takes that change from an older computer that has not seen the update yet', () => {
+        const here = updated();
+        changeBookSetup(here, 'b', { actLabelsRaw: 'Mine' });
+        const merged = meet(saved(before()), here, { ...before(), actCount: 5 });
+        expect(bookSetup(merged, 'a')).toMatchObject({ actCount: 5, actLabelsRaw: 'Start, Rise, Fall, End' });
+        expect(bookSetup(merged, 'b')).toMatchObject({ actCount: 5, actLabelsRaw: 'Mine' });
+    });
+});
+
 describe('settings copies', () => {
     it('brings back each book’s acts and colors', () => {
         const live = two();

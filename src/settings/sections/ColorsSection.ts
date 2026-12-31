@@ -1,7 +1,7 @@
 import { setAccessibleLabel, withAccessibleLabel, withTooltip } from '../../utils/domTooltip';
-import { sleep } from '../../utils/sleep';
 import { Setting as Settings, TextComponent, setIcon } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
+import type { TimelineItem } from '../../types';
 import type { PluginRendererFacade } from '../../utils/sceneHelpers';
 import { computeCacheableValues } from '../../renderer/utils/Precompute';
 import { DEFAULT_SETTINGS } from '../defaults';
@@ -33,22 +33,15 @@ function normalizeSubplotLabel(value: string): string {
 async function getTimelineSubplotColors(plugin: RadialTimelinePlugin): Promise<Map<string, SubplotColor>> {
     const ownSubplotColors = timelineOwnSubplotColors(plugin.settings);
     const palette = timelineSetup(plugin.settings).subplotColors;
-    const scenes = Array.isArray(plugin.lastSceneData) ? plugin.lastSceneData : null;
-    if (scenes && scenes.length > 0) {
-        return computeCacheableValues(plugin as unknown as PluginRendererFacade, scenes, { viewMode: 'narrative', ownSubplotColors, palette }).subplotColors; // SAFE: the plugin satisfies the renderer facade at runtime; the structural type is narrower than the class. Every mode has the same colors
-    }
-
-    await sleep(150);
-    let fetched: Awaited<ReturnType<RadialTimelinePlugin['getSceneData']>>;
+    let scenes: TimelineItem[];
     try {
-        fetched = await plugin.getSceneData();
+        // Read now, not from the last drawing: after a book switch that still holds the other book's scenes.
+        scenes = await plugin.getTimelineSceneData();
     } catch { // SAFE: the labels are a convenience; the palette stays editable under its ring numbers
         return new Map();
     }
-    const hydrated = Array.isArray(fetched) ? fetched : null;
-    if (!hydrated || hydrated.length === 0) return new Map();
-
-    return computeCacheableValues(plugin as unknown as PluginRendererFacade, hydrated, { viewMode: 'narrative', ownSubplotColors, palette }).subplotColors; // SAFE: the plugin satisfies the renderer facade at runtime; the structural type is narrower than the class. Every mode has the same colors
+    if (scenes.length === 0) return new Map();
+    return computeCacheableValues(plugin as unknown as PluginRendererFacade, scenes, { viewMode: 'narrative', ownSubplotColors, palette }).subplotColors; // SAFE: the plugin satisfies the renderer facade at runtime; the structural type is narrower than the class. Every mode has the same colors
 }
 
 /** Save a subplot color change and repaint every surface that shows subplot colors. */
@@ -320,7 +313,12 @@ function renderCustomPatternsCard(
 
 const CUSTOM_EDITOR_SENTINEL_ID = '__hero_custom_editor__';
 
-export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTimelinePlugin): void {
+/**
+ * Returns the step that draws the subplot ring colors again. They belong to
+ * one book; the colors and patterns above them serve every book, and a pattern
+ * being pasted there must outlast a book switch.
+ */
+export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTimelinePlugin): () => void {
     // --- Working Patterns (Hero Patterns motif for Working-status scenes) ---
     const patternSection = containerEl.createDiv({ attr: { [ERT_DATA.SECTION]: 'colors-working-pattern' } });
     const patternHeading = new Settings(patternSection)
@@ -490,6 +488,16 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
 
     // --- Subplot palette (16 colors) ---
     const subplotSection = containerEl.createDiv({ attr: { [ERT_DATA.SECTION]: 'colors-subplot' } });
+    const draw = (): void => {
+        subplotSection.empty();
+        renderSubplotRingColors(subplotSection, plugin);
+    };
+    draw();
+    return draw;
+}
+
+/** The active book's 16 ring colors, and its subplots that have a color of their own. */
+function renderSubplotRingColors(subplotSection: HTMLElement, plugin: RadialTimelinePlugin): void {
     const subplotHeading = new Settings(subplotSection)
         .setName(t('ui.colorsSection.subplotColorsHeading'))
         .setDesc(t('ui.colorsSection.subplotColorsDesc'))

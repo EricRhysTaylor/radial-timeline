@@ -13,10 +13,11 @@ import type RadialTimelinePlugin from '../main';
 import { applySubplotLabelSizes } from '../renderer/dom/subplotLabelSizes';
 import { ZERO_STATE_CENTER_HALF } from '../renderer/layout/LayoutConstants';
 import { createTimelineSVG } from '../renderer/TimelineRenderer';
-import { assignSubplotColors, subplotColorCss, subplotColorOn } from '../renderer/utils/subplotColors';
+import { assignSubplotColors, subplotColorCss, subplotColorOn, type SubplotPalette } from '../renderer/utils/subplotColors';
 import type { TimelineItem } from '../types';
 import type { BookProfile, RadialTimelineSettings } from '../types/settings';
 import { setAccessibleLabel } from '../utils/domTooltip';
+import { timelineSetup } from '../utils/bookSetup';
 import { DEFAULT_MAIN_PLOT_NAME, withMainPlotName } from '../utils/mainPlot';
 import type { PluginRendererFacade } from '../utils/sceneHelpers';
 import { ownWheelIds, renderSvgFromString } from '../utils/svgDom';
@@ -34,17 +35,19 @@ export function timelineItems(book: DraftBook, stage: string): TimelineItem[] {
 }
 
 /** Each subplot's ring color, given out as the timeline gives them. */
-export function draftSubplotColors(book: DraftBook): (subplot: string) => string {
+export function draftSubplotColors(book: DraftBook, palette: SubplotPalette): (subplot: string) => string {
     return withMainPlotName(DEFAULT_MAIN_PLOT_NAME, () => {
-        const colors = assignSubplotColors(book.subplots.filter(subplot => subplot.scenes > 0).map(subplot => subplot.name), new Map());
+        const colors = assignSubplotColors(book.subplots.filter(subplot => subplot.scenes > 0).map(subplot => subplot.name), new Map(), palette);
         return (subplot: string) => subplotColorCss(subplotColorOn(colors, subplot));
     });
 }
 
+/** The new book starts with the active book's act labels and ring colors, and its own acts (utils/bookSetup). */
 export function importWheelSettings(settings: RadialTimelineSettings, title: string, actCount: number): RadialTimelineSettings {
     const book: BookProfile = { id: 'import', title, sourceFolder: '' };
     return {
-        ...settings, books: [book], activeBookId: book.id, timelineScope: 'book', currentMode: 'narrative', actCount,
+        ...settings, books: [book], activeBookId: book.id, timelineScope: 'book', currentMode: 'narrative',
+        ...timelineSetup(settings), actCount, bookSetups: undefined,
         sortByWhenDate: false, pulseHeatmap: false, showCharacterLanes: false, showCompletionEstimate: false,
         dominantSubplots: {}, timelapseYearSimulation: undefined,
     };

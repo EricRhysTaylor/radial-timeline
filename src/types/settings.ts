@@ -587,6 +587,8 @@ export interface BookSetup {
 export interface BookSetupsRecord {
     schemaVersion: 1;
     books: Record<string, BookSetup>;
+    /** The shared acts and colors as they were at the last save. A difference means an older version changed them since. */
+    shared?: BookSetup;
 }
 
 /**

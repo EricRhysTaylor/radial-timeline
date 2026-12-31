@@ -38,7 +38,9 @@ import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { addBookToManager } from '../onboarding/addBook';
 import type { CommunityBookTransferRecord } from '../types/settings';
+import { getConfiguredActCount } from '../utils/acts';
 import { createBookId, getOverlappingBook } from '../utils/books';
+import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { frontmatterValues, readFrontmatterText } from '../utils/frontmatterText';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { readSceneId } from '../utils/sceneIds';
@@ -115,7 +117,7 @@ export interface BookTransferStart {
     /** The folder the author chose. Used only when no record exists yet. */
     folder: string;
     title: string;
-    /** The new book's act count, from the preview. Used only when no record exists yet. */
+    /** The new book's act count, from the preview. Used only while the record has none. */
     actCount?: number;
     profileId: string;
     connectionId: string;
@@ -233,7 +235,9 @@ async function runOnce(
         onProgress({ step: 'checking' });
         const problem = await checkNotes(vault, record, notes);
         if (problem) return { kind: 'stopped', message: problem };
-        record = { ...record, phase: 'written' };
+        // A record from before each book had its own act count takes the document's, read again for this run.
+        const actCount = record.actCount ?? start.actCount;
+        record = { ...record, ...(actCount === undefined ? {} : { actCount }), phase: 'written' };
         await store.put(transferId, record);
     }
 
@@ -591,11 +595,27 @@ function transferStore(plugin: RadialTimelinePlugin): BookTransferStore {
     };
 }
 
+/**
+ * The act count for a record that has none: every note was written before each
+ * book had its own. The book gets as many acts as its notes name, and never
+ * fewer than the active book, whose acts it had until then.
+ */
+async function actCountFromNotes(plugin: RadialTimelinePlugin, record: CommunityBookTransferRecord): Promise<number> {
+    const mappings = getActiveFrontmatterMappings(plugin.settings);
+    let acts = getConfiguredActCount(plugin.settings, undefined);
+    for (const path of Object.values(record.notes)) {
+        const text = readFrontmatterText(await readNote(plugin.app, path));
+        const act = text ? Number(normalizeFrontmatterKeys(frontmatterValues(text), mappings).Act) : NaN;
+        if (Number.isSafeInteger(act)) acts = Math.max(acts, act);
+    }
+    return acts;
+}
+
 /** Book Manager, Keep timeline updated, then the active book. A book already in Book Manager under this id is not added twice. */
 async function registerTransferredBook(plugin: RadialTimelinePlugin, record: CommunityBookTransferRecord): Promise<void> {
     const existing = (plugin.settings.books ?? []).find(book => book.id === record.bookId); // SAFE: a vault with no books has none to find
     if (existing) await plugin.setActiveBookId(existing.id);
-    else await addBookToManager(plugin, { id: record.bookId, title: record.title, sourceFolder: record.folder }, record.actCount);
+    else await addBookToManager(plugin, { id: record.bookId, title: record.title, sourceFolder: record.folder }, record.actCount ?? await actCountFromNotes(plugin, record));
     await keepTimelineUpdated(plugin, record.bookId);
 }
 

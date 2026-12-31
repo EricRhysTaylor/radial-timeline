@@ -5761,7 +5761,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "setUpAi": "ตั้งค่า ai",
             "close": "ปิด",
             "confirmScenesTitle": "ยืนยันฉาก",
-            "confirmScenesSubtitleManual": "แต่ละบทจะแบ่งออกเป็นฉากๆ ตัวแบ่งเครื่องหมายแตกโดยอัตโนมัติ วางผู้อื่นด้วยมือ",
             "willCreateSceneNotes": "จะสร้าง {{notes}} จาก {{chapters}}",
             "headingMarker": "#หัวเรื่อง",
             "publishStageLabel": "เผยแพร่ขั้นตอน: ",

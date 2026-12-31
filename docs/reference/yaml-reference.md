@@ -1,5 +1,7 @@
 # YAML Field Reference
 
+One Markdown file with `Class: Scene` can contain a scene, a section, or an entire chapter. When the book uses the `Chapter` property, set it on the first note of each chapter. A book organized by chapter folders can use those folders instead.
+
 Complete guide to frontmatter fields used in Radial Timeline. This YAML must be placed at the front of each scene or beat note before any other text.
 
 ## Quick Reference

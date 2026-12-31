@@ -5754,7 +5754,6 @@ export const de: DeepPartial<TranslationKeys> = {
             setUpAi: 'KI einrichten',
             close: 'Schließen',
             confirmScenesTitle: 'Szenen bestätigen',
-            confirmScenesSubtitleManual: 'Jedes Kapitel wird in seine Szenen aufgeteilt. Markierungsumbrüche teilen automatisch; weitere setzen Sie von Hand.',
             willCreateSceneNotes: 'Erstellt {{notes}} aus {{chapters}}.',
             headingMarker: '# heading',
             publishStageLabel: 'Publish Stage: ',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TimelineItem } from '../types';
-import { actStarts, beatAt, beatsInScene, buildOutline, buildStudioBook, chapterTitleIsNumber, scopeRange, splitSceneTitle, stepTarget } from './studioModel';
+import { actStarts, beatAt, beatsInScene, buildOutline, buildStudioBook, chapterAt, chapterIsSceneLabel, chapterTitleIsNumber, scopeRange, splitSceneTitle, stepTarget } from './studioModel';
 
 function scene(path: string, title: string, extra: Partial<TimelineItem> & { chapter?: string } = {}): TimelineItem {
     const { chapter, ...rest } = extra;
@@ -15,6 +15,20 @@ function scene(path: string, title: string, extra: Partial<TimelineItem> & { cha
 }
 
 describe('Writing Studio book model', () => {
+    it('uses one label only for a repeated or automatic title in a complete one-note chapter', () => {
+        const book = buildStudioBook([
+            scene('1.md', '1 Opening'),
+            scene('2.md', '2 Arrival', { chapter: 'Arrival' }),
+            scene('3.md', '3 Ferry — Scene 1', { chapter: 'Ferry' }),
+            scene('4.md', '4 Scene 1', { chapter: 'Island' }),
+            scene('5.md', '5 The jetty', { chapter: 'Morning' }),
+            scene('6.md', '6 Tide', { chapter: 'Tide' }),
+            scene('7.md', '7 Evening', { act: 2 }),
+        ]);
+        expect(book.scenes.map(s => chapterIsSceneLabel(chapterAt(book, s.index), s)))
+            .toEqual([false, true, true, true, false, false, false]);
+    });
+
     it('orders scenes by manuscript order, not by the order they arrive', () => {
         const book = buildStudioBook([
             scene('B/10.md', '10 Later'),

@@ -29,6 +29,8 @@ Choose a vault layout and stick with it: a single-book vault, a single vault wit
 
 **2. Bring in scenes.**
 
+A scene note can hold a single scene, a section, or an entire chapter. Organize your manuscript however you write. Each note gets one place on the wheel. For example, [Pride & Prejudice](Sample-Vault) uses one note for each of its 61 chapters. To group several notes into a chapter, [choose a chapter source](Settings-Advanced#chapters--scene-notes).
+
 *   *Fresh vault:* run **Radial Timeline: Scene Builder** to plan sketches or scenes (acts, subplots, optional beats), or run **Radial Timeline: Note create → Scene → Core scene** to start with a single scene.
 *   *Existing vault:* your scene notes should use `Class: Scene`. The main scene properties are `Act`, `Synopsis`, and `Subplot`. Chronologue uses `When` and `Duration`; Progress uses `Status` and `Publish Stage`. If your vault uses different property names, enable **Remap frontmatter field keys** under **Settings → Advanced → Schema & manuscript**.
 

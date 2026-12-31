@@ -5761,7 +5761,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "setUpAi": "Thiết lập AI",
             "close": "Đóng",
             "confirmScenesTitle": "Xác nhận cảnh",
-            "confirmScenesSubtitleManual": "Mỗi chương được chia thành các cảnh của nó. điểm đánh dấu tự động chia tách; đặt bất kỳ người nào khác bằng tay.",
             "willCreateSceneNotes": "sẽ tạo {{notes}} từ {{chapters}}.",
             "headingMarker": "# tiêu đề",
             "publishStageLabel": "Giai đoạn xuất bản: ",

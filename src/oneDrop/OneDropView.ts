@@ -22,7 +22,7 @@ import { actsProblem, countWritten, finishImport, importBook, obsidianImportDeps
 import { draftSubplotColors, drawImportWheel, type ImportWheel } from './importWheel';
 import { renderDropPanel, renderDropWheel } from './dropScreen';
 import { readManuscript, titleFromSource, type ManuscriptChoice, type ManuscriptFiles, type ManuscriptReading } from './readManuscript';
-import { refreshSceneTitles, renderReviewPanel, wordsText, type ReviewFolds, type ReviewHost } from './reviewScreen';
+import { isLeftOut, refreshSceneTitles, renderReviewPanel, wordsText, type ReviewFolds, type ReviewHost } from './reviewScreen';
 
 export const ONE_DROP_VIEW_TYPE = 'radial-timeline-one-drop';
 
@@ -68,9 +68,7 @@ function startWriting(plugin: RadialTimelinePlugin, plan: PlannedImport, write: 
             if (outcome.kind !== 'done') return outcome;
             keptReview = null;
             new Notice(t('ui.onboardingModal.importedNotice', { count: outcome.plan.notes.length, folder: outcome.plan.folder }));
-            const names = (notes: string[]): string => nameList(notes.map(basename));
-            if (outcome.rewritten.length > 0) new Notice(t('ui.oneDrop.rewritten', { names: names(outcome.rewritten) }), 0);
-            if (outcome.shorter.length > 0) new Notice(t('ui.oneDrop.shorter', { names: names(outcome.shorter) }), 0);
+            if (outcome.shorter.length > 0) new Notice(t('ui.oneDrop.shorter', { names: nameList(outcome.shorter.map(basename)) }), 0);
             await plugin.getTimelineService().activateView();
             return outcome;
         });
@@ -156,7 +154,7 @@ export class OneDropView extends ItemView {
         setIcon(intro.createDiv({ cls: 'ert-one-drop__intro-icon' }), 'import');
         intro.createDiv({ cls: 'ert-one-drop__heading', text: t('ui.oneDrop.unfinishedTitle', { title: plan.title }) });
         intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.unfinishedCount', { written, scenes: tCount('scene', plan.notes.length), folder: plan.folder }) });
-        const canUndo = !this.deps.registered(plan.folder);
+        const canUndo = this.deps.overlap(plan.folder) === null;
         intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.finishMeans') });
         if (canUndo) intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.undoMeans') });
         if (trouble) intro.createDiv({ cls: 'ert-onb-warn', text: trouble, attr: { role: 'alert' } });
@@ -168,7 +166,7 @@ export class OneDropView extends ItemView {
                 const undo = undoImport(this.deps, plan);
                 undoing = undo.catch(() => undefined);
                 void undo.then(({ kept }) => {
-                    new Notice(kept.length > 0 ? t('ui.oneDrop.undoneKept', { folder: plan.folder, names: kept.map(basename).join(', ') }) : t('ui.oneDrop.undone', { title: plan.title }), 10000);
+                    new Notice(kept.length > 0 ? t('ui.oneDrop.undoneKept', { folder: plan.folder, names: nameList(kept.map(basename)) }) : t('ui.oneDrop.undone', { title: plan.title }), 10000);
                     if (screen === this.screen) this.showStart();
                 }, (error: unknown) => {
                     if (screen === this.screen) void this.showUnfinished(plan, t('ui.oneDrop.undoFailed', { message: error instanceof Error ? error.message : String(error) }));
@@ -303,6 +301,7 @@ export class OneDropView extends ItemView {
             wheel.light(lit);
             showHub();
         };
+        let shownActs: string | null = null;
         const drawFoot = (): void => {
             foot.empty();
             new ButtonComponent(foot).setButtonText(t('ui.onboardingModal.chooseAnotherManuscript')).onClick(() => { keptReview = null; this.showDrop(null); });
@@ -311,7 +310,7 @@ export class OneDropView extends ItemView {
             const destination = this.service.destinationFor(target);
             const overlap = this.deps.overlap(destination);
             const taken = this.service.destinationExists(target);
-            const acts = actsProblem(this.plugin.settings, book.actCount);
+            const acts = shownActs = actsProblem(this.plugin.settings, book.actCount);
             const where = foot.createDiv({ cls: 'ert-one-drop__where' });
             where.toggleClass('is-problem', !target.title || taken || !!overlap || !!acts);
             setIcon(where.createSpan(), 'folder');
@@ -319,6 +318,8 @@ export class OneDropView extends ItemView {
                 : taken ? t('ui.onboardingScrivenerReview.folderTaken', { name: basename(destination) })
                     : overlap ? t('ui.onboardingModal.containsRegisteredBook', { title: overlap })
                         : acts ?? t('ui.onboardingScrivenerReview.createsDestination', { destination }) });
+            const leftOut = reading.doubts.filter(doubt => isLeftOut(history.current, doubt)).length;
+            if (leftOut > 0) foot.createDiv({ cls: 'ert-one-drop__where', text: tCount('pieceLeftOut', leftOut) });
             new ButtonComponent(foot).setButtonText(t('common.cancel')).onClick(() => this.leaf.detach());
             new ButtonComponent(foot).setCta().setDisabled(!target.title || taken || !!overlap || !!acts)
                 .setButtonText(t('ui.onboardingScrivenerReview.importScenes', { scenes: tCount('scene', book.scenes.length) }))
@@ -394,6 +395,10 @@ export class OneDropView extends ItemView {
         });
         setPlay();
 
+        // The author may come back from Settings with another act count.
+        const checkActs = (): void => { if (actsProblem(this.plugin.settings, book.actCount) !== shownActs) drawFoot(); };
+        this.screen.registerDomEvent(this.contentEl, 'pointermove', checkActs);
+        this.screen.registerDomEvent(this.contentEl, 'focusin', checkActs);
         this.screen.registerDomEvent(wheelHost, 'pointermove', (event: PointerEvent) => { if (this.playing === null) light(wheel.sceneAt(event)); });
         this.screen.registerDomEvent(wheelHost, 'pointerleave', () => { if (this.playing === null) light(null); });
         this.screen.registerDomEvent(wheelHost, 'click', (event: MouseEvent) => {

@@ -90,6 +90,8 @@ function renderBook(host: ReviewHost, panel: HTMLElement): void {
     for (const note of notes) panel.createDiv({ cls: 'ert-onb-warn', text: note });
 }
 
+export const isLeftOut = (edits: ImportEdits, doubt: DoubtfulText): boolean => doubt.scenes.every(id => edits.leftOut.includes(id));
+
 /** Text that may not be part of the book, each with a switch. */
 function renderDoubts(host: ReviewHost, panel: HTMLElement): void {
     const { doubts } = host.reading;
@@ -98,10 +100,10 @@ function renderDoubts(host: ReviewHost, panel: HTMLElement): void {
     section.createDiv({ cls: 'ert-one-drop__label', text: t('ui.oneDrop.checkText') });
     section.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.checkTextMeans') });
     const nameOf = ({ kind, heading }: DoubtfulText): string => ({
-        before: t('ui.oneDrop.doubtBefore'), repeat: t('ui.oneDrop.doubtRepeat', { heading }), contents: t('ui.oneDrop.doubtContents'), properties: t('ui.oneDrop.doubtProperties'),
+        before: t('ui.oneDrop.doubtBefore'), first: t('ui.oneDrop.doubtFirst', { heading }), repeat: t('ui.oneDrop.doubtRepeat', { heading }), contents: t('ui.oneDrop.doubtContents'), properties: t('ui.oneDrop.doubtProperties'),
     })[kind];
     for (const [index, doubt] of doubts.entries()) {
-        const isIn = !doubt.scenes.every(id => host.edits.leftOut.includes(id));
+        const isIn = !isLeftOut(host.edits, doubt);
         const row = section.createDiv({ cls: 'ert-one-drop__doubt' });
         row.toggleClass('is-out', !isIn);
         const about = row.createDiv({ cls: 'ert-one-drop__doubt-about' });

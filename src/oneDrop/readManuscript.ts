@@ -61,12 +61,12 @@ export interface ManuscriptChoice {
 
 /** Text of one file that may not belong to the book. The review shows it, and the author keeps it or leaves it out. */
 export interface DoubtfulText {
-    kind: 'before' | 'repeat' | 'contents' | 'properties';
-    /** Nothing in it reads as prose, so it starts out of the book. */
+    kind: 'before' | 'first' | 'repeat' | 'contents' | 'properties';
+    /** A guess, and only for the switch: it starts out of the book. The author sees it either way. */
     startsOut: boolean;
     /** The scenes it became, by their place in the files. */
     scenes: number[];
-    /** The heading that comes again; '' for the other kinds. */
+    /** The heading it is under, when it has one to show. */
     heading: string;
     text: string;
     words: number;
@@ -237,6 +237,12 @@ const CONTENTS = { entries: 3, words: 12 };
 /** A line that ends as a sentence does. A page number, a chapter's name or a property hardly ever does. */
 const hasSentence = (text: string): boolean => /[.!?…]["'”’)*_]*\s*$/m.test(text);
 
+const EMAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
+const PHONE = /\(?\b\d{2,4}\)?[\s.-]{1,2}\d{3,4}[\s.-]\d{3,4}\b/;
+
+/** A title page or a submission page: short, with how to reach the author. Any doubt keeps it in the book. */
+const isTitlePage = (text: string): boolean => countWords(text) <= 60 && (EMAIL.test(text) || PHONE.test(text) && !hasSentence(text));
+
 /**
  * One file that holds the whole book. Every word of it is read: text that may
  * not belong to the book is a scene too, and is named for the author to decide.
@@ -256,6 +262,12 @@ function readOneFile(sourceKind: ManuscriptModel['sourceKind'], name: string, co
         if (end - start >= CONTENTS.entries) for (const piece of pieces.slice(start, end)) piece.doubt = 'contents';
         start = Math.max(start, end - 1);
     }
+    // The book's own title is often a heading, with the author's address under it.
+    const first = pieces.find(piece => piece.doubt !== 'properties');
+    if (first && first.doubt === null && first.title !== null && isTitlePage(first.body)) first.doubt = 'first';
+    const isBook = pieces.some(piece => piece.doubt === null);
+    const startsOut = ({ doubt, body }: typeof pieces[number]): boolean => doubt === 'contents' || doubt === 'properties' && !hasSentence(body)
+        || isBook && (doubt === 'before' || doubt === 'first' || doubt === 'repeat') && isTitlePage(body);
     const whole = divisionsToModel(sourceKind, name, pieces);
     const refs = flattenScenes(whole).map(scene => scene.sourceRef);
     const model = splitAtBreaks(whole);
@@ -273,7 +285,7 @@ function readOneFile(sourceKind: ManuscriptModel['sourceKind'], name: string, co
             list.words += words;
             return;
         }
-        doubts.push({ kind: piece.doubt, startsOut: piece.doubt === 'contents' || piece.doubt === 'properties' && !hasSentence(piece.body), scenes: ids, heading: piece.doubt === 'repeat' ? piece.title ?? '' : '', text: piece.doubt === 'contents' ? piece.title ?? '' : piece.body, words }); // SAFE: only a file without headings has a piece without a title, and nothing in it is in doubt
+        doubts.push({ kind: piece.doubt, startsOut: startsOut(piece), scenes: ids, heading: piece.doubt === 'repeat' || piece.doubt === 'first' ? piece.title ?? '' : '', text: piece.doubt === 'contents' ? piece.title ?? '' : piece.body, words }); // SAFE: only a file without headings has a piece without a title, and nothing in it is in doubt
     });
     return { model, doubts };
 }

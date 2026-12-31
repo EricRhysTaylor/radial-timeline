@@ -19,7 +19,7 @@ import { parseActLabels, resolveActLabel } from '../utils/acts';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import { draftBook, EditHistory, startingEdits, startingMapping, type DraftBook } from './importDraft';
 import { getOverlappingBook } from '../utils/books';
-import { actsProblem, countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type NoteOnDisk, type PlannedImport } from './importBook';
+import { actsProblem, countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type Allowed, type PlannedImport } from './importBook';
 import { draftSubplotColors, drawImportWheel, type ImportWheel } from './importWheel';
 import { renderDropPanel, renderDropWheel } from './dropScreen';
 import { readManuscript, titleFromSource, vaultChoice, type ManuscriptChoice, type ManuscriptFiles, type ManuscriptReading } from './readManuscript';
@@ -149,14 +149,14 @@ export class OneDropView extends ItemView {
         void job.outcome.then(async outcome => {
             if (outcome.kind === 'done') { this.leaf.detach(); return; }
             if (screen !== this.screen) return; // The author closed the tab.
-            if (outcome.kind === 'stopped') { await this.showUnfinished(outcome.plan, outcome.message, outcome.short); return; }
+            if (outcome.kind === 'stopped') { await this.showUnfinished(outcome.plan, outcome.message, outcome.goAhead); return; }
             new Notice(outcome.message, 10000);
             this.showStart();
         });
     }
 
     /** An import that stopped partway: write the rest, or take back what it made. */
-    private async showUnfinished(plan: PlannedImport, trouble: string | null, short: readonly NoteOnDisk[] = []): Promise<void> {
+    private async showUnfinished(plan: PlannedImport, trouble: string | null, goAhead?: { label: string; allowed: Allowed }): Promise<void> {
         const before = this.screen;
         const written = await countWritten(this.deps, plan);
         if (before !== this.screen) return; // The author closed the tab.
@@ -185,9 +185,9 @@ export class OneDropView extends ItemView {
             });
         })));
         foot.createDiv({ cls: 'ert-one-drop__spacer' });
-        const finish = (keep: readonly NoteOnDisk[]) => act(() => this.showWriting(startWriting(this.plugin, plan, (deps, book, onProgress) => finishImport(deps, book, onProgress, keep))));
-        if (short.length > 0) buttons.push(new ButtonComponent(foot).setButtonText(t('ui.oneDrop.keepShort')).onClick(finish(short)));
-        buttons.push(new ButtonComponent(foot).setButtonText(t('ui.oneDrop.finishImport')).setCta().onClick(finish([])));
+        const finish = (allowed?: Allowed) => act(() => this.showWriting(startWriting(this.plugin, plan, (deps, book, onProgress) => finishImport(deps, book, onProgress, allowed))));
+        if (goAhead) buttons.push(new ButtonComponent(foot).setButtonText(goAhead.label).onClick(finish(goAhead.allowed)));
+        buttons.push(new ButtonComponent(foot).setButtonText(t('ui.oneDrop.finishImport')).setCta().onClick(finish()));
     }
 
     onClose(): Promise<void> {

@@ -6547,6 +6547,8 @@ export const en = {
             notesMoved: 'Some notes of this book are outside “{{folder}}”: {{names}}. Move them back into that folder, or delete them, then choose Finish import.',
             pluginClosed: 'Radial Timeline was turned off or updated. Open Import a manuscript again to go on.',
             longTitles: 'A note’s name holds 120 characters of its title. In {{scenes}} the title is longer, so the whole title also opens the text.',
+            notesUnread: 'These notes can’t be read now, so one of them may be a scene you moved out of “{{folder}}”: {{names}}. Open them, then choose Finish import. If none of them is from this book, choose Write the rest.',
+            writeRest: 'Write the rest',
             noteCopied: 'These notes are the same scene: {{names}}. Keep one, delete the others, then choose Finish import.',
             bookNotSaved: 'the settings could not be saved',
             tooManyActsToFinish: 'This book has {{acts}}, and your timeline shows {{shown}}. Raise Act count in Settings, then choose Finish import.',

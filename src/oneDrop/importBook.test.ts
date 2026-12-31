@@ -28,7 +28,7 @@ function world(files: Record<string, string> = {}) {
     const folders = new Set(Object.keys(files).map(path => path.slice(0, path.lastIndexOf('/'))));
     const state = {
         saved: new Map<string, string>(), shown: [] as BookProfile[], file: [] as BookProfile[] | null, typed: new Map<string, string>(),
-        held: false, closed: false, shownActs: 3, trash: [] as string[], registering: false, writes: 0, stopAt: 0, cut: false, before: () => {},
+        held: false, closed: false, shownActs: 3, trash: [] as string[], registering: false, offline: new Set<string>(), writes: 0, stopAt: 0, cut: false, before: () => {},
     };
     const write = (): void => { state.writes++; if (state.writes === state.stopAt) throw new Error('disk full'); };
     const inside = (folder: string) => [...disk.keys()].filter(path => path.startsWith(`${folder}/`));
@@ -55,7 +55,11 @@ function world(files: Record<string, string> = {}) {
                 state.trash.push(path);
             }),
             trashEmptyFolder: step((path: string) => { if (inside(path).length === 0) folders.delete(path); }),
-            notesElsewhere: step((folder: string, ids: ReadonlySet<string>) => [...disk].filter(([path, text]) => !isPathInFolderScope(path, folder) && ids.has(sceneIdOnDisk(text) ?? '')).map(([path]) => path)),
+            notesElsewhere: step((folder: string, ids: ReadonlySet<string>) => {
+                const outside = [...disk].filter(([path]) => !isPathInFolderScope(path, folder));
+                const unread = outside.map(([path]) => path).filter(path => state.offline.has(path));
+                return { found: outside.filter(([path, text]) => !unread.includes(path) && ids.has(sceneIdOnDisk(text) ?? '')).map(([path]) => path), unread };
+            }),
         },
         saved: {
             bookIds: step(() => [...state.saved.keys()]),
@@ -231,14 +235,14 @@ describe('importing a book', () => {
             const text = kept.book.notes[at].content.slice(0, -8);
             kept.disk.set(kept.paths[at], text);
             const asked = await finishImport(kept.deps, kept.book);
-            expect(asked).toMatchObject({ kind: 'stopped', message: expect.stringContaining(kept.book.notes[at].fileName), short: [{ path: kept.paths[at], content: text }] });
+            expect(asked).toMatchObject({ kind: 'stopped', message: expect.stringContaining(kept.book.notes[at].fileName), goAhead: { allowed: { short: [{ path: kept.paths[at], content: text }] } } });
             expect([kept.state.saved.size, kept.state.shown.length, kept.disk.size]).toEqual([1, 0, 2]);
-            const short = asked.kind === 'stopped' ? asked.short ?? [] : [];
+            const allowed = asked.kind === 'stopped' ? asked.goAhead?.allowed : undefined;
             // The answer is about this text. Another cut asks again.
             kept.disk.set(kept.paths[at], text.slice(0, -1));
-            expect((await finishImport(kept.deps, kept.book, undefined, short)).kind).toBe('stopped');
+            expect((await finishImport(kept.deps, kept.book, undefined, allowed)).kind).toBe('stopped');
             kept.disk.set(kept.paths[at], text);
-            expect((await finishImport(kept.deps, kept.book, undefined, short)).kind).toBe('done');
+            expect((await finishImport(kept.deps, kept.book, undefined, allowed)).kind).toBe('done');
             expect(kept.disk.get(kept.paths[at])).toBe(text);
 
             const again = await stoppedAfter(2);
@@ -383,14 +387,14 @@ describe('importing a book', () => {
     it('asks about a second short note without asking about the first again', async () => {
         const { deps, disk, book, paths } = await stoppedAfter(2);
         const shorten = (at: number) => disk.set(paths[at], book.notes[at].content.slice(0, -8));
-        const shortOf = (outcome: ImportOutcome) => { if (outcome.kind !== 'stopped' || !outcome.short) throw new Error('not asked'); return outcome; };
+        const shortOf = (outcome: ImportOutcome) => { if (outcome.kind !== 'stopped' || !outcome.goAhead) throw new Error('not asked'); return { ...outcome, ...outcome.goAhead }; };
         shorten(0);
         const first = shortOf(await finishImport(deps, book));
         shorten(1);
-        const second = shortOf(await finishImport(deps, book, undefined, first.short));
+        const second = shortOf(await finishImport(deps, book, undefined, first.allowed));
         expect(second.message).toContain('02 Noon');
         expect(second.message).not.toContain('01 Dawn');
-        expect((await finishImport(deps, book, undefined, second.short)).kind).toBe('done');
+        expect((await finishImport(deps, book, undefined, second.allowed)).kind).toBe('done');
     });
 
     it('takes no copy that Sync made of a saved import for one', async () => {
@@ -428,7 +432,7 @@ describe('importing a book', () => {
             metadataCache: { getFileCache: () => null },
         };
         const deps = obsidianImportDeps({ ...elsewhere, app } as unknown as RadialTimelinePlugin); // SAFE: only these are read
-        expect(await deps.vault.notesElsewhere(FOLDER, new Set([sceneId]))).toEqual(['Harbor/01 Dawn.md']);
+        expect(await deps.vault.notesElsewhere(FOLDER, new Set([sceneId]))).toEqual({ found: ['Harbor/01 Dawn.md'], unread: ['Offline.md'] });
     });
 
     it('asks for notes that left the folder, and writes none of them twice', async () => {
@@ -439,6 +443,37 @@ describe('importing a book', () => {
         expect(disk.size).toBe(2);
         expect((await undoImport(deps, book)).kept).toEqual(['Harbor/01 Dawn.md', 'Harbor/02 Noon.md']);
         expect([disk.size, state.saved.size]).toEqual([2, 0]);
+    });
+
+    it('waits when a scene that is missing may be in a note that can’t be read, and writes it only when the author says so', async () => {
+        const { deps, disk, state, book, paths } = await stoppedAfter(2);
+        disk.set('Harbor/Dawn.md', `${disk.get(paths[0])}More.`);
+        disk.delete(paths[0]);
+        state.offline.add('Harbor/Dawn.md');
+        const asked = await finishImport(deps, book);
+        expect(asked).toMatchObject({ kind: 'stopped', message: expect.stringContaining('Harbor/Dawn.md'), goAhead: { label: 'Write the rest' } });
+        expect(disk.size).toBe(2);
+        // Back online, it is a moved scene like any other.
+        state.offline.clear();
+        expect(await finishImport(deps, book)).toMatchObject({ kind: 'stopped', message: expect.stringMatching(/outside.*Harbor/) });
+        state.offline.add('Harbor/Dawn.md');
+        disk.set('Later.md', 'x');
+        state.offline.add('Later.md');
+        const allowed = asked.kind === 'stopped' ? asked.goAhead?.allowed : undefined;
+        expect(await finishImport(deps, book, undefined, allowed)).toMatchObject({ kind: 'stopped', message: expect.stringContaining('Later.md') });
+        disk.delete('Later.md');
+        expect((await finishImport(deps, book, undefined, allowed)).kind).toBe('done');
+        expect(disk.size).toBe(4);
+    });
+
+    it('does not wait for a note it can’t read when no scene is missing, or when the import is new', async () => {
+        const made = await stoppedAfter(3);
+        made.disk.set('Old.md', 'x');
+        made.state.offline.add('Old.md');
+        expect((await finishImport(made.deps, made.book)).kind).toBe('done');
+        const fresh = world({ 'Notes/Old.md': 'x' });
+        fresh.state.offline.add('Notes/Old.md');
+        expect((await importBook(fresh.deps, plan())).kind).toBe('done');
     });
 
     it('leaves an import of another computer to that computer', async () => {

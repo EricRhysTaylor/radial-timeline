@@ -22,7 +22,7 @@
  * The vault and the saved book are passed in, so tests can stop at any step.
  */
 
-import { MarkdownView, type TFile } from 'obsidian';
+import { MarkdownView } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { isTitleCut, nameProblem, sceneNumberWidth, transferNoteName, transferNotePath } from '../communityShare/bookTransferPlan';
@@ -69,8 +69,8 @@ export interface ImportDeps {
         trashNote(path: string, content: string): Promise<void>;
         /** The folder, when nothing is left in it. */
         trashEmptyFolder(path: string): Promise<void>;
-        /** Notes outside the folder that carry one of these scene IDs. */
-        notesElsewhere(folder: string, sceneIds: ReadonlySet<string>): Promise<string[]>;
+        /** Notes outside the folder that carry one of these scene IDs, and the ones that can't be read to tell. */
+        notesElsewhere(folder: string, sceneIds: ReadonlySet<string>): Promise<{ found: string[]; unread: string[] }>;
     };
     /** The saved imports, one file for each book ID. A saved one never changes. */
     saved: {
@@ -96,16 +96,20 @@ export interface ImportDeps {
     isClosed(): boolean;
 }
 
+/** What the author said to go on with: notes as short as they are, and notes that can't be read. */
+export interface Allowed { short: readonly NoteOnDisk[]; unread: readonly string[] }
+const NOTHING_ALLOWED: Allowed = { short: [], unread: [] };
+
 export type ImportOutcome =
     | { kind: 'done'; plan: PlannedImport }
     /** Nothing was made, or nothing is left to do. */
     | { kind: 'refused'; message: string }
     /**
-     * Part of the book is in the vault. It can be finished or undone. `short` notes
-     * hold only the start of their scene: a write was cut off, or the author cut the
-     * end. Only the author knows which. The ones already kept are among them.
+     * Part of the book is in the vault. It can be finished or undone. With `goAhead`,
+     * the message is a question only the author can answer, and finishing with
+     * `allowed` is their yes. What they allowed before is in it.
      */
-    | { kind: 'stopped'; plan: PlannedImport; message: string; short?: NoteOnDisk[] };
+    | { kind: 'stopped'; plan: PlannedImport; message: string; goAhead?: { label: string; allowed: Allowed } };
 
 type Progress = (written: number, total: number) => void;
 
@@ -186,7 +190,7 @@ export async function importBook(deps: ImportDeps, plan: PlannedImport, onProgre
         return refused(t('ui.oneDrop.saveFailed', { reason: reasonOf(error) }));
     }
     let done = 0;
-    const outcome = await finishImport(deps, plan, (written, total) => { done = written; onProgress(written, total); });
+    const outcome = await writeBook(deps, plan, (written, total) => { done = written; onProgress(written, total); }, NOTHING_ALLOWED, true);
     // A folder that is gone after a note was written was renamed or moved, notes and all.
     if (outcome.kind !== 'stopped' || done > 0 || await deps.vault.exists(plan.folder)) return outcome;
     // Not even the folder was made, so there is nothing to finish.
@@ -194,11 +198,13 @@ export async function importBook(deps: ImportDeps, plan: PlannedImport, onProgre
     return refused(outcome.message);
 }
 
-/**
- * Write what is still missing of a book, and add it to Book Manager. A note that
- * is there is never touched. `keep`: short notes the author keeps as they are.
- */
-export async function finishImport(deps: ImportDeps, plan: PlannedImport, onProgress: Progress = () => undefined, keep: readonly NoteOnDisk[] = []): Promise<ImportOutcome> {
+/** Write what is still missing of a book that stopped partway. */
+export function finishImport(deps: ImportDeps, plan: PlannedImport, onProgress: Progress = () => undefined, allowed = NOTHING_ALLOWED): Promise<ImportOutcome> {
+    return writeBook(deps, plan, onProgress, allowed, false);
+}
+
+/** Write each note that is missing, and add the book to Book Manager. A note that is there is never touched. */
+async function writeBook(deps: ImportDeps, plan: PlannedImport, onProgress: Progress, allowed: Allowed, isNew: boolean): Promise<ImportOutcome> {
     const { vault } = deps;
     const stopped = (message: string): ImportOutcome => ({ kind: 'stopped', plan, message });
     const obstacle = async (): Promise<ImportOutcome | null> => {
@@ -213,14 +219,20 @@ export async function finishImport(deps: ImportDeps, plan: PlannedImport, onProg
         const copies = [...found.values()].find(notes => notes.length > 1);
         if (copies) return stopped(t('ui.oneDrop.noteCopied', { names: namesOf(copies.map(note => note.path)) }));
         const short = plan.notes.flatMap(({ sceneId, content }) => (found.get(sceneId) ?? []).filter(note => note.content !== content && content.startsWith(note.content))); // SAFE: a note that is not there is not short
-        const unasked = short.filter(note => !keep.some(kept => kept.path === note.path && kept.content === note.content));
-        return unasked.length > 0 ? { kind: 'stopped', plan, message: t('ui.oneDrop.shortNotes', { names: namesOf(unasked.map(note => note.path)) }), short } : null;
+        const unasked = short.filter(note => !allowed.short.some(kept => kept.path === note.path && kept.content === note.content));
+        return unasked.length > 0 ? { kind: 'stopped', plan, message: t('ui.oneDrop.shortNotes', { names: namesOf(unasked.map(note => note.path)) }), goAhead: { label: t('ui.oneDrop.keepShort'), allowed: { ...allowed, short } } } : null;
     };
 
     const before = await obstacle();
     if (before) return before;
-    const moved = await vault.notesElsewhere(plan.folder, idsOf(plan));
+    // Nobody can have moved a note that was never written.
+    const { found: moved, unread } = isNew ? { found: [], unread: [] } : await vault.notesElsewhere(plan.folder, idsOf(plan));
     if (moved.length > 0) return stopped(t('ui.oneDrop.notesMoved', { folder: plan.folder, names: nameList(moved) }));
+    const onDisk = await notesOnDisk(vault, plan);
+    // A missing scene may be in a note that is offline. Written again, there would be two.
+    if (onDisk.size < plan.notes.length && unread.some(path => !allowed.unread.includes(path))) {
+        return { kind: 'stopped', plan, message: t('ui.oneDrop.notesUnread', { folder: plan.folder, names: nameList(unread) }), goAhead: { label: t('ui.oneDrop.writeRest'), allowed: { ...allowed, unread } } };
+    }
     if (!await vault.exists(plan.folder)) {
         try {
             await vault.createFolder(plan.folder);
@@ -229,7 +241,6 @@ export async function finishImport(deps: ImportDeps, plan: PlannedImport, onProg
             return stopped(t('ui.oneDrop.folderFailed', { folder: plan.folder }));
         }
     }
-    const onDisk = await notesOnDisk(vault, plan);
     // The folder this import made is empty, or has one of its notes. Any other is the author's own.
     if (onDisk.size === 0 && !await vault.isEmptyFolder(plan.folder)) return stopped(t('ui.oneDrop.folderNotOurs', { folder: plan.folder }));
     const asked = question(onDisk);
@@ -287,7 +298,7 @@ export async function undoImport(deps: ImportDeps, plan: PlannedImport): Promise
         await vault.trashNote(notes[0].path, content);
     }
     const inFolder = [...(await notesOnDisk(vault, plan)).values()].flat().map(note => note.path);
-    const kept = new Set([...inFolder, ...await vault.notesElsewhere(plan.folder, idsOf(plan))]);
+    const kept = new Set([...inFolder, ...(await vault.notesElsewhere(plan.folder, idsOf(plan))).found]);
     for (const { fileName } of plan.notes) {
         const path = transferNotePath(plan.folder, fileName);
         if (await vault.exists(path)) kept.add(path);
@@ -371,15 +382,6 @@ export function obsidianImportDeps(plugin: RadialTimelinePlugin): ImportDeps {
         if (read.kind === 'absent') return [];
         return read.kind === 'loaded' ? (read.data as Partial<RadialTimelineSettings>).books ?? [] : null; // SAFE: only the books are read, and a file without them has none
     };
-    /** A file nobody can open says nothing about this book, so it must not hold the import. */
-    const unreadSceneId = async (file: TFile): Promise<string | undefined> => {
-        try {
-            return sceneIdOnDisk(await app.vault.read(file));
-        } catch (error) {
-            console.warn('One drop: a note could not be read while looking for moved scenes:', file.path, error);
-            return undefined;
-        }
-    };
     let isClosed = false;
     plugin.register(() => { isClosed = true; });
     return {
@@ -403,14 +405,20 @@ export function obsidianImportDeps(plugin: RadialTimelinePlugin): ImportDeps {
             },
             notesElsewhere: async (folder, sceneIds) => {
                 const found: string[] = [];
+                const unread: string[] = [];
                 for (const file of app.vault.getMarkdownFiles()) {
                     if (isPathInFolderScope(file.path, folder)) continue;
                     const cache = app.metadataCache.getFileCache(file);
-                    // Obsidian has not read a note that was moved while it was closed yet.
-                    const sceneId = cache ? readSceneId(cache.frontmatter) : await unreadSceneId(file);
-                    if (sceneId && sceneIds.has(sceneId)) found.push(file.path);
+                    try {
+                        // Obsidian has not read a note that was moved while it was closed yet.
+                        const sceneId = cache ? readSceneId(cache.frontmatter) : sceneIdOnDisk(await app.vault.read(file));
+                        if (sceneId && sceneIds.has(sceneId)) found.push(file.path);
+                    } catch (error) {
+                        console.warn('One drop: a note could not be read while looking for moved scenes:', file.path, error);
+                        unread.push(file.path);
+                    }
                 }
-                return found;
+                return { found, unread };
             },
         },
         saved: {

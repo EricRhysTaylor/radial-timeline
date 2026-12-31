@@ -13,7 +13,7 @@
  * See docs/engineering/plans/one-button-onboarding-local-llm-plan.md.
  */
 
-import { completeImportedScene } from '../timetable/sceneIntakeTemplate';
+import { importedSceneNote } from '../timetable/sceneIntakeTemplate';
 import { normalizePath, TFile, TFolder } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { getAIClient } from '../ai/runtime/aiClient';
@@ -27,6 +27,7 @@ import { getConfiguredActCount } from '../utils/acts';
 import { getOverlappingBook } from '../utils/books';
 import type { BookProfile } from '../types/settings';
 import { addBookToManager } from './addBook';
+import { takenInVault } from './newBookVault';
 import { t } from '../i18n';
 import {
   createObsidianMarkdownSource,
@@ -885,15 +886,8 @@ export class OnboardingService {
       const noteName = sanitizeFileName(`${String(index).padStart(2, '0')} ${proposal.title || 'Scene'}`); // SAFE: filenames must be non-empty; the index prefix still disambiguates an untitled scene
       const path = normalizePath(`${destFolder}/${noteName}.md`);
       try {
-        const file = await vault.create(path, proposal.body ? `\n${proposal.body}\n` : '\n');
-        await this.plugin.app.fileManager.processFrontMatter(file, (frontmatter) => {
-          const target = frontmatter as Record<string, unknown>;
-          for (const [key, value] of Object.entries(sceneFrontmatter)) {
-            target[key] = value;
-          }
-        });
+        await vault.create(path, importedSceneNote(sceneFrontmatter, proposal.body, this.plugin.settings));
         notesCreated += 1;
-        await vault.process(file, (content) => completeImportedScene(content, this.plugin.settings));
       } catch (error) {
         errors.push(`${noteName}: ${error instanceof Error ? error.message : String(error)}`);
       }
@@ -927,7 +921,7 @@ export class OnboardingService {
 
   /** True when the import's destination folder is already taken. */
   destinationExists(book: BookProfile): boolean {
-    return this.plugin.app.vault.getAbstractFileByPath(this.destinationFor(book)) !== null;
+    return takenInVault(this.plugin.app, this.destinationFor(book));
   }
 
   private failed(scene: ManuscriptScene, title: string, error: string): SceneProposal {

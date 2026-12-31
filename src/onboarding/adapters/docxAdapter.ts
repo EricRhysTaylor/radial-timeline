@@ -17,8 +17,8 @@
  */
 
 import { unzipSync, strFromU8 } from 'fflate';
-import type { ManuscriptModel, ManuscriptScene } from './manuscriptModel';
-import { detectDivisions } from './singleFileAdapter';
+import type { ManuscriptModel } from './manuscriptModel';
+import { detectDivisions, divisionsToModel } from './singleFileAdapter';
 
 /** Thrown when the given bytes are not a readable .docx (bad ZIP / missing document.xml). */
 export class DocxParseError extends Error {
@@ -146,18 +146,5 @@ export function extractDocxText(data: ArrayBuffer | Uint8Array): string {
  * on a corrupt or non-docx buffer.
  */
 export function ingestDocxFile(fileName: string, data: ArrayBuffer | Uint8Array): ManuscriptModel {
-  const text = extractDocxText(data);
-  const divisions = detectDivisions(text);
-  const scenes: ManuscriptScene[] = divisions.map((division, index) => ({
-    title: division.title,
-    rawText: division.body,
-    knownMetadata: {},
-    knownSynopsis: null,
-    sourceRef: `${fileName}#${index + 1}`,
-  }));
-  return {
-    sourceKind: 'docx',
-    chapters: [{ title: null, scenes }],
-    customFields: [],
-  };
+  return divisionsToModel('docx', fileName, detectDivisions(extractDocxText(data)));
 }

@@ -33,17 +33,16 @@
  * run at any step. `obsidianBookTransferDeps` wires the real ones.
  */
 
-import { normalizePath, type App } from 'obsidian';
+import { normalizePath } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { addBookToManager } from '../onboarding/addBook';
+import { newBookVault, sceneIdOnDisk, type NewBookVault } from '../onboarding/newBookVault';
 import type { CommunityBookTransferRecord } from '../types/settings';
 import { getConfiguredActCount } from '../utils/acts';
 import { createBookId, getOverlappingBook } from '../utils/books';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { frontmatterValues, readFrontmatterText } from '../utils/frontmatterText';
-import { isPathInFolderScope } from '../utils/pathScope';
-import { readSceneId } from '../utils/sceneIds';
 import type { BookTransferDone, BookTransferState, TransferDraftWritten } from './bookTransferDocument';
 import { transferNotePath, type PlannedSceneNote } from './bookTransferPlan';
 import {
@@ -57,23 +56,6 @@ import {
 } from './communityShareClient';
 import { COMMUNITY_BOOK_TRANSFER_SCHEMA_VERSION, bookTransferFor, normalizeCommunityShareSettings } from './communityShareSettings';
 
-export interface BookTransferVault {
-    /**
-     * Anything at this path in the vault or on disk, under any spelling a file
-     * system that ignores case, or Windows, treats as the same.
-     */
-    exists(path: string): Promise<boolean>;
-    /** A folder at exactly this path with nothing in it. */
-    isEmptyFolder(path: string): Promise<boolean>;
-    createFolder(path: string): Promise<void>;
-    /** A new note. Fails when something is already at the path. */
-    create(path: string, content: string): Promise<void>;
-    /** A note's text as it is on disk. */
-    read(path: string): Promise<string>;
-    /** Every Markdown note in the folder and the folders inside it. */
-    notesIn(folder: string): Promise<string[]>;
-}
-
 export interface BookTransferServer {
     done(transferId: string, done: { pluginBookKey: string; sceneIds: string[]; drafts: readonly TransferDraftWritten[] }): Promise<BookTransferDone>;
     state(transferId: string): Promise<BookTransferState>;
@@ -86,7 +68,7 @@ export interface BookTransferStore {
 }
 
 export interface BookTransferDeps {
-    vault: BookTransferVault;
+    vault: NewBookVault;
     server: BookTransferServer;
     store: BookTransferStore;
     /**
@@ -135,16 +117,6 @@ export type BookTransferOutcome =
     | { kind: 'stopped'; message: string; folderGone?: boolean };
 
 const fileName = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
-
-/** The scene id a note on disk carries, or undefined when it has none or its YAML cannot be read. */
-function sceneIdOnDisk(content: string): string | undefined {
-    try {
-        const text = readFrontmatterText(content);
-        return text ? readSceneId(frontmatterValues(text)) : undefined;
-    } catch { // SAFE: YAML that cannot be read counts as no scene id, as this function documents
-        return undefined;
-    }
-}
 
 /** A refusal Community sent with its own sentence, shown as it stands. */
 function refusalSentence(error: unknown): string | null {
@@ -372,7 +344,7 @@ async function writeNotes(
  * before the record could say so).
  */
 async function recordedNotesOnDisk(
-    vault: BookTransferVault,
+    vault: NewBookVault,
     record: CommunityBookTransferRecord,
     planned: readonly PlannedSceneNote[] | undefined
 ): Promise<{ ours: boolean; missing: string | null }> {
@@ -393,7 +365,7 @@ async function recordedNotesOnDisk(
     return { ours: present > 0, missing };
 }
 
-async function holdsPlannedNote(vault: BookTransferVault, folder: string, planned: readonly PlannedSceneNote[] | undefined): Promise<boolean> {
+async function holdsPlannedNote(vault: NewBookVault, folder: string, planned: readonly PlannedSceneNote[] | undefined): Promise<boolean> {
     if (!await vault.exists(folder)) return false;
     if (await vault.isEmptyFolder(folder)) return true;
     for (const note of planned ?? []) { // SAFE: without the plan, only an empty folder is known to be this run's
@@ -409,7 +381,7 @@ async function holdsPlannedNote(vault: BookTransferVault, folder: string, planne
 }
 
 /** Every scene's note, read from disk: present and carrying its own id. */
-async function checkNotes(vault: BookTransferVault, record: CommunityBookTransferRecord, notes: readonly PlannedSceneNote[]): Promise<string | null> {
+async function checkNotes(vault: NewBookVault, record: CommunityBookTransferRecord, notes: readonly PlannedSceneNote[]): Promise<string | null> {
     for (const note of notes) {
         const path = record.notes[note.sceneId];
         let content: string | null = null;
@@ -428,7 +400,7 @@ async function checkNotes(vault: BookTransferVault, record: CommunityBookTransfe
 }
 
 /** Two notes in the record's folder holding one of the book's scene ids, said in the author's words, or null. */
-async function duplicateSceneId(vault: BookTransferVault, record: CommunityBookTransferRecord): Promise<string | null> {
+async function duplicateSceneId(vault: NewBookVault, record: CommunityBookTransferRecord): Promise<string | null> {
     const wanted = new Set(Object.keys(record.notes));
     const seen = new Set<string>();
     for (const path of await vault.notesIn(record.folder)) {
@@ -545,39 +517,6 @@ export async function settleUnreadableTransfer(
 
 // ── Obsidian ────────────────────────────────────────────────────────────────
 
-/**
- * Anything in the vault at this path, compared without case: on a file system
- * that ignores case, "the lighthouse" and "The Lighthouse" are one folder.
- */
-export function takenInVault(app: App, path: string): boolean {
-    const wanted = normalizePath(path).toLowerCase();
-    return app.vault.getAllLoadedFiles().some(file => file.path.toLowerCase() === wanted);
-}
-
-/**
- * The writer's check before it makes a folder or a note: the vault's list, and
- * then the disk itself, which also answers for a file Obsidian has not listed
- * and for a name Windows would spell another way.
- */
-async function takenOnDisk(app: App, path: string): Promise<boolean> {
-    return takenInVault(app, path) || await app.vault.adapter.exists(normalizePath(path)); // SAFE: the Vault API answers only for files Obsidian has listed; this asks the disk so nothing unlisted is written over
-}
-
-/** A folder Obsidian lists at exactly this path, empty both there and on disk. */
-async function emptyFolderAt(app: App, path: string): Promise<boolean> {
-    const folder = app.vault.getFolderByPath(normalizePath(path));
-    if (!folder || folder.children.length > 0) return false;
-    const listed = await app.vault.adapter.list(folder.path); // SAFE: read-only; a folder is taken as the run's own only when the disk, not just Obsidian's list, holds nothing in it
-    return listed.files.length === 0 && listed.folders.length === 0;
-}
-
-/** A note's text read from disk, not from Obsidian's cache. */
-async function readNote(app: App, path: string): Promise<string> {
-    const file = app.vault.getFileByPath(normalizePath(path));
-    if (!file) throw new Error(`No note at ${path}`);
-    return app.vault.read(file);
-}
-
 /** The plugin's record of one transfer, saved with the plugin's data. */
 function transferStore(plugin: RadialTimelinePlugin): BookTransferStore {
     const save = async (transferId: string, record: CommunityBookTransferRecord | null): Promise<void> => {
@@ -602,9 +541,10 @@ function transferStore(plugin: RadialTimelinePlugin): BookTransferStore {
  */
 async function actCountFromNotes(plugin: RadialTimelinePlugin, record: CommunityBookTransferRecord): Promise<number> {
     const mappings = getActiveFrontmatterMappings(plugin.settings);
+    const vault = newBookVault(plugin.app);
     let acts = getConfiguredActCount(plugin.settings, undefined);
     for (const path of Object.values(record.notes)) {
-        const text = readFrontmatterText(await readNote(plugin.app, path));
+        const text = readFrontmatterText(await vault.read(path));
         const act = text ? Number(normalizeFrontmatterKeys(frontmatterValues(text), mappings).Act) : NaN;
         if (Number.isSafeInteger(act)) acts = Math.max(acts, act);
     }
@@ -622,16 +562,7 @@ async function registerTransferredBook(plugin: RadialTimelinePlugin, record: Com
 export function obsidianBookTransferDeps(plugin: RadialTimelinePlugin): BookTransferDeps {
     const { app } = plugin;
     return {
-        vault: {
-            exists: path => takenOnDisk(app, path),
-            isEmptyFolder: path => emptyFolderAt(app, path),
-            createFolder: async path => { await app.vault.createFolder(path); },
-            create: async (path, content) => { await app.vault.create(path, content); },
-            read: path => readNote(app, path),
-            notesIn: async folder => app.vault.getMarkdownFiles()
-                .filter(file => isPathInFolderScope(file.path, folder))
-                .map(file => file.path),
-        },
+        vault: newBookVault(app),
         server: {
             done: (transferId, done) => finishBookTransfer(plugin, transferId, done),
             state: transferId => fetchBookTransferState(plugin, transferId),

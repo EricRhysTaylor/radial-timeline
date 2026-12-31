@@ -25,8 +25,17 @@ class TextSketchCaptureModal extends ErtModal {
         const actRow = this.contentEl.createDiv({ cls: 'setting-item' });
         actRow.createDiv({ cls: 'setting-item-name', text: t('ui.canvasSketch.act') });
         const actSelect = new DropdownComponent(actRow.createDiv({ cls: 'setting-item-control' }));
-        actSelect.addOption('', t('ui.canvasSketch.noAct'));
-        for (let n = 1; n <= getConfiguredActCount(this.plugin.settings); n++) actSelect.addOption(String(n), t('ui.canvasSketch.actNumber', { act: n }));
+        // The chosen book's acts. An act it doesn't have goes back to No act.
+        const fillActs = (): void => {
+            const chosen = actSelect.getValue();
+            const acts = getConfiguredActCount(this.plugin.settings, bookSelect.getValue());
+            actSelect.selectEl.empty();
+            actSelect.addOption('', t('ui.canvasSketch.noAct'));
+            for (let n = 1; n <= acts; n++) actSelect.addOption(String(n), t('ui.canvasSketch.actNumber', { act: n }));
+            actSelect.setValue(Number(chosen) <= acts ? chosen : '');
+        };
+        fillActs();
+        bookSelect.onChange(fillActs);
         this.contentEl.createDiv({ cls: 'setting-item-name', text: t('ui.timetable.captureSketchName') });
         const title = this.contentEl.createEl('input', { type: 'text', value: safeTitle(this.text.split(/\r?\n/)[0]).slice(0, 100) });
         setAccessibleLabel(title, t('ui.timetable.captureSketchName'));

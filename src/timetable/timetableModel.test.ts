@@ -116,6 +116,7 @@ describe('buildRingLayout', () => {
         const layout = buildRingLayout(
             ['Main Plot', 'Backdrop', 'Entiat Chelan Arc'],
             new Map(),
+            DEFAULT_SETTINGS.subplotColors,
             [row('Idea', { Class: 'Sketch', Subplot: ['Zed Arc', 'Main Plot'] })]
         );
         expect(layout.order).toEqual(['Main Plot', 'Entiat Chelan Arc', 'Zed Arc']);
@@ -125,7 +126,7 @@ describe('buildRingLayout', () => {
         expect(layout.offWheel.has('Main Plot')).toBe(false);
     });
     it('paints a ring with its own color, and the next rings take the palette slots in order', () => {
-        const layout = buildRingLayout(['Main Plot', 'Romance', 'Family'], new Map([['Romance', '#e93147']]), []);
+        const layout = buildRingLayout(['Main Plot', 'Romance', 'Family'], new Map([['Romance', '#e93147']]), DEFAULT_SETTINGS.subplotColors, []);
         expect(layout.colors.get('Romance')).toEqual({ kind: 'own', color: '#e93147' });
         expect(layout.colors.get('Family')).toEqual({ kind: 'slot', slot: 1 });
         expect(ringColorCss(layout, 'Romance')).toBe('#e93147');

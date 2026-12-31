@@ -3,10 +3,11 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { renderSubplotLabels } from './SubplotLabels';
 import { assignSubplotColors, subplotColorCss } from '../utils/subplotColors';
+import { DEFAULT_SETTINGS } from '../../settings/defaults';
 
 function render(masterSubplotOrder: string[], own: Map<string, string> = new Map()): string {
     const NUM_RINGS = masterSubplotOrder.length;
-    const colors = assignSubplotColors(masterSubplotOrder.filter(name => name !== 'Backdrop'), own);
+    const colors = assignSubplotColors(masterSubplotOrder.filter(name => name !== 'Backdrop'), own, DEFAULT_SETTINGS.subplotColors);
     return renderSubplotLabels({
         NUM_RINGS,
         ringStartRadii: Array.from({ length: NUM_RINGS }, (_, i) => 100 + i * 40),

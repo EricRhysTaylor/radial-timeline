@@ -28,7 +28,7 @@ import {
     planBookTransfer,
     sceneBlocksToMarkdown,
     suggestTransferFolder,
-    transferActCounts,
+    transferActCount,
     transferNoteName,
     transferSubplotCount,
     transferNotePath,
@@ -566,11 +566,10 @@ describe('the folder', () => {
 });
 
 describe('acts', () => {
-    it('writes a book whose acts fit the vault, and holds one that needs more acts than the vault has', () => {
-        const document = book([scene({ id: 'scn_0a1b2c3d', order: 1, act: 4 })], 4);
-        expect(transferActCounts(document, { actCount: 3 })).toEqual({ book: 4, vault: 3, blocked: true });
-        expect(transferActCounts(document, { actCount: 4 })).toEqual({ book: 4, vault: 4, blocked: false });
-        expect(transferActCounts(book([scene({ id: 'scn_0a1b2c3d', order: 1, act: 1 })], 3), { actCount: 5 })).toEqual({ book: 3, vault: 5, blocked: false });
+    it('gives the new book the acts it has on Community, and enough for every scene', () => {
+        expect(transferActCount(book([scene({ id: 'scn_0a1b2c3d', order: 1, act: 4 })], 4))).toBe(4);
+        expect(transferActCount(book([scene({ id: 'scn_0a1b2c3d', order: 1, act: 6 })], 4))).toBe(6);
+        expect(transferActCount(book([scene({ id: 'scn_0a1b2c3d', order: 1, act: 1 })], 1))).toBe(3);
     });
 });
 

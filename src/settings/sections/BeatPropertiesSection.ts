@@ -24,7 +24,10 @@ import { BLANK_LIBRARY_ITEM_ID, getBeatLibraryItems, getSavedBeatLibraryItems } 
 import { activateLoadedBeatTab, ensureBeatWorkspaceState, ensureMaterializedBeatWorkspaceState, getActiveLoadedBeatTab, getActiveLoadedBeatTabId, getLoadedBeatTabs, getMaterializedBeatTabs, isBeatLibraryItemLoaded, linkBeatTabToSavedSystem, loadBeatTabFromLibraryItem, materializeBeatTab, unloadBeatTab, updateLoadedBeatTab } from '../../storyBeats/workspaceState';
 import type { HoverMetadataField, SavedBeatSystem } from '../../types/settings';
 import { ERT_CLASSES, ERT_DATA } from '../../ui/classes';
-import { clampActNumber, parseActLabels, resolveActLabel } from '../../utils/acts';
+import { clampActNumber, getConfiguredActCount, parseActLabels, resolveActLabel } from '../../utils/acts';
+import { bookSetup, changeBookSetup } from '../../utils/bookSetup';
+import { getActiveBook } from '../../utils/books';
+import { renderBookSetupRow } from './bookSetupRow';
 import { DEFAULT_CUSTOM_BEAT_SYSTEM_ID, getCustomBeatConfigKey, replaceSavedBeatSystem, resolveSelectedBeatModelFromSettings, } from '../../utils/beatSystemState';
 import { generateBeatGuid, hasBeatReadableText, normalizeBeatFieldKeyInput, normalizeBeatFieldListValueInput, normalizeBeatFieldValueInput, normalizeBeatNameInput, normalizeBeatSetNameInput, toBeatModelMatchKey, } from '../../utils/beatsInputNormalize';
 import { parseDescriptionParts } from '../../utils/descriptionParser';
@@ -97,11 +100,14 @@ export function renderBeatPropertiesSection(params: {
     addWikiLink(actsHeading, 'Settings-Core#acts');
     applyErtHeaderLayout(actsHeading);
 
-    const getActCount = () => Math.max(3, plugin.settings.actCount ?? 3);
+    // Each book has its own acts. The section is drawn again when the active book changes.
+    const actsBook = getActiveBook(plugin.settings);
+    const updateActsBookRow = renderBookSetupRow(actsStack, plugin, actsBook, 'acts');
+    const getActCount = () => getConfiguredActCount(plugin.settings, actsBook?.id);
 
     const getActPreviewLabels = () => {
         const count = getActCount();
-        const labels = parseActLabels(plugin.settings, count);
+        const labels = parseActLabels(plugin.settings, actsBook?.id);
         return Array.from({ length: count }, (_, idx) => resolveActLabel(idx, labels));
     };
 
@@ -663,10 +669,11 @@ export function renderBeatPropertiesSection(params: {
             text.onChange(async (value) => {
                 const parsed = parseInt(value, 10);
                 const next = Number.isFinite(parsed) ? Math.max(3, parsed) : 3;
-                plugin.settings.actCount = next;
+                changeBookSetup(plugin.settings, actsBook?.id, { actCount: next });
                 await plugin.saveSettings();
                 plugin.onSettingChanged(IMPACT_FULL); // Tier 3: act count affects timeline beat grouping
                 updateActPreview();
+                updateActsBookRow();
                 // Immediately refresh Custom beat editor so act columns update
                 refreshCustomBeatList?.();
             });
@@ -677,13 +684,14 @@ export function renderBeatPropertiesSection(params: {
         .setDesc(t('settings.beats.actLabels.desc'))
         .addText(text => {
             text.setPlaceholder(t('settings.beats.actLabels.placeholder'));
-            text.setValue(plugin.settings.actLabelsRaw ?? '');
+            text.setValue(bookSetup(plugin.settings, actsBook?.id).actLabelsRaw);
             text.inputEl.addClass('ert-input--xl');
             text.onChange(async (value) => {
-                plugin.settings.actLabelsRaw = value;
+                changeBookSetup(plugin.settings, actsBook?.id, { actLabelsRaw: value });
                 await plugin.saveSettings();
                 plugin.onSettingChanged(IMPACT_FULL); // Tier 3: act labels affect timeline display
                 updateActPreview();
+                updateActsBookRow();
             });
         });
     actLabelsSetting.settingEl.addClass('ert-setting-full-width-input');
@@ -1022,7 +1030,7 @@ export function renderBeatPropertiesSection(params: {
         };
 
         const buildActLabels = (count: number, ranges?: Map<number, ActRange>): string[] => {
-            const labels = parseActLabels(plugin.settings, count);
+            const labels = parseActLabels(plugin.settings, actsBook?.id);
             return Array.from({ length: count }, (_, idx) => {
                 const baseLabel = resolveActLabel(idx, labels);
                 const range = ranges?.get(idx + 1);
@@ -1579,7 +1587,7 @@ export function renderBeatPropertiesSection(params: {
         const isActiveInManuscript = !!structuralStatus && structuralStatus.summary.matchedCount > 0;
         if (isActiveInManuscript) {
             const maxActs = getActCount();
-            const actLabels = parseActLabels(plugin.settings, maxActs);
+            const actLabels = parseActLabels(plugin.settings, actsBook?.id);
             const grouped = new Map<number, ActGridColumn>();
             structuralStatus.beats.forEach((beat) => {
                 const actNumber = getPreviewPlacementActNumber(beat, maxActs);

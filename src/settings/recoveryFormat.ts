@@ -9,7 +9,7 @@ const portable = [
     'storyMapProvenance', 'storyImageStrategy', 'storyImageChoices', 'storyCardImages', 'storyImageFocus',
     'inquirySources', 'inquiryProjectTarget', 'inquiryPromptConfig', 'inquiryQuestionSets',
     'inquiryCorpusThresholds', 'inquiryActionNotesAutoPopulate', 'briefingTheme',
-    'actCount', 'actLabelsRaw', 'publishStageColors', 'subplotColors', 'workingPatternId', 'customWorkingPatterns',
+    'bookSetups', 'actCount', 'actLabelsRaw', 'publishStageColors', 'subplotColors', 'workingPatternId', 'customWorkingPatterns',
     'stageTargetDates', 'showCompletionEstimate', 'completionEstimateWindowDays', 'enableZeroDraftMode',
     'enableSceneTitleAutoExpand', 'sceneOpenDestination', 'showSceneTimeCueBar', 'sceneTimeShows',
     'pulseHeatmap', 'showChapterMarkers', 'showRecentMovesOverlay', 'enableManuscriptRippleRename', 'showFullTripletAnalysis',

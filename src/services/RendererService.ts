@@ -1,3 +1,4 @@
+import { timelineSetup } from '../utils/bookSetup';
 import { isCompleteStatus } from '../progress/progressSnapshot';
 /*
  * Renderer Service
@@ -287,7 +288,7 @@ export class RendererService {
         const spokesHtml = renderGossamerMonthSpokes({
             innerRadius,
             outerRadius,
-            numActs: this.plugin.settings?.actCount ?? 3
+            numActs: timelineSetup(this.plugin.settings).actCount
         });
         const layerHtml = renderGossamerLayer(
             svg.ownerDocument, skipDeletedBeats(scenes, view.plugin.settings), view.plugin,

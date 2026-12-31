@@ -1,20 +1,23 @@
-import type { RadialTimelineSettings, TimelineItem } from '../types';
+import type { TimelineItem } from '../types';
 import { t } from '../i18n';
+import { bookSetup, type BookSetupSettings } from './bookSetup';
+import { getBookIdForPath } from './books';
 
-const MIN_ACTS = 3;
-
-export function getConfiguredActCount(settings?: Pick<RadialTimelineSettings, 'actCount'>): number {
-    const raw = settings?.actCount;
-    if (typeof raw === 'number' && Number.isFinite(raw)) {
-        return Math.max(MIN_ACTS, Math.floor(raw));
-    }
-    return MIN_ACTS;
+/** A book's Act count. `undefined` is a note outside every book: it takes the active book's. */
+export function getConfiguredActCount(settings: BookSetupSettings, bookId: string | undefined): number {
+    return bookSetup(settings, bookId).actCount;
 }
 
-export function parseActLabels(settings: RadialTimelineSettings | undefined, actCount: number): string[] {
-    const raw = settings?.actLabelsRaw ?? '';
-    if (!raw.trim()) return [];
-    return raw
+/** The Act count for the scenes of a folder: its book's. */
+export function actCountForPath(settings: BookSetupSettings, path: string): number {
+    return getConfiguredActCount(settings, getBookIdForPath(settings.books, path));
+}
+
+/** A book's act labels, one for each act it names. */
+export function parseActLabels(settings: BookSetupSettings, bookId: string | undefined): string[] {
+    const { actCount, actLabelsRaw } = bookSetup(settings, bookId);
+    if (!actLabelsRaw.trim()) return [];
+    return actLabelsRaw
         .split(',')
         .map(label => label.trim())
         .slice(0, actCount);
@@ -34,6 +37,12 @@ export function timelineItemAct(item: Pick<TimelineItem, 'act' | 'actNumber'>): 
     if (Number.isFinite(fromActNumber) && fromActNumber > 0) return fromActNumber;
     const fromAct = Number(item.act);
     return Number.isFinite(fromAct) && fromAct > 0 ? fromAct : 1;
+}
+
+/** The name of an act in a list that can span several books: their shared label, or its number when their labels differ. */
+export function actLabelAcross(settings: BookSetupSettings, bookIds: ReadonlyArray<string | undefined>, act: number): string {
+    const names = new Set(bookIds.map(id => resolveActLabel(act - 1, parseActLabels(settings, id))));
+    return names.size === 1 ? [...names][0] : resolveActLabel(act - 1, []);
 }
 
 export function clampActNumber(actNumber: number | undefined, actCount: number): number {

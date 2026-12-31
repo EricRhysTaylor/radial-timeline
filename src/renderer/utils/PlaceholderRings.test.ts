@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TimelineItem } from '../../types';
 import { computeCacheableValues } from './Precompute';
 import { createSearchState } from '../../services/searchState';
+import { DEFAULT_SETTINGS } from '../../settings/defaults';
 import { MIN_TIMELINE_RINGS, placeholderRingCount } from '../modules/ModeRenderingHelpers';
 import { placeholderRingGeometry, renderPlaceholderRings } from '../components/PlaceholderRings';
 import { INNER_RADIUS, SUBPLOT_OUTER_RADIUS_STANDARD } from '../layout/LayoutConstants';
@@ -32,7 +33,7 @@ function book(subplots: string[]): TimelineItem[] {
 function rings(mode: string, scenes: TimelineItem[], settings: Record<string, unknown> = {}) {
     const plugin = makePlugin();
     Object.assign(plugin.settings, settings);
-    const values = computeCacheableValues(plugin as never, scenes, { viewMode: mode, ownSubplotColors: new Map() });
+    const values = computeCacheableValues(plugin as never, scenes, { viewMode: mode, ownSubplotColors: new Map(), palette: DEFAULT_SETTINGS.subplotColors });
     return { real: values.masterSubplotOrder.length, placeholders: values.placeholderRings.length, values };
 }
 

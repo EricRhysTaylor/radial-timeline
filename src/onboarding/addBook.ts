@@ -8,18 +8,22 @@ import { DEFAULT_MARKER_FOLDER } from '../markers/markerFolder';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import type { BookProfile } from '../types/settings';
-import { createBookId, getOverlappingBook, normalizeBookProfile } from '../utils/books';
+import { createBookId, getActiveBook, getOverlappingBook, normalizeBookProfile } from '../utils/books';
+import { changeBookSetup, syncBookSetups } from '../utils/bookSetup';
 import { thisComputerZoneName } from '../utils/timeZones';
 
 /**
  * Add a book for a folder and make it the timeline's book: how an import's new
  * folder, a folder that is already a Radial Timeline book, or a book made from
  * Community joins Book Manager. A caller that has already told Community the
- * book's id passes that `id`; every other book gets a new one.
+ * book's id passes that `id`; every other book gets a new one. `actCount` is the
+ * new book's own; without it the book starts with the active book's, as its act
+ * labels and ring colors do.
  */
 export async function addBookToManager(
     plugin: RadialTimelinePlugin,
-    fields: Pick<BookProfile, 'title' | 'sourceFolder'> & Partial<Pick<BookProfile, 'id' | 'homeTimeZone'>>
+    fields: Pick<BookProfile, 'title' | 'sourceFolder'> & Partial<Pick<BookProfile, 'id' | 'homeTimeZone'>>,
+    actCount?: number
 ): Promise<BookProfile> {
     const inside = getOverlappingBook(plugin.settings.books, fields.sourceFolder);
     if (inside) throw new Error(t('ui.onboardingModal.containsRegisteredBook', { title: inside.title }));
@@ -28,7 +32,12 @@ export async function addBookToManager(
     // times sync on the clock they went up on.
     const homeTimeZone = fields.homeTimeZone ?? (fields.id ? undefined : thisComputerZoneName()); // SAFE: only an import names both the id and the zone
     const newBook = normalizeBookProfile({ ...fields, markerFolder: DEFAULT_MARKER_FOLDER, id: fields.id ?? createBookId(), homeTimeZone }); // SAFE: only a book Community already knows by id brings its own
+    const activeBefore = getActiveBook(plugin.settings)?.id;
     plugin.settings.books = [...(plugin.settings.books ?? []), newBook]; // SAFE: the first book seeds an empty list
+    if (actCount !== undefined) {
+        syncBookSetups(plugin.settings, activeBefore);
+        changeBookSetup(plugin.settings, newBook.id, { actCount });
+    }
     await plugin.persistBookSettings();
     await plugin.setActiveBookId(newBook.id);
     return newBook;

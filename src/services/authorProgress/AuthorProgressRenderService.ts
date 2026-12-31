@@ -1,3 +1,4 @@
+import { bookSetup } from '../../utils/bookSetup';
 import { fnv1a32Hex } from '../../utils/hash';
 import { App } from 'obsidian';
 import { t } from '../../i18n';
@@ -189,7 +190,7 @@ export class AuthorProgressRenderService {
             stageColors: this.plugin.settings.publishStageColors,
             workingPatternId: this.plugin.settings.workingPatternId,
             customWorkingPatterns: this.plugin.settings.customWorkingPatterns,
-            actCount: this.plugin.settings.actCount || undefined,
+            actCount: bookSetup(this.plugin.settings, report.targetBookId).actCount,
             ...renderStyle,
             publishStageLabel: progressState.displayStage,
             showRtAttribution,

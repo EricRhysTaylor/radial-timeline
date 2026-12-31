@@ -8,7 +8,6 @@ const destinations = {
     calendar: ['core', 'planetary'],
     beats: ['core', 'beats-story'],
     books: ['core', 'general'],
-    acts: ['core', 'beats-acts'],
     colors: ['core', 'colors-subplot'],
     tools: ['publishing', TOOL_PATHS_SECTION],
     ai: ['ai', 'ai'],

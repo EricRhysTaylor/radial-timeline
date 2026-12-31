@@ -149,8 +149,10 @@ The `Beat Model` value must match the system name in settings for the note to be
 <a name="acts"></a>
 ## Acts
 
-Configure the high-level structure of your narrative ring.
+Set how many acts each book has and what they are called. Each book keeps its own.
 
+*   **For (your book)**: Names the book these settings change, the one open on the timeline. To change another book, switch to it in the timeline's title bar.
+*   **Use in all books**: Gives every book this book's act count and act labels. If a book has scenes in a later act, they show in its last act. The button shows when your books differ.
 *   **Act count**: Sets the number of acts (minimum 3). This divides the Progress, Narrative, and Gossamer rings.
 *   **Act labels**: Optional custom names for your acts.
 *   **Show act labels**: Toggle to hide labels and show only act numbers.
@@ -267,7 +269,9 @@ The stage and subplot palettes keep each swatch, field, and reset arrow together
 
 ## Subplot Ring Colors
 
-To change a ring, find its subplot name or ring number and [type a color name or hex code](#color-names-and-hex-codes) beside the swatch.
+To change a ring, find its subplot name or ring number and [type a color name or hex code](#color-names-and-hex-codes) beside the swatch. Each book keeps its own 16 ring colors.
 
+*   **For (your book)**: Names the book these colors belong to, the one open on the timeline.
+*   **Use in all books**: Gives every book this book's ring colors. The button shows when your books differ.
 *   **Subplot ring colors**: Customize the 16-color palette used for subplot rings. Each swatch is named for the subplot that wears it now. Rings take palette colors in ring order, outermost first, and Main Plot always wears the first. A palette color that another subplot wears as its own color goes to no other ring, so no two subplots share a color while the palette has colors left.
 *   **Subplots with their own color**: A subplot created from a Canvas card color keeps that color wherever Radial Timeline shows it: the timeline rings, the subplot key, the Timetable, Panels, Outline and Canvas cards. It takes no palette color, so the next ring takes the one it would have worn. These subplots are listed under the palette for the active book. Change a color there, or reset it to return that subplot to its ring’s palette color. To rename a subplot and keep its color, use the [Subplot manager](Commands#manage-subplots): its color and the Canvas cards given it follow the new name. A name changed by hand in your scenes’ properties is a new subplot to Radial Timeline, which takes a palette color; the old name’s color stays listed here, holding nothing, until you reset it. The color is saved with the book in Radial Timeline’s settings, never in your scenes’ properties. See [Bring ideas from Canvas](Timetable#bring-ideas-from-canvas).

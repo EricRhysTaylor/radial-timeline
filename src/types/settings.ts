@@ -574,6 +574,31 @@ export interface OwnSubplotColorsRecord {
     colors: Record<string, string>;
 }
 
+/** What each book sets for its own timeline (see utils/bookSetup). */
+export interface BookSetup {
+    actCount: number;
+    /** The act labels as typed, separated by commas. */
+    actLabelsRaw: string;
+    /** The 16 subplot ring colors, in ring order. */
+    subplotColors: string[];
+}
+
+/** Each book's setup, by book id. */
+export interface BookSetupsRecord {
+    schemaVersion: 1;
+    books: Record<string, BookSetup>;
+    /** Those of removed books: a book can come back. */
+    removed?: Record<string, BookSetup>;
+    /** Only while there is no book: what the next one starts with. */
+    next?: BookSetup;
+    /** What `next` was when the last book went. A difference is what the author changed since. */
+    nextWas?: BookSetup;
+    /** What a book started with that was added while there was none. A part that is still so follows a change made in an older version. */
+    started?: Record<string, BookSetup>;
+    /** The shared acts and colors as they were at the last save. A difference means an older version changed them since. */
+    shared?: BookSetup;
+}
+
 /**
  * A persisted record stamped with a schema version newer than this build
  * reads. It is kept exactly as found, so a newer Radial Timeline still has it
@@ -1286,6 +1311,8 @@ export interface CommunityBookTransferRecord {
     /** The folder this run creates. Every note is written inside it and nowhere else. */
     folder: string;
     title: string;
+    /** The new book's act count. Absent on a record from before each book had its own. */
+    actCount?: number;
     /** True once this run created the folder: an existing folder is never written into. */
     folderCreated: boolean;
     /** Each note written so far, scene id → vault path. A scene listed here is never written again. */
@@ -1424,6 +1451,9 @@ export interface RadialTimelineSettings {
     briefingTheme?: BriefingThemePreference;
     inquiryOmnibusProgress?: OmnibusProgressState;
     inquiryTimingHistory?: InquiryTimingHistory;
+    /** Each book's Act count, Act labels and Subplot ring colors. Read through utils/bookSetup. */
+    bookSetups?: BookSetupsRecord | NewerSchemaRecord;
+    /** Shared by every book until 9.6; kept for older versions and as the first book's start (utils/bookSetup). */
     actCount?: number;
     actLabelsRaw?: string;
     gossamerRunFilter?: GossamerRunFilterSettings;
@@ -1435,6 +1465,7 @@ export interface RadialTimelineSettings {
         House: string;
         Press: string;
     };
+    /** Shared by every book until 9.6, as actCount was. */
     subplotColors: string[];
     /** Hero Patterns motif id used for Working-status scene fills. */
     workingPatternId?: string;

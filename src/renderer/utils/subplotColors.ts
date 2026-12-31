@@ -7,8 +7,8 @@
  *
  * A subplot wears its own color when its book gives it one (a subplot created
  * from a Canvas card color keeps that card's color; see
- * utils/ownSubplotColors). Every other subplot wears a palette slot:
- * ThemeService projects settings.subplotColors onto `--rt-subplot-colors-N`,
+ * utils/ownSubplotColors). Every other subplot wears a slot of its book's
+ * palette (utils/bookSetup), painted through `--rt-subplot-colors-N`,
  * and the slots go, in ring order, to the subplots without a color of their
  * own. Everything that paints a subplot — rings, labels, the key, Timetable,
  * Panels, Outline, Canvas cards — reads its color from here.
@@ -31,18 +31,23 @@ export function normalizeSubplotColorIndex(index: number): number {
     return ((Math.trunc(index) % SUBPLOT_COLOR_SLOTS) + SUBPLOT_COLOR_SLOTS) % SUBPLOT_COLOR_SLOTS;
 }
 
+/** A book's 16 subplot ring colors, slot by slot, as Settings shows them (utils/bookSetup). */
+export type SubplotPalette = readonly string[];
+
+/** One slot's color in a palette. */
+export function paletteColor(palette: SubplotPalette, index: number): string {
+    const color = palette[normalizeSubplotColorIndex(index)];
+    if (!color) throw new Error(`Subplot ring color ${normalizeSubplotColorIndex(index) + 1} is missing from this palette.`);
+    return color;
+}
+
 /**
- * The colour for a subplot slot, read from the document's CSS variable.
- * A missing variable means the theme variables were never applied to this
- * document; that is a setup fault and throws rather than painting a stand-in.
+ * Give a view its book's palette. The window wears the active book's
+ * (ThemeService); a view that can show another book sets that book's on its
+ * own root, and everything inside it that paints a slot follows.
  */
-export function readSubplotColor(doc: Document, index: number): string {
-    const varName = `--rt-subplot-colors-${normalizeSubplotColorIndex(index)}`;
-    const value = getComputedStyle(doc.documentElement).getPropertyValue(varName).trim();
-    if (!value) {
-        throw new Error(`${varName} is not defined; subplot colours were not applied to this document.`);
-    }
-    return value;
+export function paintPalette(root: HTMLElement, palette: SubplotPalette): void {
+    for (let slot = 0; slot < SUBPLOT_COLOR_SLOTS; slot++) root.style.setProperty(`--rt-subplot-colors-${slot}`, paletteColor(palette, slot));
 }
 
 /** The subplots on a set of rings that wear their own color: name → `#rrggbb`. */
@@ -52,18 +57,6 @@ export type OwnSubplotColors = ReadonlyMap<string, string>;
 export type SubplotColor =
     | { kind: 'own'; color: string }
     | { kind: 'slot'; slot: number };
-
-/*
- * The palette as lower-case `#rrggbb`, slot by slot, so slot colors can be
- * compared with own colors without a document. The plugin syncs it from
- * settings on load and on every save, as it does the main plot's name;
- * ThemeService paints the same colors (subplotPaletteColors).
- */
-let paletteHexes: ReadonlyArray<string | null> = [];
-
-export function syncSubplotPalette(colors: readonly string[]): void {
-    paletteHexes = colors.map(color => normalizeOwnSubplotColor(color));
-}
 
 /**
  * Every subplot's color, for subplots in ring order (outermost first). A
@@ -76,11 +69,11 @@ export function syncSubplotPalette(colors: readonly string[]): void {
  * book's, or the saga's) always wears a palette slot, whatever color a book
  * gives a subplot of that name, and the first slot when it leads the rings.
  */
-export function assignSubplotColors(order: readonly string[], own: OwnSubplotColors): Map<string, SubplotColor> {
+export function assignSubplotColors(order: readonly string[], own: OwnSubplotColors, palette: SubplotPalette): Map<string, SubplotColor> {
     const colors = new Map<string, SubplotColor>();
     const mainPlot = getMainPlotName();
     const worn = new Set(order.filter(subplot => subplot !== mainPlot && own.has(subplot)).map(subplot => own.get(subplot)!)); // SAFE: has() checked just before
-    const wornSlot = (slot: number): boolean => { const hex = paletteHexes[slot]; return !!hex && worn.has(hex); };
+    const wornSlot = (slot: number): boolean => { const hex = normalizeOwnSubplotColor(palette[slot]); return !!hex && worn.has(hex); };
     let next = 0;
     const takeSlot = (): number => {
         for (let tried = 0; tried < SUBPLOT_COLOR_SLOTS; tried++) {
@@ -108,20 +101,23 @@ export function assignSubplotColors(order: readonly string[], own: OwnSubplotCol
  * are the author's choices, so they stand; Settings names the match beside
  * the own color instead.
  */
-export function subplotsWearingColor(colors: ReadonlyMap<string, SubplotColor>, hex: string, except: string): string[] {
+export function subplotsWearingColor(colors: ReadonlyMap<string, SubplotColor>, hex: string, except: string, palette: SubplotPalette): string[] {
     const target = normalizeOwnSubplotColor(hex);
     if (!target) return [];
-    return [...colors].filter(([name, color]) => name !== except && (color.kind === 'own' ? color.color : paletteHexes[color.slot]) === target).map(([name]) => name);
+    return [...colors].filter(([name, color]) => name !== except && normalizeOwnSubplotColor(subplotColorValue(color, palette)) === target).map(([name]) => name);
 }
 
-/** CSS to paint with. A slot reads the palette variable, so it follows palette edits live. */
+/**
+ * CSS to paint with inside a view that wears its book's palette. A slot reads
+ * the palette variable, so it follows palette edits live.
+ */
 export function subplotColorCss(color: SubplotColor): string {
     return color.kind === 'own' ? color.color : `var(--rt-subplot-colors-${color.slot})`;
 }
 
-/** The concrete color, for SVG attributes, exports and color comparisons. */
-export function readSubplotColorValue(doc: Document, color: SubplotColor): string {
-    return color.kind === 'own' ? color.color : readSubplotColor(doc, color.slot);
+/** The concrete color, for SVG attributes, exports, and surfaces that hold several books, such as a Canvas. */
+export function subplotColorValue(color: SubplotColor, palette: SubplotPalette): string {
+    return color.kind === 'own' ? color.color : paletteColor(palette, color.slot);
 }
 
 /**
@@ -129,9 +125,9 @@ export function readSubplotColorValue(doc: Document, color: SubplotColor): strin
  * are compared in. A palette color that is not an opaque color is a setup
  * fault and throws.
  */
-export function readSubplotColorHex(doc: Document, color: SubplotColor): string {
+export function subplotColorHex(doc: Document, color: SubplotColor, palette: SubplotPalette): string {
     if (color.kind === 'own') return color.color;
-    const value = readSubplotColor(doc, color.slot);
+    const value = paletteColor(palette, color.slot);
     const hex = cssColorToHex(doc, value);
     if (!hex) throw new Error(`Palette color ${color.slot + 1} ("${value}") is not an opaque color.`);
     return hex;

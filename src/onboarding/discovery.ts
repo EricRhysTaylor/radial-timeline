@@ -16,6 +16,11 @@ export type OnboardingCandidate =
   | { kind: 'scrivener'; folder: string; sceneCount: number; outline: string | null }
   | { kind: 'word'; folder: string; document: string };
 
+/** What an import of this candidate reads: a Word document itself, or the folder. */
+export function candidatePath(candidate: OnboardingCandidate): string {
+  return candidate.kind === 'word' ? `${candidate.folder}/${candidate.document}` : candidate.folder;
+}
+
 /** Binder folders inside an export: numbered ("03 Chapter Three") or ACT folders. */
 function isBinderFolderName(name: string): boolean {
   return /^\s*\d/.test(name) || /^ACT[ _-]?\d/i.test(name);

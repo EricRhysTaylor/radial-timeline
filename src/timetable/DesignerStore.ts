@@ -5,6 +5,9 @@ import { type ManuscriptMarker, readMarker } from '../markers/model';
 import { markerDestination, prepareMarkerFolder } from '../markers/markerFolder';
 import { booksForFile } from '../markers/sceneContext';
 import { getSagaBooks } from '../utils/books';
+import { newSceneFrontmatter, planBookEnd } from '../services/SceneInsertService';
+import { resolveSelectedBeatModelFromSettings } from '../utils/beatSystemState';
+import { getMainPlotName } from '../utils/mainPlot';
 import { generateSceneId, isOpaqueSceneId, readSceneId } from '../utils/sceneIds';
 import { safeTitle, shortTitle } from '../utils/noteTitle';
 import { systemFolderPath } from '../utils/systemFolder';
@@ -121,17 +124,26 @@ export class DesignerStore {
         const key = (name: string) => authorKeyFor(name, this.plugin.settings);
         return '---\n' + stringifyYaml({ [key('Class')]: kind, ID: id, [key('Synopsis')]: synopsis }).trimEnd() + '\n---\n\n';
     }
+    /** A scene after the book's last one, with every property the timeline's own Add scene writes. */
+    private async nextScene(folder: string, synopsis: string) {
+        const { settings } = this.plugin;
+        const end = planBookEnd(await this.plugin.getSceneData({ sourcePath: folder }), resolveSelectedBeatModelFromSettings(settings));
+        if (!end) throw new Error(t('designer.noNumber'));
+        return { ...end, ...newSceneFrontmatter(settings, { ...end, when: '', subplots: [getMainPlotName()], synopsis }) };
+    }
     create(book: string, kind: NoteClass, title: string, idea?: Idea, keep = false) {
         // Pin the preference now, but validate it inside the queue so errors reject the promise.
         const relative = kind === 'Marker' ? this.plugin.settings.books.find(b => b.id === book)?.markerFolder ?? '' : '';
         return this.run(async () => {
             if (idea) requireCurrent((await this.load()).ideas.some(i => i.line === idea.line));
             const folder = kind === 'Marker' ? markerDestination(this.plugin, book, relative, true) : this.folder(book);
-            const path = this.unusedPath(this.noteBase(folder, title));
+            const synopsis = idea?.text ?? title;
+            const scene = kind === 'Scene' ? await this.nextScene(folder, synopsis) : null;
+            const path = this.unusedPath(this.noteBase(folder, scene ? `${scene.prefix} ${title}` : title));
             this.checkPath(book, path);
-            const id = generateSceneId(10);
+            const id = scene?.sceneId ?? generateSceneId(10);
             requireCurrent(!this.matches(id).length);
-            const markdown = this.markdown(kind, id, idea?.text ?? title);
+            const markdown = scene ? `---\n${scene.frontmatter}\n---\n\n` : this.markdown(kind, id, synopsis);
             if (relative) requireCurrent(await prepareMarkerFolder(this.plugin, book, relative) === folder);
             await this.vault.create(path, markdown);
             if (idea && !keep) {

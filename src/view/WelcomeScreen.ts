@@ -67,9 +67,9 @@ const getWelcomeCopy = () => ({
             secondary: t('sceneBuilder.welcome')
         },
         onboard: {
-            title: t('ui.welcomeScreen.onboardTitle'),
+            title: t('ui.onboardingModal.importTitle'),
             desc: t('ui.welcomeScreen.onboardDesc'),
-            cta: t('commands.onboardManuscript')
+            cta: t('ui.onboardingModal.importTitle')
         }
     },
     workflow: {
@@ -542,7 +542,7 @@ export function renderWelcomeScreen({ container, plugin, refreshTimeline, dismis
         title: WELCOME_COPY.cards.onboard.title,
         desc: WELCOME_COPY.cards.onboard.desc,
         ctaLabel: WELCOME_COPY.cards.onboard.cta,
-        onActivate: () => { new OnboardingModal(plugin.app, plugin, { onBookShown: dismiss }).open(); }
+        onActivate: () => { void plugin.openImport(); }
     });
 
     const websiteRefs = buildCard(cards, plugin, {

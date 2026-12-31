@@ -13,7 +13,7 @@ import type { App, BasesConfigFileFilter, BasesViewConfig, WorkspaceLeaf } from 
 
 export const PLUGIN_SETTINGS_TAB_ID = 'radial-timeline';
 
-type SettingPane = { open: () => void; openTabById: (id: string) => void };
+type SettingPane = { open: () => void; close: () => void; openTabById: (id: string) => void };
 type CommandManager = { commands?: Record<string, unknown>; executeCommandById?: (id: string) => unknown };
 type Hotkey = { modifiers?: string[]; key?: string };
 type HotkeyManager = { getHotkeys?: (id: string) => Hotkey[] | undefined; getDefaultHotkeys?: (id: string) => Hotkey[] | undefined };
@@ -25,6 +25,11 @@ export function openSettingsTab(app: App, tabId: string = PLUGIN_SETTINGS_TAB_ID
     setting.open();
     setting.openTabById(tabId);
     return true;
+}
+
+/** Close Obsidian's settings pane, for an action that shows something behind it. */
+export function closeSettings(app: App): void {
+    (app as unknown as { setting?: SettingPane }).setting?.close(); // SAFE: the settings pane is not in Obsidian's public typings
 }
 
 /** Run a command by id. False when the command manager is absent. */

@@ -10,6 +10,7 @@ import { formatLocalDateKey, formatWhenDate, formatWhenForYaml } from '../utils/
 import { escapeRegExp } from '../utils/regex';
 import { fileStem } from '../utils/paths';
 import { getMainPlotName } from '../utils/mainPlot';
+import { yamlScalar } from '../utils/frontmatterText';
 import { timelineItemAct } from '../utils/acts';
 
 export interface SceneInsertOptions {
@@ -344,14 +345,11 @@ function buildUniqueScenePath(app: App, parentPath: string, prefix: string): { p
 /** A new scene note, ready to write: where it goes and its frontmatter from the Core or Advanced template. */
 export type NewScenePlan = Omit<SceneInsertionPlan, 'anchorPath' | 'anchorBasename'>;
 
-/** The one place a new scene's file name and frontmatter are built. */
-function buildNewScenePlan(
-    app: App,
+/** The frontmatter of a new scene, from the Core or Advanced template, or the one asked for. */
+export function newSceneFrontmatter(
     settings: RadialTimelineSettings,
-    scene: { parentPath: string; prefix: string; actNumber: number; when: string; subplots: string[] }
-): NewScenePlan {
-    const { path, filename } = buildUniqueScenePath(app, scene.parentPath, scene.prefix);
-    const useAdvanced = settings.sceneAdvancedPropertiesEnabled ?? true;
+    scene: { prefix: string; actNumber: number; when: string; subplots: string[]; synopsis?: string }
+): { frontmatter: string; sceneId: string } {
     const content = generateSceneContent(getSceneTemplate(settings), {
         act: scene.actNumber,
         when: scene.when,
@@ -363,6 +361,35 @@ function buildNewScenePlan(
         characterList: [],
         placeList: []
     });
+    const made = ensureSceneTemplateFrontmatter(content);
+    if (!scene.synopsis) return made;
+    const mappings = getActiveFrontmatterMappings(settings) ?? {}; // SAFE: no mappings means the plugin's own property names
+    const key = [...Object.keys(mappings).filter(name => mappings[name] === 'Synopsis'), 'Synopsis']
+        .find(name => new RegExp(`^${escapeRegExp(name)}[ \\t]*:`, 'm').test(made.frontmatter));
+    const line = `${key ?? 'Synopsis'}: ${yamlScalar(scene.synopsis)}`; // SAFE: a template without a synopsis gains one
+    return {
+        ...made,
+        frontmatter: key
+            ? made.frontmatter.replace(new RegExp(`^${escapeRegExp(key)}[ \\t]*:.*$`, 'm'), () => line)
+            : `${made.frontmatter}\n${line}`,
+    };
+}
+
+/** The number and act of a scene added after a book's last one; 1 in Act 1 for the first. Null when no number is free there. */
+export function planBookEnd(items: TimelineItem[], beatModel?: string): { prefix: string; actNumber: number } | null {
+    const actNumber = items.filter(item => item.itemType === 'Scene').reduce((last, item) => Math.max(last, timelineItemAct(item)), 1);
+    const prefix = planActEndScenePrefixes(items, new Map([[actNumber, ['new']]]), beatModel)?.get('new');
+    return prefix ? { prefix, actNumber } : null;
+}
+
+/** The one place a scene added on the timeline gets its file name. */
+function buildNewScenePlan(
+    app: App,
+    settings: RadialTimelineSettings,
+    scene: { parentPath: string; prefix: string; actNumber: number; when: string; subplots: string[] }
+): NewScenePlan {
+    const { path, filename } = buildUniqueScenePath(app, scene.parentPath, scene.prefix);
+    const useAdvanced = settings.sceneAdvancedPropertiesEnabled ?? true;
     return {
         path,
         filename,
@@ -370,7 +397,7 @@ function buildNewScenePlan(
         when: scene.when,
         subplotLabel: scene.subplots[0] ?? getMainPlotName(),
         yamlMode: useAdvanced ? 'Advanced' : 'Basic',
-        frontmatter: ensureSceneTemplateFrontmatter(content).frontmatter
+        frontmatter: newSceneFrontmatter(settings, scene).frontmatter
     };
 }
 

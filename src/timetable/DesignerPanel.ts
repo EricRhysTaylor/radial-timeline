@@ -358,7 +358,7 @@ export class DesignerPanel extends Component {
                     },label,{ label:t('sceneBuilder.working'), submit:label }).open(),kind === 'Sketch' ? 'feather' : 'file-plus');
                 }
                 button(begin,t('sceneBuilder.build'),() => new BookDesignerModal(this.plugin.app,this.plugin,book).open(),'chart-pie');
-                button(begin,t('sceneBuilder.import'),() => new OnboardingModal(this.plugin.app,this.plugin).open(),'import');
+                button(begin,t('ui.onboardingModal.importTitle'),() => { void this.plugin.openImport(); },'import');
             }
             for (const e of this.index.threads) {
                 if (e.copies?.some(n => n.book === this.book)) {

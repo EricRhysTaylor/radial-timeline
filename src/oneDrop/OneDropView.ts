@@ -8,7 +8,7 @@
  * Import writes the notes (importBook.ts), and the timeline opens on the book.
  */
 
-import { ButtonComponent, Component, ItemView, Notice, setIcon, type WorkspaceLeaf } from 'obsidian';
+import { ButtonComponent, Component, ItemView, Notice, setIcon, TFile, TFolder, type WorkspaceLeaf } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { nameList, renderScrivenerProblems } from '../modals/OnboardingScrivenerReview';
 import { OnboardingService } from '../onboarding/OnboardingService';
@@ -22,7 +22,7 @@ import { getOverlappingBook } from '../utils/books';
 import { actsProblem, countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type NoteOnDisk, type PlannedImport } from './importBook';
 import { draftSubplotColors, drawImportWheel, type ImportWheel } from './importWheel';
 import { renderDropPanel, renderDropWheel } from './dropScreen';
-import { readManuscript, titleFromSource, type ManuscriptChoice, type ManuscriptFiles, type ManuscriptReading } from './readManuscript';
+import { readManuscript, titleFromSource, vaultChoice, type ManuscriptChoice, type ManuscriptFiles, type ManuscriptReading } from './readManuscript';
 import { isLeftOut, refreshSceneTitles, renderReviewPanel, wordsText, type ReviewFolds, type ReviewHost } from './reviewScreen';
 
 export const ONE_DROP_VIEW_TYPE = 'radial-timeline-one-drop';
@@ -31,6 +31,8 @@ export const ONE_DROP_VIEW_TYPE = 'radial-timeline-one-drop';
 const TYPING_PAUSE_MS = 200;
 
 interface Review {
+    /** Runs once the book is in. */
+    onImported?: () => void;
     source: ManuscriptFiles;
     reading: Extract<ManuscriptReading, { kind: 'read' }>;
     history: EditHistory;
@@ -56,7 +58,7 @@ let undoing: Promise<unknown> = Promise.resolve();
 const NOT_STARTED = new Promise<ImportOutcome>(() => {});
 
 /** Write a book, or the rest of one. When it is whole, the timeline opens on it. */
-function startWriting(plugin: RadialTimelinePlugin, plan: PlannedImport, write: typeof importBook): Writing {
+function startWriting(plugin: RadialTimelinePlugin, plan: PlannedImport, write: typeof importBook, onImported?: () => void): Writing {
     if (writing) return writing;
     const job: Writing = { title: plan.title, written: 0, total: plan.notes.length, onProgress: () => {}, outcome: NOT_STARTED };
     job.outcome = undoing.then(() => write(obsidianImportDeps(plugin), plan, written => { job.written = written; job.onProgress(); }))
@@ -68,6 +70,7 @@ function startWriting(plugin: RadialTimelinePlugin, plan: PlannedImport, write: 
             writing = null;
             if (outcome.kind !== 'done') return outcome;
             keptReview = null;
+            onImported?.();
             new Notice(t('ui.onboardingModal.importedNotice', { count: outcome.plan.notes.length, folder: outcome.plan.folder }));
             await plugin.getTimelineService().activateView();
             return outcome;
@@ -86,6 +89,9 @@ export class OneDropView extends ItemView {
     private panelEvents = new Component();
     private wheelTimer: number | null = null;
     private playing: number | null = null;
+    /** The first screen, once it is on show. */
+    private started: Promise<void> = Promise.resolve();
+    private isAtDrop = false;
 
     constructor(leaf: WorkspaceLeaf, private readonly plugin: RadialTimelinePlugin) {
         super(leaf);
@@ -100,7 +106,7 @@ export class OneDropView extends ItemView {
     onOpen(): Promise<void> {
         this.contentEl.addClasses(['ert-ui', 'ert-one-drop']);
         // A tab Obsidian reopens at startup comes before the vault's file list, which says what an import wrote.
-        this.app.workspace.onLayoutReady(() => { void this.start(); });
+        this.app.workspace.onLayoutReady(() => { this.started = this.start(); });
         return Promise.resolve();
     }
 
@@ -116,6 +122,14 @@ export class OneDropView extends ItemView {
         } catch (error) {
             if (screen === this.screen) this.showDrop({ message: error instanceof Error ? error.message : String(error), showExportHelp: false });
         }
+    }
+
+    /** Read a manuscript the author chose elsewhere. An import or a review already here stays. */
+    async bring(path: string, onImported?: () => void): Promise<void> {
+        await this.started;
+        const item = this.app.vault.getAbstractFileByPath(path);
+        if (!this.isAtDrop) new Notice(t('ui.oneDrop.oneAtATime'));
+        else if (item instanceof TFolder || item instanceof TFile) await this.read(vaultChoice(this.app, item), { onImported });
     }
 
     /** The review as it was left, or a new drop. */
@@ -189,6 +203,7 @@ export class OneDropView extends ItemView {
         this.screen = this.addChild(new Component());
         this.panelEvents = this.screen.addChild(new Component());
         this.contentEl.empty();
+        this.isAtDrop = false;
     }
 
     /** The bar, the wheel, the side panel and the foot that every screen has. */
@@ -216,14 +231,15 @@ export class OneDropView extends ItemView {
 
     private showDrop(trouble: { message: string; showExportHelp: boolean } | null): void {
         const { wheel, panel, foot } = this.frame(t('ui.onboardingModal.importTitle'), t('ui.onboardingModal.importBadge'));
-        const host = { app: this.app, plugin: this.plugin, scope: this.screen, trouble, choose: (choice: ManuscriptChoice) => { void this.read(choice); } };
+        const host = { app: this.app, plugin: this.plugin, scope: this.screen, trouble, choose: (choice: ManuscriptChoice) => { void this.read(choice); }, done: () => this.leaf.detach() };
         renderDropWheel(host, wheel);
         renderDropPanel(host, panel);
+        this.isAtDrop = true;
         foot.createDiv({ cls: 'ert-one-drop__spacer' });
         new ButtonComponent(foot).setButtonText(t('common.cancel')).onClick(() => this.leaf.detach());
     }
 
-    private async read(choice: ManuscriptChoice, importAnyway = false): Promise<void> {
+    private async read(choice: ManuscriptChoice, { importAnyway = false, onImported }: { importAnyway?: boolean; onImported?: () => void } = {}): Promise<void> {
         const { wheel, panel, foot } = this.frame(t('ui.onboardingModal.importTitle'), t('ui.onboardingModal.importBadge'));
         const screen = this.screen;
         drawImportWheel(this.plugin, wheel, null, { title: '', stage: 'Zero', openScene: null, label: t('ui.oneDrop.starterLabel') })
@@ -242,11 +258,11 @@ export class OneDropView extends ItemView {
         if (reading.kind === 'problems') {
             renderScrivenerProblems(panel, source.name, reading.problems, {
                 onRecheck: () => {
-                    if (choice.canReload) void this.read(choice);
+                    if (choice.canReload) void this.read(choice, { onImported });
                     else this.showDrop({ message: t('ui.oneDrop.chooseAgain'), showExportHelp: false });
                 },
                 onChangeSource: () => this.showDrop(null),
-                onContinue: () => { void this.read(choice, true); },
+                onContinue: () => { void this.read(choice, { importAnyway: true, onImported }); },
             });
             foot.createDiv({ cls: 'ert-one-drop__spacer' });
             new ButtonComponent(foot).setButtonText(t('common.cancel')).onClick(() => this.leaf.detach());
@@ -256,7 +272,7 @@ export class OneDropView extends ItemView {
             title: titleFromSource(source.name),
             mapping: startingMapping(reading.model, reading.fromScrivener),
         }, reading.doubts);
-        keptReview = { source, reading, history: new EditHistory(edits), folds: { columns: false, addingSubplot: false, acts: new Set() }, openScene: null };
+        keptReview = { source, reading, onImported, history: new EditHistory(edits), folds: { columns: false, addingSubplot: false, acts: new Set() }, openScene: null };
         this.showReview(keptReview);
     }
 
@@ -324,7 +340,7 @@ export class OneDropView extends ItemView {
                 .onClick(() => {
                     try {
                         const plan = planImport({ title: target.title, folder: destination, actCount: book.actCount, proposals: book.proposals }, this.plugin.settings, this.deps.computer);
-                        this.showWriting(startWriting(this.plugin, plan, importBook));
+                        this.showWriting(startWriting(this.plugin, plan, importBook, review.onImported));
                     } catch (error) {
                         console.error('One drop: the notes could not be made:', error);
                         new Notice(error instanceof Error ? error.message : String(error), 10000);

@@ -904,8 +904,6 @@ export const fr: DeepPartial<TranslationKeys> = {
         "exportTimelineImage": "Exporter l'image du Radial Timeline (SVG / PNG)",
         "assignSceneTime": "Attribuer le temps de scène",
         "copyPerformanceReport": "Copier le rapport de performance (développeur)",
-        "onboardManuscript": "Importer le manuscrit",
-        manuscriptImport: "Importer le manuscrit",
         openWritingStudio: 'Écrire en studio',
         inquiryAskEveryQuestion: 'Enquête : poser toutes les questions',
         markerAdd: 'Marqueur : ajouter',
@@ -1656,18 +1654,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "title": "supprimer la mise en page",
             "subtitle": "Supprimer \"{{name}}\" ? Cela ne peut pas être annulé."
         },
-        "demoProject": {
-            "badge": "Modèle de démonstration",
-            "title": "Générer un projet de démonstration non linéaire",
-            "subtitle": "Crée un exemple de 20 scènes et 5 actes pour montrer la différence entre l'ordre narratif (l'ordre que le lecteur rencontre des scènes) et chronologique ordre (lorsque les événements se produisent réellement). Les numéros de scène sont de 1 à 20 dans l'ordre narratif, mais les dates et les heures sautent - ouvrez le début Notez ici après avoir généré pour voir comment et basculez entre la chronologie et Chronologue Vues à comparer.",
-            "startDate": {
-                "name": "date de début",
-                "desc": "Utilisé pour la cadence du chronologue. Format : AAAA-MM-JJ."
-            },
-            "note": "Cela garantira également que l'espace de travail est configuré pour cinq actes afin que la démo soit rendue correctement.",
-            "generate": "Générer un projet de démonstration",
-            "invalidDate": "Utilisez une date de début valide au format aaaa-mm-jj."
-        },
         "modal": {
             "badge": "Installation",
             "title": "concepteur de livres",
@@ -1751,7 +1737,6 @@ export const fr: DeepPartial<TranslationKeys> = {
         "buttons": {
             "saveSceneSet": "Enregistrer le jeu de scène",
             "reset": "Réinitialiser",
-            "demoProject": "Projet de démonstration",
             "deleteLayout": "supprimer la mise en page",
             "createBook": 'Créer le livre',
             "save": "Enregistrer",
@@ -1769,9 +1754,7 @@ export const fr: DeepPartial<TranslationKeys> = {
             "templateSaved": "Modèle \"{{name}}\" enregistré.",
             "templateUpdated": "Modèle \"{{name}}\" mis à jour.",
             "templateApplied": "Modèle appliqué \"{{name}}\".",
-            "selectBookForDemo": "Sélectionnez un livre de gestionnaire de livres avec un dossier avant de générer un projet de démonstration.",
             "selectBookForGenerate": "Sélectionnez un livre de gestionnaire de livres avec un dossier avant de générer des scènes.",
-            "folderError": "Erreur de création de dossier : {{error}}",
             "baseSetMissing": "Jeu de scènes de base introuvables dans les paramètres. Définissez une scène définie avant de générer.",
             "generating": "Génération de scènes {{count}}...",
             "beatsExist": "Les notes de beat existent déjà dans ce dossier ({{count}} trouvé). Utilisez les paramètres de Beat Manager dans les paramètres pour réparer ou resynchroniser.",
@@ -1781,8 +1764,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "bookCreatedSkipped": " (sauté {{count}} existant)",
             "bookCreatedBeatsExist": " (les beats existent déjà)",
             "bookCreatedBeats": ", {{count}} Notes de beat",
-            "demoReady": "Démo projet prêt : {{scenes}} scènes, {{notes}} notes, {{beats}} notes de beat.{{skipped}}",
-            "demoSkipped": " sauté {{scenes}} scènes existantes et {{notes}} notes existantes."
         }
     },
     "gossamer": {
@@ -7680,7 +7661,6 @@ export const fr: DeepPartial<TranslationKeys> = {
             "designDesc": "Choisissez le dossier de manuscrits qui pilote la chronologie, les exportations, la portée Inquiry et le gestionnaire de livres.",
             "designCta": "Ouvrir Book Manager",
             "designSecondary": "→ ou concepteur de livres ouverts",
-            "onboardTitle": "Importer un manuscrit",
             "onboardDesc": "Importez une exportation Scrivener ou un document Word. Les scènes, l'ordre, les synopses et les métadonnées sont inclus.",
             "workflowLead": "Démarrer un nouveau coffre ?",
             "workflowStepBookManager": "Définissez votre nouveau dossier dans le coffre avec [Gestionnaire de livres].",

@@ -12,21 +12,3 @@ export function sanitizeSourcePath(sourcePath: string | undefined | null): strin
   const p = (sourcePath || '').trim();
   return p ? normalizePath(p) : '';
 }
-
-/**
- * Build an initial scene filename for new note creation.
- * Returns just the filename (not the full path).
- */
-export function buildInitialSceneFilename(baseName: string = '1 Test Scene.md'): string {
-  return baseName;
-}
-
-/**
- * Build an initial backdrop filename for new note creation.
- * Returns just the filename (not the full path).
- */
-export function buildInitialBackdropFilename(baseName: string = '1 Backdrop.md'): string {
-  return baseName;
-}
-
-

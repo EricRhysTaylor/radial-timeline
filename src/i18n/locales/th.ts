@@ -904,8 +904,6 @@ export const th: DeepPartial<TranslationKeys> = {
         "exportTimelineImage": "ส่งออกภาพไทม์ไลน์ (SVG / PNG)",
         "assignSceneTime": "กำหนดเวลาฉาก",
         "copyPerformanceReport": "คัดลอกรายงานประสิทธิภาพ (พัฒนา)",
-        "onboardManuscript": "นำเข้าต้นฉบับ",
-        manuscriptImport: "นำเข้าต้นฉบับ",
         openWritingStudio: 'เปิด Writing Studio',
         inquiryAskEveryQuestion: 'ถามคำถามทั้งหมด',
         markerAdd: 'เพิ่มเครื่องหมาย',
@@ -1656,18 +1654,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "title": "ลบเค้าโครง",
             "subtitle": "ลบ \"{{name}}\"? นี้ไม่สามารถยกเลิกได้"
         },
-        "demoProject": {
-            "badge": "การสาธิต",
-            "title": "สร้างโครงการสาธิตแบบไม่เชิงเส้น",
-            "subtitle": "สร้างตัวอย่าง 20 ฉาก 5 องก์เพื่อแสดงความแตกต่างระหว่างลำดับการเล่าเรื่อง (ลำดับที่ผู้อ่านพบฉาก) และลำดับเหตุการณ์ ลำดับ (เมื่อเหตุการณ์เกิดขึ้นจริง) ตัวเลขฉากวิ่ง 1–20 ตามลำดับการเล่าเรื่อง แต่วันที่และเวลากระโดดไปมา — เปิดจุดเริ่มต้น ที่นี่หมายเหตุหลังจากสร้างเพื่อดูว่าและสลับไปมาระหว่างไทม์ไลน์และ Chronologue มุมมองเพื่อเปรียบเทียบ",
-            "startDate": {
-                "name": "วันที่เริ่มต้น",
-                "desc": "ใช้สำหรับจังหวะโครโนล รูปแบบ: YYYY-MM-DD"
-            },
-            "note": "สิ่งนี้จะทำให้แน่ใจว่าพื้นที่ทำงานได้รับการกำหนดค่าสำหรับห้าองก์ ดังนั้นการสาธิตจึงแสดงอย่างถูกต้อง",
-            "generate": "สร้างโครงการสาธิต",
-            "invalidDate": "ใช้วันที่เริ่มต้นที่ถูกต้องในรูปแบบ YYYY-MM-DD"
-        },
         "modal": {
             "badge": "พวก",
             "title": "นักออกแบบหนังสือ",
@@ -1751,7 +1737,6 @@ export const th: DeepPartial<TranslationKeys> = {
         "buttons": {
             "saveSceneSet": "บันทึกชุดฉาก",
             "reset": "รีเซ็ต",
-            "demoProject": "โครงการสาธิต",
             "deleteLayout": "ลบเค้าโครง",
             "createBook": 'สร้างหนังสือ',
             "save": "บันทึก",
@@ -1769,9 +1754,7 @@ export const th: DeepPartial<TranslationKeys> = {
             "templateSaved": "เทมเพลต \"{{name}}\" ที่บันทึกไว้",
             "templateUpdated": "เทมเพลต \"{{name}}\" อัปเดตแล้ว",
             "templateApplied": "เทมเพลตที่ใช้ \"{{name}}\"",
-            "selectBookForDemo": "เลือกหนังสือ Book Manager ที่มีโฟลเดอร์ก่อนที่จะสร้างโครงการสาธิต",
             "selectBookForGenerate": "เลือกหนังสือตัวจัดการหนังสือที่มีโฟลเดอร์ก่อนสร้างฉาก",
-            "folderError": "เกิดข้อผิดพลาดในการสร้างโฟลเดอร์: {{error}}",
             "baseSetMissing": "ไม่พบชุดฉากฐานในการตั้งค่า ตั้งค่าฉากก่อนสร้าง",
             "generating": "สร้าง {{count}} ฉาก...",
             "beatsExist": "โน้ตบีทมีอยู่แล้วในโฟลเดอร์นี้ (พบ {{count}}) ใช้ตัวจัดการบีทในการตั้งค่าเพื่อซ่อมแซมหรือซิงค์ใหม่",
@@ -1781,8 +1764,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "bookCreatedSkipped": " (ข้าม {{count}} ที่มีอยู่)",
             "bookCreatedBeatsExist": " (บีทมีอยู่แล้ว)",
             "bookCreatedBeats": ", โน้ตบีท {{count}} รายการ",
-            "demoReady": "โครงการสาธิตพร้อมแล้ว: {{scenes}} ฉาก, {{notes}} โน้ต, โน้ตบีท {{beats}} รายการ{{skipped}}",
-            "demoSkipped": " ข้ามฉากที่มีอยู่ของ {{scenes}} และบันทึกย่อที่มีอยู่ของ {{notes}}"
         }
     },
     "gossamer": {
@@ -7680,7 +7661,6 @@ export const th: DeepPartial<TranslationKeys> = {
             "designDesc": "เลือกโฟลเดอร์ต้นฉบับที่ขับเคลื่อนไทม์ไลน์ การส่งออก ขอบเขต Inquiry และตัวจัดการหนังสือ",
             "designCta": "เปิดผู้จัดการหนังสือ",
             "designSecondary": "→หรือเปิดหนังสือออกแบบ",
-            "onboardTitle": "นำเข้าต้นฉบับ",
             "onboardDesc": "นำเข้าการส่งออกจาก Scrivener หรือเอกสาร Word ฉาก ลำดับ คำอธิบายย่อ และข้อมูลเมตาจะถูกนำเข้ามาด้วย",
             "workflowLead": "เริ่มห้องนิรภัยใหม่?",
             "workflowStepBookManager": "ตั้งค่าโฟลเดอร์นวนิยายของคุณภายในห้องนิรภัยด้วย [Book Manager]",

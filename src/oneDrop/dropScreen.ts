@@ -13,7 +13,7 @@ import { ButtonComponent, normalizePath, setIcon, TFile, TFolder, type App, type
 import type RadialTimelinePlugin from '../main';
 import { candidateParts, OnboardingModal } from '../modals/OnboardingModal';
 import { renderScrivenerExportHelp, renderSourceParts } from '../modals/OnboardingScrivenerReview';
-import { countSceneNotes, discoverOnboardingCandidates } from '../onboarding/discovery';
+import { candidatePath, countSceneNotes, discoverOnboardingCandidates } from '../onboarding/discovery';
 import { basename } from '../onboarding/paths';
 import { ModalFolderSuggest } from '../settings/FolderSuggest';
 import { t } from '../i18n';
@@ -31,11 +31,13 @@ export interface DropScreenHost {
     choose: (choice: ManuscriptChoice) => void;
     /** Why the last manuscript could not be read, shown above the choices. */
     trouble: { message: string; showExportHelp: boolean } | null;
+    /** The book is on the timeline without an import. */
+    done: () => void;
 }
 
 /** A folder or document in the vault. Scene notes are a book already, so today's dialog takes those. */
 function chooseFromVault(host: DropScreenHost, item: TFolder | TFile): void {
-    if (item instanceof TFolder && countSceneNotes(host.app, item.path) > 0) { new OnboardingModal(host.app, host.plugin, { folder: item.path }).open(); return; }
+    if (item instanceof TFolder && countSceneNotes(host.app, item.path) > 0) { new OnboardingModal(host.app, host.plugin, { folder: item.path, onBookShown: host.done }).open(); return; }
     host.choose(vaultChoice(host.app, item));
 }
 
@@ -118,6 +120,13 @@ export function renderDropPanel(host: DropScreenHost, panel: HTMLElement): void 
     const help = typed.querySelector('details');
     if (help && host.trouble?.showExportHelp) help.open = true;
 
+    // What only today's window does (Decision 2026-12-30, "One job for each plugin onboarding tool", step 5).
+    const more = panel.createDiv({ cls: 'ert-one-drop__section' });
+    more.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.moreInWindow', { window: t('commands.manuscriptImport') }) });
+    new ButtonComponent(more).setButtonText(t('ui.oneDrop.openWindow', { window: t('commands.manuscriptImport') })).onClick(() => {
+        new OnboardingModal(host.app, host.plugin, { onBookShown: host.done }).open();
+    });
+
     void discoverOnboardingCandidates(host.app, (host.plugin.settings.books ?? []).map(book => book.sourceFolder)).then((candidates) => { // SAFE: a new vault has no books
         if (!found.isConnected || candidates.length === 0) return;
         found.createDiv({ cls: 'ert-one-drop__label', text: t('ui.oneDrop.inThisVault') });
@@ -129,7 +138,7 @@ export function renderDropPanel(host: DropScreenHost, panel: HTMLElement): void 
             renderSourceParts(text, candidateParts(candidate));
             setIcon(choice.createSpan({ cls: 'ert-one-drop__found-icon' }), 'chevron-right');
             host.scope.registerDomEvent(choice, 'click', () => {
-                const item = host.app.vault.getAbstractFileByPath(candidate.kind === 'word' ? `${candidate.folder}/${candidate.document}` : candidate.folder);
+                const item = host.app.vault.getAbstractFileByPath(candidatePath(candidate));
                 if (item instanceof TFolder || item instanceof TFile) chooseFromVault(host, item);
             });
         }

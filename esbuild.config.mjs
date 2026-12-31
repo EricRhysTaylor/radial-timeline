@@ -282,8 +282,6 @@ const context = await esbuild.context({
 		'__RT_PULSE_PASSAGES__': isCI && !isReleaseBuild && process.env.RT_PULSE_FIXTURE === '1'
 			? fs.readFileSync('tests/fixtures/pulse-passages.json', 'utf8') : 'undefined',
 		'__RT_ROUND_IMPORT__': 'false',
-		// The one-drop import screens can't write a book yet: only a CI build for Obsidian Test asks for them.
-		'__RT_ONE_DROP__': String(isCI && !isReleaseBuild && process.env.RT_ONE_DROP === '1'),
 		'__RT_STUDIO_READERS__': 'false',
 		'__RT_DEV__': String(!prod)  // false for production, true for dev
 	}

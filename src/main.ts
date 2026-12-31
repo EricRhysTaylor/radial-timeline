@@ -38,7 +38,7 @@ import { InquiryService } from './inquiry/InquiryService';
 import { InquiryEstimateService } from './inquiry/services/inquiryEstimateService';
 import { OutputProfileStore } from './ai/cost/outputProfile';
 import { INQUIRY_BRIEFING_VIEW_TYPE, INQUIRY_VIEW_TYPE } from './inquiry/constants';
-import { registerOneDrop } from './oneDrop/registerOneDrop';
+import { openOneDrop, registerOneDrop } from './oneDrop/registerOneDrop';
 import { WRITING_STUDIO_VIEW_TYPE } from './writingStudio/constants';
 import { studioThreads } from './writingStudio/studioThreads';
 import { WritingStudioView } from './writingStudio/WritingStudioView';
@@ -135,7 +135,6 @@ import { t, tCount } from './i18n';
 // Import the new scene analysis function <<< UPDATED IMPORT
 
 // Constants for the view
-declare const __RT_ONE_DROP__: boolean;
 
 export const TIMELINE_VIEW_TYPE = "radial-timeline";
 
@@ -595,6 +594,14 @@ export default class RadialTimelinePlugin extends Plugin {
         return this.timetableService.openDesigner(bookId, selection);
     }
 
+    /**
+     * Every way into importing a manuscript. `path` is a folder or document in
+     * the vault to read at once; `onImported` runs when that one is a book.
+     */
+    public openImport(path?: string, onImported?: () => void): Promise<void> {
+        return openOneDrop(this, path, onImported);
+    }
+
     /** Open (or focus) the Timetable for the timeline's current book or saga. */
     public openTimetable(destination: 'resume' | 'manuscript' = 'resume'): Promise<void> {
         return this.timetableService.open(destination);
@@ -966,8 +973,7 @@ export default class RadialTimelinePlugin extends Plugin {
             WRITING_STUDIO_VIEW_TYPE,
             (leaf: WorkspaceLeaf) => new WritingStudioView(leaf, this)
         );
-        // One drop: the new import screens, unfinished, so no released build has them.
-        if (typeof __RT_ONE_DROP__ !== 'undefined' && __RT_ONE_DROP__) registerOneDrop(this);
+        registerOneDrop(this);
         // Timetable: a Bases view of the book, beside the timeline.
         this.timetableService = new TimetableService(this);
         this.timetableService.register();

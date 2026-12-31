@@ -10,12 +10,12 @@ import { t } from '../i18n';
 import { obsidianImportDeps, unfinishedImport } from './importBook';
 import { ONE_DROP_VIEW_TYPE, OneDropView } from './OneDropView';
 
-/** The one-drop tab and the command that opens it. Only a test build has them (see esbuild.config.mjs). */
+/** The one-drop tab and the command that opens it. */
 export function registerOneDrop(plugin: RadialTimelinePlugin): void {
     plugin.registerView(ONE_DROP_VIEW_TYPE, leaf => new OneDropView(leaf, plugin));
     plugin.addCommand({
-        id: 'one-drop-import',
-        name: t('commands.oneDropImport'),
+        id: 'import-manuscript',
+        name: t('ui.onboardingModal.importTitle'),
         callback: () => { void openOneDrop(plugin); },
     });
     plugin.app.workspace.onLayoutReady(() => { void offerUnfinished(plugin); });
@@ -35,10 +35,12 @@ async function offerUnfinished(plugin: RadialTimelinePlugin): Promise<void> {
     });
 }
 
-async function openOneDrop(plugin: RadialTimelinePlugin): Promise<void> {
+/** See RadialTimelinePlugin.openImport. */
+export async function openOneDrop(plugin: RadialTimelinePlugin, path?: string, onImported?: () => void): Promise<void> {
     const { workspace } = plugin.app;
     const open = workspace.getLeavesOfType(ONE_DROP_VIEW_TYPE)[0];
     const leaf = open ?? workspace.getLeaf('tab');
     if (!open) await leaf.setViewState({ type: ONE_DROP_VIEW_TYPE, active: true });
     await workspace.revealLeaf(leaf);
+    if (path !== undefined && leaf.view instanceof OneDropView) await leaf.view.bring(path, onImported);
 }

@@ -9,6 +9,7 @@
  */
 
 import { ButtonComponent, DropdownComponent, setIcon, TextComponent, ToggleComponent, type Component } from 'obsidian';
+import { isTitleCut } from '../communityShare/bookTransferPlan';
 import { missingOutlineText, renderTargetSelect, truncate } from '../modals/OnboardingScrivenerReview';
 import { flattenScenes } from '../onboarding/adapters/manuscriptModel';
 import { bareFieldName, isDerivedOutlineField, mappingConflicts } from '../onboarding/adapters/scrivenerAdapter';
@@ -87,6 +88,8 @@ function renderBook(host: ReviewHost, panel: HTMLElement): void {
     keep(stage.selectEl, 'stage');
 
     const notes = [...host.reading.warnings, ...(host.reading.fromScrivener && !host.reading.outlineName ? [missingOutlineText()] : [])];
+    const longTitles = host.book.proposals.filter(proposal => isTitleCut(proposal.title)).length;
+    if (longTitles > 0) notes.push(t('ui.oneDrop.longTitles', { scenes: tCount('scene', longTitles) }));
     for (const note of notes) panel.createDiv({ cls: 'ert-onb-warn', text: note });
 }
 

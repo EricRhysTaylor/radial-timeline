@@ -8,7 +8,6 @@ import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { normalizePath, Notice, setIcon, TFolder, type Component } from 'obsidian';
 import RadialTimelinePlugin from '../main';
 import { BookDesignerModal } from '../modals/BookDesignerModal';
-import { OnboardingModal } from '../modals/OnboardingModal';
 import { RT_LOGO_PATHS, RT_LOGO_VIEWBOX } from '../branding/rtLogo';
 import { WELCOME_AUTHOR_IMAGE } from '../branding/welcomeAuthorImage';
 import { hasInquirySessionSidecarInVault, readInquirySidecarVaultIdentity } from '../inquiry/InquiryArtifactStore';

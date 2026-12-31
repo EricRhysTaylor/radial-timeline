@@ -199,8 +199,6 @@
 }
 .ert-timeline-zero__action--second {
   margin-top: 0.6em;
-  background: var(--interactive-normal);
-  color: var(--text-normal);
 }
 .ert-timeline-zero__welcome {
   margin-top: 0.9em;

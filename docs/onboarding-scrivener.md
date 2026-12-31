@@ -2,7 +2,7 @@
 
 1. In Scrivener, select your manuscript in the binder and choose **File → Export → Files…** as plain text, with numbered files. A raw `.scriv` project cannot be imported.
 2. Choose **File → Export → Outliner Contents as CSV…** with Title, Synopsis and the columns you want to bring. Save it next to the exported folder.
-3. Put both in your vault. On the Welcome screen choose **Import manuscript** (or run **Import manuscript** from the command palette) and pick the export. Each export shows its two parts: the scene files and the outline CSV with their properties. An export without a CSV is flagged before you pick it.
+3. On the empty timeline, or on the Welcome screen, choose **Import a manuscript**. Drop the exported folder and the CSV on the timeline together. If the export is already in your vault, choose it under **Found in this vault**.
 4. Review, then **Import**. One screen shows everything:
    - **Scenes**, **Properties** (the outline CSV) and **Order** at the top.
    - **Book title** and **Stage**. The book is written to a new `<Title> RT` folder beside the export.

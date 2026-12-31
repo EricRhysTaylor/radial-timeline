@@ -30,6 +30,6 @@ export async function addBookToManager(
     const newBook = normalizeBookProfile({ ...fields, markerFolder: DEFAULT_MARKER_FOLDER, id: fields.id ?? createBookId(), homeTimeZone }); // SAFE: only a book Community already knows by id brings its own
     plugin.settings.books = [...(plugin.settings.books ?? []), newBook]; // SAFE: the first book seeds an empty list
     await plugin.persistBookSettings();
-    await plugin.setActiveBookId(newBook.id);
+    await plugin.showNewBook(newBook.id);
     return newBook;
 }

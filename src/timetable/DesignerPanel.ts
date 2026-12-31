@@ -21,7 +21,6 @@ import type { BookProfile } from '../types/settings';
 
 import { designerSession, type Session } from './designerSession';
 import { BookDesignerModal } from '../modals/BookDesignerModal';
-import { OnboardingModal } from '../modals/OnboardingModal';
 
 const msg = (key: string) => t('designer.' + key);
 const bookName = (b: BookProfile) => b.title.trim() || b.sourceFolder;

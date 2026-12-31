@@ -9,7 +9,9 @@ import {
     findSafeSceneInsertionPrefix,
     scenePrefixBefore,
     insertSceneAfterAnchor,
-    planActEndScenePrefixes
+    newSceneFrontmatter,
+    planActEndScenePrefixes,
+    planBookEnd
 } from './SceneInsertService';
 
 function settings(overrides: Partial<RadialTimelineSettings> = {}): RadialTimelineSettings {
@@ -112,6 +114,20 @@ describe('planActEndScenePrefixes', () => {
     it('reports no room rather than sorting a scene into the wrong act', () => {
         const items = [scene('Book/20.5 Last.md', 1), scene('Book/20.6 Next.md', 2)];
         expect(planActEndScenePrefixes(items, new Map([[1, ['A.md']]]))).toBeNull();
+    });
+});
+
+describe('a scene added at the end of a book', () => {
+    it('is scene 1 of Act 1 in a book without scenes, and else follows the last scene in its act', () => {
+        expect(planBookEnd([])).toEqual({ prefix: '1', actNumber: 1 });
+        expect(planBookEnd([scene('Book/07 Seven.md', 2), scene('Book/12 Twelve.md', 3), beat('Book/12.1 Finale.md', 3)])).toEqual({ prefix: '13', actNumber: 3 });
+    });
+
+    it('writes the synopsis into the template’s own line, whatever it holds', () => {
+        const made = (overrides: Partial<RadialTimelineSettings> = {}) => newSceneFrontmatter(settings(overrides), { prefix: '4', actNumber: 2, when: '', subplots: ['Main Plot'], synopsis: 'She said: "$& go" # now' }).frontmatter;
+        const line = 'Synopsis: "She said: \\"$& go\\" # now"';
+        expect(made().split('\n').filter(text => text.startsWith('Synopsis'))).toEqual([line]);
+        expect(made()).toMatch(/^Act: 2$/m);
     });
 });
 

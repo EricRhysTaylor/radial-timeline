@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
+import type { TimelineItem } from '../types';
 import { captureDestination } from '../markers/markerFolder';
 import { repairSetup } from './designerSetup';
 import { type ManuscriptMarker } from '../markers/model';
@@ -10,6 +11,7 @@ import { designerCharacters, designerGroups, indexDesigner, relatedCharacters } 
 import { addIdea, emptyContinuity, inbox, noteClasses, noteFields, readContinuity, removeIdea, reviseNote, threadFor, toggleConnection } from './designerModel';
 import { buildTableRow } from './timetableModel';
 import { t } from '../i18n';
+import { DEFAULT_SETTINGS } from '../settings/defaults';
 
 const marker: ManuscriptMarker = {
     schemaVersion: 1, id: 'mrk_0123abcd', bookFolder: 'First', sourceSceneId: 'scn_12345678',
@@ -27,6 +29,7 @@ function fixture() {
         return handles.get(path)!;
     }
     let fail = '';
+    const scenes: TimelineItem[] = [];
     const vault = {
         getFolderByPath: () => true,
         getFileByPath: (path: string) => files.has(path) ? handle(path) : null,
@@ -43,7 +46,7 @@ function fixture() {
         }
     };
     const plugin = { settings: { books: [{ id: 'one', title: 'First', sourceFolder: 'First' }] },
-        markerStore: { pendingSketchLink: () => undefined }, app: {
+        getSceneData: async () => scenes, markerStore: { pendingSketchLink: () => undefined }, app: {
             vault, metadataCache: { getFileCache: (f: TFile) => {
                 const raw = files.get(f.path);
                 return raw?.startsWith('---') ? { frontmatter: noteFields(raw) } : null;
@@ -58,8 +61,24 @@ function fixture() {
             } }
         }
     } as unknown as RadialTimelinePlugin;
-    return { files, handle, plugin, vault, store: new DesignerStore(plugin), stop: (when: string) => { fail = when; }, reopen: () => new DesignerStore(plugin) };
+    return { files, scenes, handle, plugin, vault, store: new DesignerStore(plugin), stop: (when: string) => { fail = when; }, reopen: () => new DesignerStore(plugin) };
 }
+describe('Add a scene', () => {
+    it('writes a numbered scene with an act and every property, after the last scene of the book', async () => {
+        const f = fixture();
+        f.plugin.settings = { ...DEFAULT_SETTINGS, ...f.plugin.settings };
+        const first = await f.store.create('one', 'Scene', 'The Arrival');
+        const text = f.files.get('First/1 The Arrival.md') ?? '';
+        expect(noteFields(text)).toMatchObject({ Class: 'Scene', Act: 1, Synopsis: 'The Arrival', Status: 'Todo' });
+        expect(text).toContain(`${first}`);
+        expect(text).toContain('Main Plot');
+        f.scenes.push({ path: 'First/12 The Ball.md', title: '12 The Ball', date: '', itemType: 'Scene', act: '3', actNumber: 3 });
+        await f.store.create('one', 'Scene', 'The Departure');
+        expect(noteFields(f.files.get('First/13 The Departure.md') ?? '')).toMatchObject({ Act: 3 });
+        await f.store.create('one', 'Sketch', 'An idea');
+        expect(f.files.has('First/An idea.md')).toBe(true);
+    });
+});
 describe('Per-book marker folders', () => {
     function setup() {
         const f = fixture();

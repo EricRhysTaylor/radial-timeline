@@ -478,7 +478,7 @@ describe('importing a book', () => {
             let file = { books: [] as unknown[] };
             const settings = { ...DEFAULT_SETTINGS, books: [] as unknown[], activeBookId: 'before' };
             const save = async (): Promise<void> => { if (!saves.shift()) throw new Error('disk full'); file = structuredClone({ books: settings.books }); };
-            const plugin = { settings, ...elsewhere, readPersistedSettings: async () => ({ kind: 'loaded', data: file }), persistBookSettings: save, setActiveBookId: save } as unknown as RadialTimelinePlugin; // SAFE: register reads these alone
+            const plugin = { settings, ...elsewhere, readPersistedSettings: async () => ({ kind: 'loaded', data: file }), persistBookSettings: save, showNewBook: save } as unknown as RadialTimelinePlugin; // SAFE: register reads these alone
             const deps = obsidianImportDeps(plugin);
             const result = await deps.register(book).then(() => 'in', (error: Error) => error.message);
             return [result, settings.books.length, settings.activeBookId, (await deps.booksOnDisk())?.length];
@@ -491,7 +491,7 @@ describe('importing a book', () => {
 
     it('does not take a save that was put off for a save', async () => {
         const settings = { ...DEFAULT_SETTINGS, books: [] as unknown[] };
-        const plugin = { settings, ...elsewhere, readPersistedSettings: async () => ({ kind: 'loaded', data: { books: [] } }), persistBookSettings: async () => {}, setActiveBookId: async () => {} } as unknown as RadialTimelinePlugin; // SAFE: register reads these alone
+        const plugin = { settings, ...elsewhere, readPersistedSettings: async () => ({ kind: 'loaded', data: { books: [] } }), persistBookSettings: async () => {}, showNewBook: async () => {} } as unknown as RadialTimelinePlugin; // SAFE: register reads these alone
         await expect(obsidianImportDeps(plugin).register(plan())).rejects.toThrow('could not be saved');
         expect(settings.books).toEqual([]);
     });

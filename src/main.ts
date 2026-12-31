@@ -573,10 +573,21 @@ export default class RadialTimelinePlugin extends Plugin {
         }
     }
 
+    /** Show a book, and take the open Timetable along, which may first ask to make its file. */
     public async setActiveBookId(bookId: string): Promise<void> {
-        if (!bookId) return;
+        if (await this.switchToBook(bookId)) await this.timetableService?.followTimeline();
+    }
+
+    /** Show a new book. The Timetable's question about its file stays open meanwhile, so nothing waits for the answer. */
+    public async showNewBook(bookId: string): Promise<void> {
+        if (!await this.switchToBook(bookId)) return;
+        this.timetableService?.followTimeline().catch((error: unknown) => console.error('The Timetable could not follow the timeline to the new book:', error));
+    }
+
+    private async switchToBook(bookId: string): Promise<boolean> {
+        if (!bookId) return false;
         const scopeChanged = this.settings.timelineScope === 'saga';
-        if (this.settings.activeBookId === bookId && !scopeChanged) return;
+        if (this.settings.activeBookId === bookId && !scopeChanged) return false;
         this.settings.activeBookId = bookId;
         this.settings.timelineScope = 'book';
         this.syncLegacySourcePathFromActiveBook();
@@ -587,7 +598,7 @@ export default class RadialTimelinePlugin extends Plugin {
         this.updateTimelineBookHeaders();
         this.inquiryService?.notifyBookSettingsChanged();
         this.settingsTab?.refreshActiveBookSections();
-        await this.timetableService?.followTimeline();
+        return true;
     }
 
     public openBookDesigner(bookId?: string, selection?: string): Promise<boolean> {

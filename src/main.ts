@@ -38,6 +38,7 @@ import { InquiryService } from './inquiry/InquiryService';
 import { InquiryEstimateService } from './inquiry/services/inquiryEstimateService';
 import { OutputProfileStore } from './ai/cost/outputProfile';
 import { INQUIRY_BRIEFING_VIEW_TYPE, INQUIRY_VIEW_TYPE } from './inquiry/constants';
+import { registerOneDrop } from './oneDrop/registerOneDrop';
 import { WRITING_STUDIO_VIEW_TYPE } from './writingStudio/constants';
 import { studioThreads } from './writingStudio/studioThreads';
 import { WritingStudioView } from './writingStudio/WritingStudioView';
@@ -134,6 +135,8 @@ import { t, tCount } from './i18n';
 // Import the new scene analysis function <<< UPDATED IMPORT
 
 // Constants for the view
+declare const __RT_ONE_DROP__: boolean;
+
 export const TIMELINE_VIEW_TYPE = "radial-timeline";
 
 const DEV_PLAINTEXT_KEY_PATTERNS: Array<{ label: string; regex: RegExp }> = [
@@ -966,6 +969,8 @@ export default class RadialTimelinePlugin extends Plugin {
             WRITING_STUDIO_VIEW_TYPE,
             (leaf: WorkspaceLeaf) => new WritingStudioView(leaf, this)
         );
+        // One drop: the new import screens, unfinished, so no released build has them.
+        if (typeof __RT_ONE_DROP__ !== 'undefined' && __RT_ONE_DROP__) registerOneDrop(this);
         // Timetable: a Bases view of the book, beside the timeline.
         this.timetableService = new TimetableService(this);
         this.timetableService.register();

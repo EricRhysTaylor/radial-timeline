@@ -747,6 +747,11 @@ function filesUnder(folder: TFolder): TFile[] {
   return out;
 }
 
+/** Which CSV to try first: one named after the export folder, then one named "outline…". */
+export function outlineRank(csvName: string, exportName: string | undefined): number {
+  return exportName && csvName.toLowerCase().replace(/\.csv$/, '').includes(exportName.toLowerCase()) ? 0 : /outlin/i.test(csvName) ? 1 : 2;
+}
+
 /**
  * Locate the export's Outliner CSV. Scrivener writes it wherever the author
  * saves it — usually BESIDE the exported folder — so search under the export
@@ -759,9 +764,6 @@ function filesUnder(folder: TFolder): TFile[] {
 export async function findScrivenerOutline(app: App, folderPath: string): Promise<OutlineFile | null> {
   const root = app.vault.getAbstractFileByPath(normalizePath(folderPath));
   if (!(root instanceof TFolder)) return null;
-  const exportName = root.name.toLowerCase();
-  const rank = (file: TFile): number =>
-    file.basename.toLowerCase().includes(exportName) ? 0 : /outlin/i.test(file.name) ? 1 : 2;
   const inside = filesUnder(root);
   const sceneNames = inside
     .filter((file) => SCENE_EXTENSIONS.has(file.extension.toLowerCase()) && !isScrivenerAuxiliaryFile(file.name))
@@ -773,7 +775,7 @@ export async function findScrivenerOutline(app: App, folderPath: string): Promis
   for (const [depth, level] of levels.entries()) {
     const csvs = level
       .filter((file) => file.extension.toLowerCase() === 'csv')
-      .sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+      .sort((a, b) => outlineRank(a.name, root.name) - outlineRank(b.name, root.name) || a.name.localeCompare(b.name));
     for (const csv of csvs) {
       const text = await app.vault.cachedRead(csv);
       const outline = parseOutlineSidecar(text);

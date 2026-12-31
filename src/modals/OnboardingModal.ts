@@ -33,7 +33,6 @@ import {
   type MaterializeReport,
   type SceneProposal,
   type EntityProposal,
-  type ImportFlow,
 } from '../onboarding/OnboardingService';
 import type { SurveyResult } from '../onboarding/extraction';
 import { flattenScenes, type ManuscriptModel } from '../onboarding/adapters/manuscriptModel';
@@ -46,6 +45,7 @@ import {
 } from '../onboarding/sceneSplitting';
 import { basename } from '../onboarding/paths';
 import { refreshOnboardingPrompt } from '../onboarding/promptSync';
+import type { ImportFlow } from '../onboarding/importFlow';
 import { proposeScrivenerAutomap, type ScrivenerFieldTarget } from '../onboarding/adapters/scrivenerAdapter';
 import { createBookId, getOverlappingBook, normalizeBookProfile } from '../utils/books';
 import { isPathInFolderScope } from '../utils/pathScope';

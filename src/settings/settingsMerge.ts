@@ -208,16 +208,34 @@ function mergeBookSetups(grewFrom: GrewFrom | null, ours: SettingsRecord, theirs
     // A newer Radial Timeline's record stays as it is.
     if (!here || !there || !both) return merged;
     const was = grewFrom && part(grewFrom, setupsIn);
-    const mergeOne = <T extends string | number>(pick: (setup: BookSetup) => T | undefined, before: Before<BookSetup | undefined>, own: BookSetup, arriving: BookSetup): T | undefined => {
+    // From before the update and without a book: the shared setup is what its next one starts with.
+    if (theirs.bookSetups === undefined && !there.listed.size) {
+        const before = was?.there?.shared ?? there.shared;
+        there.next = { setup: there.shared, was: before, noted: before };
+    }
+    // This computer has just updated without a book, and nothing tells what the file grew from. Only an older version
+    // changes the shared setup, so where the two differ it was changed here.
+    if (!was && ours.bookSetups === undefined && !here.listed.size && there.next && same(there.next.setup, there.next.was)) {
+        here.next = { setup: here.shared, was: there.shared, noted: there.shared };
+    }
+    // An older version's file says the same change until an updated one answers. One taken in before is not a new one.
+    const { next: arrivingNext } = there;
+    if (was && arrivingNext && !same(arrivingNext.setup, arrivingNext.noted)) for (const side of [was.there, was.thereToo]) if (side) {
+        const { setup, noted, was: before } = arrivingNext;
+        const its = side.next?.setup ?? noted;
+        side.next = { noted, was: before, setup: eachPart([setup, its, side.shared, there.shared], pick => pick(side.shared) === pick(there.shared) ? pick(setup) : pick(its)) };
+    }
+    const mergeOne = <T extends string | number>(pick: (setup: BookSetup) => T | undefined, before: Before<BookSetup | undefined>, own: BookSetup, arriving: BookSetup, started?: BookSetup): T | undefined => {
         const old = part(before, setup => setup && pick(setup));
         const chosenHere = !!was && pick(own) !== old.here && pick(own) !== pick(here.shared);
-        if (chosenHere && pick(arriving) === pick(there.shared)) return pick(own);
+        // There it has only what every book shares, or what it was given as a start: nobody chose that.
+        if (chosenHere && (pick(arriving) === pick(there.shared) || (started && pick(arriving) === pick(started)))) return pick(own);
         return mergeValue(old, pick(own), pick(arriving)) as T | undefined; // SAFE: one of the two
     };
-    const mergeSetup = (before: Before<BookSetup | undefined>, own: BookSetup, arriving: BookSetup): BookSetup => ({
-        actCount: mergeOne(setup => setup.actCount, before, own, arriving) ?? arriving.actCount,
-        actLabelsRaw: mergeOne(setup => setup.actLabelsRaw, before, own, arriving) ?? arriving.actLabelsRaw,
-        subplotColors: Array.from({ length: Math.max(own.subplotColors.length, arriving.subplotColors.length) }, (_, i) => mergeOne(setup => setup.subplotColors[i], before, own, arriving))
+    const mergeSetup = (before: Before<BookSetup | undefined>, own: BookSetup, arriving: BookSetup, started?: BookSetup): BookSetup => ({
+        actCount: mergeOne(setup => setup.actCount, before, own, arriving, started) ?? arriving.actCount,
+        actLabelsRaw: mergeOne(setup => setup.actLabelsRaw, before, own, arriving, started) ?? arriving.actLabelsRaw,
+        subplotColors: Array.from({ length: Math.max(own.subplotColors.length, arriving.subplotColors.length) }, (_, i) => mergeOne(setup => setup.subplotColors[i], before, own, arriving, started))
             .filter(color => color !== undefined),
     });
     const beforeOf = (pick: (file: Setups) => BookSetup | undefined): Before<BookSetup | undefined> =>
@@ -227,16 +245,17 @@ function mergeBookSetups(grewFrom: GrewFrom | null, ours: SettingsRecord, theirs
     if (!was && theirs.bookSetups === undefined) for (const id of here.own.keys()) there.own.delete(id);
     const own = new Map([...both.own.keys()].map(id => {
         const [ourOwn, arriving] = [here.own.get(id), there.own.get(id)];
-        if (ourOwn && arriving) return [id, mergeSetup(beforeOf(file => file.own.get(id)), ourOwn, arriving)] as const;
-        // New on one side: the other changed the shared setup without knowing this book. With no book there, `next` has that change.
-        if (ourOwn) return [id, there.next ? ourOwn : withSharedChanges(ourOwn, here.shared, shared)] as const;
+        if (ourOwn && arriving) return [id, mergeSetup(beforeOf(file => file.own.get(id)), ourOwn, arriving, there.started.get(id))] as const;
+        // New on one side: the other changed the shared setup without knowing this book. With no book there, `next` has that
+        // change. With nothing to tell a change from an old value, a book added to an empty vault keeps what it started with.
+        if (ourOwn) return [id, there.next || (!was && here.started.has(id)) ? ourOwn : withSharedChanges(ourOwn, here.shared, shared)] as const;
         if (arriving) return [id, here.next ? arriving : withSharedChanges(arriving, there.shared, shared)] as const;
         return [id, both.own.get(id)!] as const; // SAFE: one of its keys
     }));
     for (const [id, setup] of [...here.own, ...there.own]) if (!own.has(id)) own.set(id, setup);
     // What the author changed on a side without a book: since both had none, or since its last book went.
     const typed = ({ next }: Setups, before: Setups | null | undefined): NextBook | undefined =>
-        next && { setup: next.setup, was: before?.next && same(before.next.was, next.was) ? before.next.setup : next.was };
+        next && { ...next, was: before?.next && same(before.next.was, next.was) ? before.next.setup : next.was };
     const [typedHere, typedThere] = [typed(here, was?.here), typed(there, was?.there)];
     const added = (side: Setups, other: Setups, change: NextBook | undefined, before: Setups | null | undefined): void => {
         if (!change) return;
@@ -245,37 +264,47 @@ function mergeBookSetups(grewFrom: GrewFrom | null, ours: SettingsRecord, theirs
         const starts = [...side.own].filter(([id]) => !isNew(id)).map(([, setup]) => setup).concat(side.shared, change.was);
         for (const id of both.listed) if (isNew(id)) {
             const its = own.get(id)!; // SAFE: every listed book has one
-            own.set(id, eachPart([its, change.was, change.setup, ...starts], pick =>
-                pick(change.was) !== pick(change.setup) && starts.some(setup => pick(setup) === pick(its)) ? pick(change.setup) : pick(its)));
+            const itsStarts = [...starts, side.started.get(id) ?? change.was];
+            own.set(id, eachPart([its, change.was, change.setup, ...itsStarts], pick =>
+                pick(change.was) !== pick(change.setup) && itsStarts.some(setup => pick(setup) === pick(its)) ? pick(change.setup) : pick(its)));
         }
     };
     added(here, there, typedThere, was?.here);
     added(there, here, typedHere, was?.there);
-    const start = (side: Setups): BookSetup => side.next?.setup ?? chosenInAny([...side.listed].map(id => side.own.get(id)!), side.shared); // SAFE: every listed book has one
+    const startFrom = (ids: string[], setups: Map<string, BookSetup>, from: BookSetup): BookSetup => chosenInAny(ids.map(id => setups.get(id)!), from); // SAFE: every listed book has one
+    const start = (side: Setups): BookSetup => side.next?.setup ?? startFrom([...side.listed], side.own, side.shared);
     const startOf = (side: Setups | null): BookSetup | undefined => side ? start(side) : undefined;
-    // One side still had books, and the other removed the last one: its entry, with what changed in those books since.
+    // One side still had books, and the other removed the last one: its entry, with what changed since in the book it came from.
     const besideEmpty = (side: Setups, other: Setups, before: Setups | null | undefined): BookSetup => {
-        const changes = [...side.listed].flatMap(id => before?.own.has(id) ? [[before.own.get(id)!, side.own.get(id)!] as const] : []); // SAFE: every listed book has one
+        const changes = [...side.own].flatMap(([id, now]) => before?.own.has(id) ? [[before.own.get(id)!, now] as const] : []); // SAFE: just checked
         return !before || side.next || !other.next ? start(side) : eachPart([other.next.setup, ...changes.flat()], pick => {
-            const change = changes.filter(([old, now]) => pick(old) !== pick(now)).pop();
+            const change = changes.filter(([old, now]) => pick(old) === pick(other.next!.setup) && pick(old) !== pick(now)).pop(); // SAFE: checked above
             return pick(change ? change[1] : other.next!.setup); // SAFE: checked above
         });
     };
     const nextBook = (): NextBook => {
-        const [ours, arriving, before] = [besideEmpty(here, there, was?.here), besideEmpty(there, here, was?.there), was ? part(was, startOf) : { here: undefined, there: undefined, thereToo: undefined }];
+        // Each side removed the other's books: the same on both computers, whichever file arrives.
+        if (!here.next && !there.next) {
+            const setup = startFrom([...here.listed, ...there.listed].sort(), own, shared);
+            return { setup, was: setup, noted: setup };
+        }
+        const [ourStart, arriving, before] = [besideEmpty(here, there, was?.here), besideEmpty(there, here, was?.there), was ? part(was, startOf) : { here: undefined, there: undefined, thereToo: undefined }];
         const changed = (change: NextBook | undefined, pick: (setup: BookSetup) => unknown) => !!change && pick(change.setup) !== pick(change.was);
-        const all = [ours, arriving];
+        const all = [ourStart, arriving];
+        // An older version saved it empty, and the entry is only worked out from its record. This side noted its own.
+        const workedOut = here.next && there.next && isRecord(ours.bookSetups) && isRecord(ours.bookSetups.next) && !(isRecord(theirs.bookSetups) && isRecord(theirs.bookSetups.next));
         const setup = eachPart(all, pick => changed(typedHere, pick) !== changed(typedThere, pick)
-            ? pick(changed(typedHere, pick) ? ours : arriving)
-            : was && !here.next !== !there.next ? pick(here.next ? arriving : ours)
-                : mergeValue(part(before, side => side && pick(side)), pick(ours), pick(arriving)) as ReturnType<typeof pick>); // SAFE: one of the two
+            ? pick(changed(typedHere, pick) ? ourStart : arriving)
+            : workedOut && !changed(typedThere, pick) ? pick(ourStart)
+            : was && !here.next !== !there.next ? pick(here.next ? arriving : ourStart)
+                : mergeValue(part(before, side => side && pick(side)), pick(ourStart), pick(arriving)) as ReturnType<typeof pick>); // SAFE: one of the two
         // Still a change by the author, for a book that another computer adds.
-        return { setup, was: eachPart(all, pick => pick(changed(typedHere, pick) ? here.next!.was : changed(typedThere, pick) ? there.next!.was : setup)) }; // SAFE: changed there, so it has one
+        return { setup, noted: setup, was: eachPart(all, pick => pick(changed(typedHere, pick) ? here.next!.was : changed(typedThere, pick) ? there.next!.was : setup)) }; // SAFE: changed there, so it has one
     };
     return {
         ...merged,
         ...(Array.isArray(ours.subplotColors) && Array.isArray(theirs.subplotColors) ? { subplotColors: [...shared.subplotColors] } : {}),
-        ...(own.size ? { bookSetups: setupsRecord({ shared, own, listed: both.listed, started: new Map([...here.started, ...there.started]), ...(both.listed.size ? {} : { next: nextBook() }) }) } : {}),
+        ...(own.size || here.next || there.next ? { bookSetups: setupsRecord({ shared, own, listed: both.listed, started: new Map([...here.started, ...there.started]), ...(both.listed.size ? {} : { next: nextBook() }) }) } : {}),
     };
 }
 

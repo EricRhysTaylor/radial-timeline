@@ -101,8 +101,11 @@ export function eachPart(setups: readonly BookSetup[], part: <T extends string |
 const withChanges = (setup: BookSetup, was: BookSetup, is: BookSetup): BookSetup =>
     eachPart([setup, was, is], pick => pick(was) === pick(is) ? pick(setup) : pick(is));
 
-/** What the next book starts with, while there is none, and what it was when the last one went. */
-export interface NextBook { setup: BookSetup; was: BookSetup }
+/**
+ * What the next book starts with, while there is none, and what it was when the last one went. `noted` is the entry
+ * without a change an older version made to the shared setup, which is not in the record yet.
+ */
+export interface NextBook { setup: BookSetup; was: BookSetup; noted: BookSetup }
 
 /** What settings say, whichever version wrote them. */
 export interface Setups {
@@ -142,7 +145,7 @@ function recordedSetups(settings: BookSetupSettings): { setups: Setups; added: (
     // Saved with no book. Or an older version removed every book this record lists, and may have added others since.
     const wasEmptied = !!stored && !books.some(([id]) => listed.has(id)) && (books.length > 0 || !listed.size);
     const setup = read(stored?.next) ?? (wasEmptied ? chosenInAny(books.map(([, own]) => own), noted) : undefined);
-    const next = setup && { setup: withChanges(setup, noted, shared), was: read(stored?.nextWas) ?? setup };
+    const next = setup && { setup: withChanges(setup, noted, shared), was: read(stored?.nextWas) ?? setup, noted: setup };
     const own = new Map([...removed, ...books].map(([id, its]) => {
         // It came back to a vault without a book: what the author typed there is for it.
         const back = next && listed.has(id) && !books.some(([book]) => book === id);
@@ -195,7 +198,10 @@ export function changeBookSetup(settings: BookSetupSettings, bookId: string | un
     const id = bookId ?? activeBookId(settings);
     const record = recordOf(settings);
     if (!record) {
+        const nextWas = sharedSetup(settings);
         Object.assign(settings, change);
+        // No book yet, or none left: noted as the author's choice, so a file from another computer doesn't replace it.
+        if (id === undefined && settings.bookSetups === undefined) settings.bookSetups = { schemaVersion: BOOK_SETUPS_SCHEMA_VERSION, books: {}, next: sharedSetup(settings), nextWas, shared: sharedSetup(settings) };
         return;
     }
     if (id === undefined) {
@@ -245,7 +251,7 @@ function fillIn(settings: BookSetupSettings, here: { activeBefore: string | unde
     const before = here?.activeBefore === undefined ? undefined : own.get(here.activeBefore);
     for (const { id, copy } of books) if (!own.has(id)) own.set(id, (here && copy ? own.get(copy.sourceBookId) : undefined) ?? before ?? added(id));
     // The last book just went here.
-    if (setups.next && before && !settings.bookSetups?.next) setups.next = { setup: before, was: before };
+    if (setups.next && before && !settings.bookSetups?.next) setups.next = { setup: before, was: before, noted: before };
     const next = setupsRecord(setups);
     if (same(settings.bookSetups, next)) return false;
     settings.bookSetups = next;
@@ -265,7 +271,7 @@ export function setupsIn(file: SettingsFile): Setups | null {
 /** A settings file with its books' setups worked out: what an older version changed is in them, not still to do. */
 export function withBookSetups(file: SettingsFile): SettingsFile {
     const setups = setupsIn(file);
-    return setups?.own.size ? { ...file, bookSetups: setupsRecord(setups) } : file;
+    return setups && (setups.own.size || setups.next) ? { ...file, bookSetups: setupsRecord(setups) } : file;
 }
 
 /**

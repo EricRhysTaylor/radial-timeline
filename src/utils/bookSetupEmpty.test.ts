@@ -55,7 +55,7 @@ const actsAfter = (books: string[], order: string[]): Array<string | number> => 
 const typed = (books: string[], order: string[]): string | number => {
     const vault = new Vault(false, books);
     for (const step of order) vault.step(step);
-    return vault.choices.filter(({ next, what }) => next && what === 'acts').pop()!.value;
+    return vault.choices.filter(({ what }) => what === 'acts').pop()!.value;
 };
 const BOTH_KNOW = ['sync to old', 'sync to new', 'sync to old'];
 
@@ -88,6 +88,7 @@ describe('the acts of the next book, by how the vault became empty', () => {
         ['book a went first, then an older version removes the other, closed here', ['b', 'a'], [...OWN, 'new removes', 'sync to old', 'old removes', 'sync to closed new'], 3],
         ['the same, with 4 shared acts and 5 for book a, open here', ['b', 'a'], ['old acts', 'sync to new', 'new acts', 'sync to old', 'new removes', 'sync to old', 'old removes', 'sync to new'], 4],
         ['the same, with 4 shared acts and 5 for book a, closed here', ['b', 'a'], ['old acts', 'sync to new', 'new acts', 'sync to old', 'new removes', 'sync to old', 'old removes', 'sync to closed new'], 4],
+        ['each computer removes another book, after an older version changed the shared acts: book a’s own', ['a', 'b'], [...OWN, 'old removes', 'old acts', 'new removes', 'sync to new'], 4],
         ['no book has acts of its own', ['a'], ['new removes'], 3],
     ])('%s', (_name, books, order, acts) => {
         for (const adder of ['new', 'old']) for (const restart of [[], ['new restarts']]) {
@@ -95,5 +96,28 @@ describe('the acts of the next book, by how the vault became empty', () => {
         }
         // Added in the older version before this one saw that the vault was empty.
         if (order.includes('old removes') && order[order.length - 1] === 'sync to closed new') expect(actsAfter(books, [...order.slice(0, -1), 'old adds'])).toEqual([acts, acts]);
+    });
+});
+
+describe('the last number typed, where the two computers met later', () => {
+    it.each<[string, string[], string[]]>([
+        ['typed here after an older version changed the shared acts', ['a'], [...OWN, 'new removes', 'old acts', 'both sync at once', 'new acts', 'sync to new']],
+        ['typed in the older version just before it updated', ['a'], ['old removes', 'both sync at once', 'old acts', 'old updates', 'sync to old']],
+        ['the same, and the other computer’s file doesn’t arrive first', ['a'], ['old removes', 'sync to new', 'old acts', 'old updates', 'sync to new']],
+        ['typed right after the update, in a vault with nothing recorded yet', ['a'], ['new removes', 'old removes', 'old updates', 'old acts', 'sync to old']],
+        ['the same, and the other computer’s file arrives first', ['a'], ['new removes', 'old removes', 'old updates', 'old acts', 'sync to new']],
+    ])('%s', (_name, books, order) => {
+        const acts = typed(books, order);
+        for (const adder of ['new', 'old']) expect(new Set(actsAfter(books, [...order, ...BOTH_KNOW, `${adder} adds`])), `added on the ${adder} one`).toEqual(new Set([acts]));
+    });
+    it('acts typed in the older version, which then updates and adds the book before anything arrives', () => {
+        const order = [...OWN, 'old removes', 'old acts', 'old updates', 'old adds'];
+        const acts = typed(['a'], order);
+        for (const first of ['sync to old', 'sync to new']) expect(actsAfter(['a'], [...order, first]), first).toContain(acts);
+    });
+    it('acts typed for the book an older version added, before that computer’s file arrives again', () => {
+        const order = [...OWN, 'new removes', 'old adds', 'both sync at once', 'new acts', 'sync to new'];
+        const acts = typed(['a'], order);
+        expect(actsAfter(['a'], order)).toEqual([acts, acts]);
     });
 });

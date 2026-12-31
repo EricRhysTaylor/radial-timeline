@@ -40,6 +40,10 @@ interface Choice {
     used?: boolean;
     /** No choice: the last book went (`what` is GONE). The next one starts from one of these. */
     from?: string[];
+    /** Made in the older version. */
+    older?: boolean;
+    /** Not sent before Obsidian started again, or made before any file came after that: an arriving one can win, as for any setting. */
+    unsure?: boolean;
 }
 interface Sent { json: string; knows: ReadonlySet<number>; seen: ReadonlySet<string> }
 const WHAT = ['acts', '0', '1'];
@@ -58,6 +62,8 @@ class Computer {
     /** The last book that was open, once there is none. */
     /** The books an older version removed here, one after the other. */
     emptied: string[] = [];
+    /** Nothing arrived since Obsidian started again here. */
+    fresh = false;
 
     constructor(readonly name: string, public updated: boolean, start: File, active: string) {
         this.settings = { ...plain(start), activeBookId: active } as Settings;
@@ -130,6 +136,7 @@ class Computer {
         this.seen = new Set([...this.seen, ...sent.seen]);
         this.file = { json: sent.json, knows: sent.knows, seen: sent.seen };
         if (keptOwn) this.save();
+        this.fresh = false;
     }
 
     /** The other computer's file replaces this one's while Obsidian is closed here. Only when it has every save made here. */
@@ -156,7 +163,7 @@ export class Vault {
     choices: Choice[] = [];
     private added = 0;
     /** What each book was added with: the choices known then, the settings it brought its own of, and those typed for it while there was no book. */
-    private readonly created = new Map<string, { knows: ReadonlySet<number>; own: string[]; typed: string[]; copied: string[]; older: boolean; first: boolean }>();
+    private readonly created = new Map<string, { knows: ReadonlySet<number>; own: string[]; typed: string[]; copied: string[]; older: boolean; first: boolean; lost?: boolean }>();
     private readonly removed = new Map<Computer, BookProfile>();
     readonly start: File = { books: [book('a'), book('b')], actCount: 3, actLabelsRaw: '', subplotColors: [...RINGS], savedBy: { new: 1, old: 1 } };
     new: Computer;
@@ -191,7 +198,7 @@ export class Vault {
     private forBook(on: Computer, id: string, what: string, value: string | number, more: Partial<Choice> = {}): void {
         const n = this.choices.length + 1;
         if (this.today) on.settings[`${id} ${what}`] = value;
-        this.choices.push({ id: n, book: id, what, value, after: new Set(on.knows), ...more });
+        this.choices.push({ id: n, book: id, what, value, after: new Set(on.knows), unsure: on.fresh, ...more });
         on.knows.add(n);
     }
 
@@ -207,7 +214,7 @@ export class Vault {
         if (direct && this.today) on.settings[`${id ?? 'next'} ${what}`] = value;
         else if (direct) changeBookSetup(on.settings, id, change);
         else Object.assign(on.settings, change);
-        this.choices.push({ id: n, ...(direct ? { book: id } : { shared: true }), what, value, after: new Set(on.knows), ...(id === undefined ? { next: true, seen: new Set(on.seen) } : {}) });
+        this.choices.push({ id: n, ...(direct ? { book: id } : { shared: true }), what, value, after: new Set(on.knows), ...(id === undefined ? { next: true, seen: new Set(on.seen) } : {}), older: !this.byBook.has(on.name), unsure: on.fresh && (id !== undefined || !this.byBook.has(on.name)) });
         on.knows.add(n);
         on.save();
     }
@@ -241,7 +248,8 @@ export class Vault {
             const from = how === 'drafts' ? first.id : on.settings.activeBookId!;
             for (const what of WHAT) {
                 const latest = this.latest(from, what, on.knows);
-                if (latest.some(choice => choice.book)) carried.push([what, this.valueOf(on, from, what), {}]);
+                if (latest.some(choice => choice.book && !choice.accept) || (latest.length && !this.created.has(from) && latest.some(choice => choice.book))) carried.push([what, this.valueOf(on, from, what), {}]);
+                else if (this.created.has(from) && this.forListed(from, what).some(choice => !choice.shared || choice.next)) carried.push([what, this.valueOf(on, from, what), { accept: [this.valueOf(on, from, what), ...this.forListed(from, what).flatMap(choice => choice.accept ?? [choice.value])] }]);
                 // A copy of a book with its own.
                 if (this.created.get(from)?.own.includes(what) || latest.some(choice => choice.book && !choice.carried)) made.copied.push(what);
             }
@@ -262,10 +270,19 @@ export class Vault {
     /** Those that no later one of them replaced. */
     private readonly last = (choices: Choice[]): Choice[] => choices.filter(choice => !choices.some(later => later.after.has(choice.id)));
 
+    private inGone = false;
     /** The last choices for a book that is gone, and one made in the older version while it was there. */
     private forGone(id: string, what: string, among: ReadonlySet<number>): Choice[] {
         const own = this.latest(id, what, among);
+        // Typed for the next book while this one was added on another computer, or shared there beside it.
+        if (this.created.has(id) && !this.inGone) {
+            this.inGone = true;
+            const listed = this.forListed(id, what).filter(choice => !choice.id || among.has(choice.id));
+            this.inGone = false;
+            if (listed.length) return [...own, ...listed, ...this.last(this.choices.filter(choice => choice.what === what && among.has(choice.id) && choice.shared && !choice.next))];
+        }
         const either = this.last(this.choices.filter(choice => choice.what === what && among.has(choice.id) && !choice.next && (choice.book === id || choice.shared)));
+        if (own.some(choice => choice.unsure)) own.push(...this.choices.filter(choice => choice.what === what && choice.book === id));
         return own.length ? [...own, ...either] : [this.unset(what)];
     }
 
@@ -281,8 +298,10 @@ export class Vault {
         const beside = this.last(known.filter(choice => choice.what === what && choice.shared)).filter(choice => !choice.next && typed.every(other => !other.after.has(choice.id)));
         // A removed book changed on the other computer, which didn't know yet.
         const unseen = this.last(known.filter(choice => choice.what === what && this.gone.has(choice.book!) && !choice.carried && gone.every(event => !event.after.has(choice.id))));
-        const removed = gone.flatMap(({ from }) => from!.flatMap(id => this.forGone(id, what, among)));
-        if (!typed.length) return [...removed, ...unseen];
+        const removed = gone.flatMap(({ from, older }) => [...from!.flatMap(id => this.forGone(id, what, among)), ...(older ? this.last(known.filter(choice => choice.what === what && choice.shared)) : [])]);
+        // Typed before the last one went, or on a computer that never saw that one.
+        if (!typed.length || gone.some(event => typed.some(choice => !choice.after.has(event.id) && event.from!.some(id => !choice.seen!.has(id) || this.created.get(id)?.own.includes(what))))
+            || typed.some(choice => choice.unsure && choice.older)) return [...typed, ...beside, ...removed, ...unseen, ...(gone.some(event => event.unsure) ? known.filter(choice => choice.what === what) : [])];
         // A book took it, and went too.
         return [...typed, ...beside, ...(typed.some(choice => choice.used) ? [...removed, ...unseen, ...this.last(known.filter(choice => choice.what === what && this.gone.has(choice.book!)))] : [])];
     }
@@ -291,26 +310,48 @@ export class Vault {
     private forListed(id: string, what: string): Choice[] {
         const latest = this.latest(id, what);
         const made = this.created.get(id);
-        if (!made || made.own.includes(what) || latest.some(choice => choice.book && !choice.carried)) return latest;
+        // Removed, and back because this computer no longer knew the earlier files: a number typed meanwhile is for it.
+        if (!made && this.gone.has(id)) return [...latest, this.unset(what), ...this.choices.filter(choice => choice.what === what && (choice.next || choice.book === id))];
+        const unsure = made && latest.some(choice => choice.unsure);
+        if (!unsure && (!made || made.own.includes(what) || latest.some(choice => choice.book && !choice.carried))) return [...latest, ...this.last(this.choices.filter(choice => choice.next && choice.what === what && !made?.knows.has(choice.id)))
+            .filter(choice => made && !made.own.includes(what) && latest.some(own => !own.after.has(choice.id)))];
         const either = latest.length ? [...latest] : [this.unset(what)];
         // The older version showed this book with the shared setup, and it was changed there.
         const shared = this.last(this.choices.filter(choice => choice.shared && !choice.next && choice.what === what && !made.knows.has(choice.id)));
-        if (made.first || made.older) either.push(...shared);
+        // Its number is the one every book shares, so a later shared one is for it too.
+        const follows = latest.some(choice => choice.accept?.some(value => [this.unset(what), ...this.choices].some(other => other.what === what && other.shared && other.value === value)));
+        if (made.first || made.older || follows) either.push(...shared);
+        // Its computer started again before it had sent this book: what arrives wins, as for any setting.
+        if (made.older && made.lost) either.push(this.unset(what));
+        if (unsure) either.push(...this.choices.filter(choice => choice.what === what && choice.book === id));
+        // The older version changed the acts it showed for the book this one was copied from.
+        if (made.copied.includes(what)) either.push(...this.last(this.choices.filter(choice => choice.shared && !choice.next && choice.what === what)));
+        // A second book there: the file doesn't tell it from the first, which took what was typed. Its own ones stood in the file as that computer knew them.
+        if (made.older && !made.first) either.push(this.unset(what), ...this.choices.filter(choice => choice.next && choice.what === what), ...[...this.goneThere].flatMap(book => this.latest(book, what, made.knows)),
+            ...this.choices.filter(choice => choice.carried && choice.what === what && this.created.get(choice.book!)?.older));
         // It was added there beside another book, and that one went: the file doesn't tell which came first.
         if (made.older && !made.first) either.push(...[...this.goneThere].flatMap(book => this.forGone(book, what, new Set(this.choices.map(choice => choice.id)))));
         // It was added there, and another computer added a book or removed the last one: nothing tells whether this one was the next.
         const elsewhere = this.choices.filter(choice => choice.what === GONE && !choice.seen!.has(id));
         if (made.older && ([...this.created].some(([other, its]) => other !== id && !its.older) || elsewhere.length)) {
             const all = this.last(this.choices.filter(choice => choice.shared && choice.what === what));
-            either.push(...(all.length ? all : [this.unset(what)]), ...elsewhere.flatMap(({ from }) => from!.flatMap(book => this.forGone(book, what, new Set(this.choices.map(choice => choice.id))))));
+            either.push(...(all.length ? all : [this.unset(what)]), ...elsewhere.flatMap(({ from, after }) => from!.flatMap(book => [...this.latest(book, what, after), ...this.forGone(book, what, new Set(this.choices.map(choice => choice.id)))])));
         }
-        const typed = this.choices.filter(choice => choice.next && choice.what === what && !made.knows.has(choice.id) && !choice.seen!.has(id)
+        const typed = this.choices.filter(choice => choice.next && choice.what === what && !made.knows.has(choice.id) && (!choice.seen!.has(id) || this.gone.has(id))
             && !this.choices.some(later => later.what === what && later.after.has(choice.id) && (later.next || later.book === id)));
         const nobodyTook = typed.filter(choice => !choice.used);
         // The author typed another for this book, or for the one it was made from: one of the two.
-        const both = made.typed.includes(what) || made.copied.includes(what) || shared.length
+        const both = !made.first || made.typed.includes(what) || made.copied.includes(what) || shared.length
             || this.choices.some(choice => choice.what === what && choice.shared && !choice.next && typed.some(other => !other.after.has(choice.id) && !choice.after.has(other.id)));
-        return nobodyTook.length && !both ? nobodyTook : [...either, ...typed];
+        return nobodyTook.length && !both && !this.gone.has(id) && !unsure ? nobodyTook : [...either, ...typed];
+    }
+
+    private startsAgain(on: Computer): void {
+        const other = on === this.new ? this.old : this.new;
+        // This version notes what is typed while there is no book, so that one still wins.
+        for (const choice of this.choices) if (on.knows.has(choice.id) && !other.knows.has(choice.id) && (!choice.next || choice.older)) choice.unsure = true;
+        on.start();
+        on.fresh = true;
     }
 
     /** The open book goes. */
@@ -336,7 +377,7 @@ export class Vault {
         const n = this.choices.length + 1;
         // The older version keeps the entry another computer made, beside its own book.
         const from = this.byBook.has(on.name) ? removed : [...new Set([...removed, ...this.choices.flatMap(choice => choice.from ?? [])])];
-        this.choices.push({ id: n, what: GONE, value: '', after: new Set(on.knows), seen: new Set(on.seen), from });
+        this.choices.push({ id: n, what: GONE, value: '', after: new Set(on.knows), seen: new Set(on.seen), from, older: !this.byBook.has(on.name), unsure: on.fresh });
         on.knows.add(n);
     }
 
@@ -356,9 +397,10 @@ export class Vault {
                 if (this.byBook.has(by)) return;
                 this.byBook.add(by);
                 on.updated = !this.today;
-                on.start();
+                for (const made of this.created.values()) made.lost = true;
+                this.startsAgain(on);
             }
-            else if (what === 'restarts') on.start();
+            else if (what === 'restarts') this.startsAgain(on);
             else if (what === 'adds' || what === 'drafts' || what === 'imports' || what === 'readds') this.add(on, what);
             else if (what === 'removes') this.remove(on);
             else this.choose(on, what);
@@ -378,7 +420,8 @@ export class Vault {
         const empty = !to.settings.books!.length;
         to.take(file);
         // Each computer removed another book.
-        if (!empty && !to.settings.books!.length && !this.choices.some(choice => choice.what === GONE && to.knows.has(choice.id) && [...to.seen].every(id => choice.seen!.has(id)))) this.lastWent(to, [...this.gone]);
+        if (!empty && !to.settings.books!.length && !this.choices.some(choice => choice.what === GONE && to.knows.has(choice.id) && [...to.seen].every(id => choice.seen!.has(id)
+            && !(this.created.get(id)?.knows ?? new Set()).has(choice.id)))) this.lastWent(to, [...this.gone]);
         // An older version now shows that book with the shared acts typed for the next one: nothing in its file tells the two apart.
         if (empty && to.settings.books!.length && !this.byBook.has(to.name)) for (const choice of this.choices) if (choice.next && choice.shared && to.knows.has(choice.id)) choice.used = true;
     }
@@ -388,7 +431,7 @@ export class Vault {
     }
 
     /** What is wrong after this order: which setting, and how. */
-    problems(): Array<{ what: string; how: string }> {
+    problems(again = false): Array<{ what: string; how: string }> {
         this.settle();
         this.step('old updates');
         this.settle();
@@ -401,6 +444,12 @@ export class Vault {
             const from = id === undefined ? this.forNext(what, all) : this.forListed(id, what);
             const typed = from.find(choice => choice.next || id === undefined);
             const [here, there] = [this.valueOf(this.new, id, what, typed), this.valueOf(this.old, id, what, typed)];
+            // Typed on both, and the files crossed: each has the other's until the next save, as for any setting.
+            const crossed = here !== there && (id === undefined || this.last(this.choices.filter(choice => choice.what === what && (choice.next || choice.shared))).length > 1);
+            if (crossed && !again) {
+                this.new.save();
+                return this.problems(true);
+            }
             if (here !== there) found.push({ what: name, how: `${name}: ${here} on one computer, ${there} on the other` });
             const right = from.length ? from.flatMap(choice => choice.accept ?? [choice.value]) : [what === 'acts' ? 3 : RINGS[Number(what)]];
             if (here === there && !right.includes(here)) found.push({ what: name, how: `${name}: ${here}, not ${[...new Set(right)].join(' or ')}` });

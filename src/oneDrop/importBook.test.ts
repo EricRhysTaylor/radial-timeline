@@ -417,11 +417,14 @@ describe('importing a book', () => {
         expect(await finishImport(made.deps, book)).toMatchObject({ kind: 'stopped', message: expect.stringContaining('Harbor/01 Dawn.md') });
     });
 
-    it('finds a note that left the folder before Obsidian has read it', async () => {
+    it('finds a note that left the folder before Obsidian has read it, past a file that can’t be read', async () => {
         const { content, sceneId } = plan().notes[0];
-        const files = ['Harbor/01 Dawn.md', 'Notes/Mine.md', `${FOLDER}/01 Dawn.md`].map(path => ({ path }));
+        const files = ['Offline.md', 'Harbor/01 Dawn.md', 'Notes/Mine.md', `${FOLDER}/01 Dawn.md`].map(path => ({ path }));
         const app = {
-            vault: { getMarkdownFiles: () => files, read: async (file: { path: string }) => (file.path === 'Notes/Mine.md' ? 'mine' : content) },
+            vault: { getMarkdownFiles: () => files, read: async (file: { path: string }) => {
+                if (file.path === 'Offline.md') throw new Error('not on this computer');
+                return file.path === 'Notes/Mine.md' ? 'mine' : content;
+            } },
             metadataCache: { getFileCache: () => null },
         };
         const deps = obsidianImportDeps({ ...elsewhere, app } as unknown as RadialTimelinePlugin); // SAFE: only these are read

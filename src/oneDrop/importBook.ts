@@ -22,7 +22,7 @@
  * The vault and the saved book are passed in, so tests can stop at any step.
  */
 
-import { MarkdownView } from 'obsidian';
+import { MarkdownView, type TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { isTitleCut, nameProblem, sceneNumberWidth, transferNoteName, transferNotePath } from '../communityShare/bookTransferPlan';
@@ -371,6 +371,15 @@ export function obsidianImportDeps(plugin: RadialTimelinePlugin): ImportDeps {
         if (read.kind === 'absent') return [];
         return read.kind === 'loaded' ? (read.data as Partial<RadialTimelineSettings>).books ?? [] : null; // SAFE: only the books are read, and a file without them has none
     };
+    /** A file nobody can open says nothing about this book, so it must not hold the import. */
+    const unreadSceneId = async (file: TFile): Promise<string | undefined> => {
+        try {
+            return sceneIdOnDisk(await app.vault.read(file));
+        } catch (error) {
+            console.warn('One drop: a note could not be read while looking for moved scenes:', file.path, error);
+            return undefined;
+        }
+    };
     let isClosed = false;
     plugin.register(() => { isClosed = true; });
     return {
@@ -398,7 +407,7 @@ export function obsidianImportDeps(plugin: RadialTimelinePlugin): ImportDeps {
                     if (isPathInFolderScope(file.path, folder)) continue;
                     const cache = app.metadataCache.getFileCache(file);
                     // Obsidian has not read a note that was moved while it was closed yet.
-                    const sceneId = cache ? readSceneId(cache.frontmatter) : sceneIdOnDisk(await app.vault.read(file));
+                    const sceneId = cache ? readSceneId(cache.frontmatter) : await unreadSceneId(file);
                     if (sceneId && sceneIds.has(sceneId)) found.push(file.path);
                 }
                 return found;

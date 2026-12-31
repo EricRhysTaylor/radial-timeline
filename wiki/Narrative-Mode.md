@@ -6,7 +6,7 @@ Narrative Mode is your primary manuscript-order workspace. It displays all scene
 
 ## Key Features
 
-*   **Structure**: Scenes are distributed across Act 1..Act N (based on your **Settings → Core → Acts → Act count**).
+*   **Structure**: Scenes are distributed across Act 1..Act N. Each book has its own number of acts, set in **Settings → Core → Acts → Act count**.
 *   **Book or Saga scope**: Switch between one active book and a combined Saga view.
 *   **Subplot Colors**: The outer ring segments are colored by their subplot. This lets you quickly visualize which plot threads are dominant in each section of the book.
 *   **Publishing markers**: Optional outer-ring placards show the part and chapter markers you have placed on scenes.

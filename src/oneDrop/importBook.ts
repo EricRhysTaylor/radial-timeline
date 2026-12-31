@@ -33,7 +33,6 @@ import { basename } from '../onboarding/paths';
 import type { SceneProposal } from '../onboarding/OnboardingService';
 import { importedSceneNote } from '../timetable/sceneIntakeTemplate';
 import type { BookProfile, RadialTimelineSettings } from '../types/settings';
-import { getConfiguredActCount } from '../utils/acts';
 import { createBookId, getOverlappingBook } from '../utils/books';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { readSceneId } from '../utils/sceneIds';
@@ -86,8 +85,6 @@ export interface ImportDeps {
     booksOnDisk(): Promise<readonly BookProfile[] | null>;
     /** Book Manager, then the timeline's book. When it is not in the settings file afterwards, it is not in memory either. */
     register(plan: PlannedImport): Promise<void>;
-    /** How many acts the timeline shows. */
-    shownActs(): number;
     /** True while settings saves are held, so a new book would be lost on reload. */
     settingsHeld(): boolean;
     /** Radial Timeline was turned off or updated since. */
@@ -117,19 +114,6 @@ const reasonOf = (error: unknown): string => (error instanceof Error ? error.mes
 const namesOf = (paths: readonly string[]): string => nameList(paths.map(basename));
 
 const idsOf = (plan: PlannedImport): ReadonlySet<string> => new Set(plan.notes.map(note => note.sceneId));
-
-/**
- * Why this book's acts can't be shown yet. One act count serves every book in the
- * vault: raising it would change the others, and the timeline folds the acts above
- * it into the last one. Goes away when each book has its own (pull request 358).
- */
-export function actsProblem(settings: RadialTimelineSettings, actCount: number): string | null {
-    return tooManyActs('ui.oneDrop.tooManyActs', actCount, getConfiguredActCount(settings, undefined));
-}
-
-function tooManyActs(message: 'ui.oneDrop.tooManyActs' | 'ui.oneDrop.tooManyActsToFinish', actCount: number, shown: number): string | null {
-    return actCount > shown ? t(message, { acts: t('ui.oneDrop.acts', { count: actCount }), shown }) : null;
-}
 
 /** The notes the import will make, each with its text and its own scene ID. */
 export function planImport(book: { title: string; folder: string; actCount: number; proposals: readonly SceneProposal[] }, settings: RadialTimelineSettings, computer: string): PlannedImport {
@@ -174,8 +158,6 @@ async function standing(deps: ImportDeps, plan: PlannedImport): Promise<{ isOver
 export async function importBook(deps: ImportDeps, plan: PlannedImport, onProgress: Progress = () => undefined): Promise<ImportOutcome> {
     const refused = (message: string): ImportOutcome => ({ kind: 'refused', message });
     if (deps.settingsHeld()) return refused(t('ui.oneDrop.settingsHeld'));
-    const tooMany = tooManyActs('ui.oneDrop.tooManyActs', plan.actCount, deps.shownActs());
-    if (tooMany) return refused(tooMany);
     const text = JSON.stringify(plan);
     try {
         const unfinished = await unfinishedImport(deps);
@@ -208,9 +190,8 @@ async function writeBook(deps: ImportDeps, plan: PlannedImport, onProgress: Prog
     const stopped = (message: string): ImportOutcome => ({ kind: 'stopped', plan, message });
     const obstacle = async (): Promise<ImportOutcome | null> => {
         const problem = await standing(deps, plan);
-        if (problem) return problem.isOver ? { kind: 'refused', message: problem.message } : stopped(problem.message);
-        const tooMany = tooManyActs('ui.oneDrop.tooManyActsToFinish', plan.actCount, deps.shownActs());
-        return tooMany ? stopped(tooMany) : null;
+        if (!problem) return null;
+        return problem.isOver ? { kind: 'refused', message: problem.message } : stopped(problem.message);
     };
     /** What only the author can settle about the notes that are there. */
     const question = (found: Map<string, NoteOnDisk[]>): ImportOutcome | null => {
@@ -428,12 +409,11 @@ export function obsidianImportDeps(plugin: RadialTimelinePlugin): ImportDeps {
         computer: plugin.settingsComputer(),
         books: () => plugin.settings.books ?? [], // SAFE: a new vault has no books
         booksOnDisk,
-        shownActs: () => getConfiguredActCount(plugin.settings, undefined),
         register: async plan => {
             const { activeBookId, timelineScope } = plugin.settings;
             let problem = new Error(t('ui.oneDrop.bookNotSaved'));
             try {
-                await addBookToManager(plugin, { id: plan.bookId, title: plan.title, sourceFolder: plan.folder, homeTimeZone: thisComputerZoneName() });
+                await addBookToManager(plugin, { id: plan.bookId, title: plan.title, sourceFolder: plan.folder, homeTimeZone: thisComputerZoneName() }, plan.actCount);
             } catch (error) {
                 if (error instanceof Error) problem = error;
             }

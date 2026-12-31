@@ -13,7 +13,7 @@ import {
 import type { TimelineItem } from '../types';
 import { buildProgressSnapshot } from '../progress/progressSnapshot';
 import { STAGE_ORDER, type Stage } from '../utils/constants';
-import { isSceneInBook } from '../utils/books';
+import { getActiveBook, isSceneInBook } from '../utils/books';
 import { COMMUNITY_SHARE_FIELD_KEYS, normalizeCommunityShareSettings } from './communityShareSettings';
 import { reportName } from './bookTitle';
 import { hasOldLabel } from './publicLabel';
@@ -296,7 +296,9 @@ export async function buildCommunitySharePreview(plugin: RadialTimelinePlugin): 
     }
     // Read again: another computer's settings can have replaced the book while Community was asked.
     const live = book && plugin.settings.books.find(candidate => candidate.id === book.id);
-    const title = live && !isHiddenOnCommunity(live.id) ? reportName(plugin, live, answered) : undefined;
+    // Sharing details show the active book's name, so no other book's name goes out unseen.
+    const named = live && live.id === getActiveBook(plugin.settings)?.id && !isHiddenOnCommunity(live.id);
+    const title = named ? reportName(plugin, live, answered) : undefined;
 
     const fieldManifest: CommunitySharePreviewBuild['fieldManifest'] = {};
     const payload: Record<string, unknown> = {};

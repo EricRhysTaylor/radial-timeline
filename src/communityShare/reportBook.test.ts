@@ -210,10 +210,16 @@ describe('the report is about the book Community saves it under', () => {
         expect(await buildCommunityDailyEntries(plugin)).toHaveLength(14);
     });
 
-    it('names the connected book in the report only when it is public on Community', async () => {
+    it('names the connected book only when it is the active one, and public on Community', async () => {
         const notes = { ...NOTES, 'Books/Moth/0 Book Details.md': { Class: 'BookMeta', Book: { title: 'The Moth Atlas' } } };
-        expect((await connectedVault({ notes }).review()).payload['project.title']).toBe('The Moth Atlas');
-        expect((await connectedVault({ notes, visibility: 'private' }).review()).payload['project.title']).toBeUndefined();
+        expect((await connectedVault({ notes, active: 'moth' }).review()).payload['project.title']).toBe('The Moth Atlas');
+        expect((await connectedVault({ notes, active: 'moth', visibility: 'private' }).review()).payload['project.title']).toBeUndefined();
+        // Sharing details show The Paper Orchard's name then: neither name goes.
+        const named = structuredClone(notes) as typeof notes & Record<string, Record<string, unknown>>;
+        named['Books/Orchard/0 Book Details.md'] = { Class: 'BookMeta', Book: { title: 'The Paper Orchard' } };
+        const other = (await connectedVault({ notes: named }).review()).payload;
+        expect(other['project.title']).toBeUndefined();
+        expect(other['project.alias']).toBeUndefined();
     });
 
     it('makes no report about a guessed book when Community can\'t be asked', async () => {

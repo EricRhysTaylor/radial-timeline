@@ -27,7 +27,7 @@ function world(files: Record<string, string> = {}) {
     const disk = new Map(Object.entries(files));
     const folders = new Set(Object.keys(files).map(path => path.slice(0, path.lastIndexOf('/'))));
     const state = {
-        saved: new Map<string, string>(), shown: [] as BookProfile[], file: [] as BookProfile[] | null, typed: new Map<string, string>(),
+        saved: new Map<string, string>(), made: new Set<string>(), shown: [] as BookProfile[], file: [] as BookProfile[] | null, typed: new Map<string, string>(),
         held: false, closed: false, shownActs: 3, trash: [] as string[], registering: false, offline: new Set<string>(), writes: 0, stopAt: 0, cut: false, before: () => {},
     };
     const write = (): void => { state.writes++; if (state.writes === state.stopAt) throw new Error('disk full'); };
@@ -66,7 +66,9 @@ function world(files: Record<string, string> = {}) {
             has: step((bookId: string) => state.saved.has(bookId)),
             read: step((bookId: string) => { const text = state.saved.get(bookId); if (text === undefined) throw new Error('gone'); return text; }),
             write: step((bookId: string, text: string) => { write(); state.saved.set(bookId, text); }),
-            remove: step((bookId: string) => { state.saved.delete(bookId); }),
+            remove: step((bookId: string) => { state.saved.delete(bookId); state.made.delete(bookId); }),
+            noteFolderMade: step((bookId: string) => { state.made.add(bookId); }),
+            wasFolderMade: step((bookId: string) => state.made.has(bookId)),
         },
         computer: 'desk',
         books: () => state.shown,
@@ -215,8 +217,8 @@ describe('importing a book', () => {
         expect(finished.disk.get(`${FOLDER}/01 Dawn.md`)).toContain('She came back.');
 
         const undone = await meanwhile();
-        expect(await undoImport(undone.deps, book)).toEqual({ kept: [`${FOLDER}/01 Dawn.md`] });
-        expect([...undone.disk.keys()].sort()).toEqual([`${FOLDER}/01 Dawn.md`, `${FOLDER}/Ideas.md`]);
+        expect(await undoImport(undone.deps, book)).toEqual({ kept: [`${FOLDER}/01 Dawn.md`, `${FOLDER}/02 Midday.md`] });
+        expect([...undone.disk.keys()].sort()).toEqual([`${FOLDER}/01 Dawn.md`, `${FOLDER}/02 Midday.md`, `${FOLDER}/Ideas.md`]);
     });
 
     const elsewhere = { app: { vault: {} }, pluginFolder: () => 'plugins/rt', settingsComputer: () => 'desk', register: () => {} };
@@ -485,6 +487,28 @@ describe('importing a book', () => {
         expect([...state.saved.keys()]).toEqual([book.bookId]);
         expect(disk.size).toBe(5);
         expect(await unfinishedImport(deps)).toEqual(book);
+    });
+
+    it('takes back only a folder it made, and leaves an empty one of the author’s', async () => {
+        const ours = await stoppedAfter(0);
+        expect(ours.folders.has(FOLDER)).toBe(true);
+        await undoImport(ours.deps, ours.book);
+        expect(ours.folders.has(FOLDER)).toBe(false);
+        const theirs = world();
+        const book = plan();
+        theirs.state.saved.set(book.bookId, JSON.stringify(book));
+        theirs.folders.add(FOLDER);
+        expect(await undoImport(theirs.deps, book)).toEqual({ kept: [] });
+        expect([theirs.folders.has(FOLDER), theirs.state.saved.size]).toEqual([true, 0]);
+    });
+
+    it('names a note in the folder that can’t be read, and goes on once it can', async () => {
+        const { deps, book, paths } = await stoppedAfter(2);
+        const { read } = deps.vault;
+        deps.vault.read = async path => { if (path === paths[0]) throw new Error('EAGAIN'); return read(path); };
+        for (const tried of [countWritten(deps, book), finishImport(deps, book), undoImport(deps, book)]) await expect(tried).rejects.toThrow(/01 Dawn\.md” can’t be read/);
+        deps.vault.read = read;
+        expect((await finishImport(deps, book)).kind).toBe('done');
     });
 
     it('says an undo failed when the saved import can’t be removed, and can try again', async () => {

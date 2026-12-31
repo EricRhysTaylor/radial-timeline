@@ -12,8 +12,8 @@
  * - A folder that exists is never written into, and a note that exists is never
  *   replaced. Each planned note has its own scene ID, so the notes on disk say
  *   which are written, also when the author renamed or edited one meanwhile.
- * - Undo takes away each note that is still word for word what this import made.
- *   Any other stays. No note goes, or is written again, on a guess.
+ * - Undo takes away each note that is still word for word what this import made,
+ *   under the name it gave. Any other stays. No note goes, or is written again, on a guess.
  * - Only the computer that started an import finishes or undoes it.
  * - Settings, Book Manager, Sync and the author can all change something while an
  *   import runs. So one check (`standing`) comes right before each note is written
@@ -22,7 +22,7 @@
  * The vault and the saved book are passed in, so tests can stop at any step.
  */
 
-import { MarkdownView } from 'obsidian';
+import { MarkdownView, normalizePath } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { isTitleCut, nameProblem, sceneNumberWidth, transferNoteName, transferNotePath } from '../communityShare/bookTransferPlan';
@@ -79,6 +79,9 @@ export interface ImportDeps {
         read(bookId: string): Promise<string>;
         write(bookId: string, text: string): Promise<void>;
         remove(bookId: string): Promise<void>;
+        /** Remember that this import made its folder, so undo may take it back. */
+        noteFolderMade(bookId: string): Promise<void>;
+        wasFolderMade(bookId: string): Promise<boolean>;
     };
     /** This computer's name. */
     computer: string;
@@ -240,6 +243,12 @@ async function writeBook(deps: ImportDeps, plan: PlannedImport, onProgress: Prog
             console.error('One drop: the book folder could not be made:', error);
             return stopped(t('ui.oneDrop.folderFailed', { folder: plan.folder }));
         }
+        try {
+            await deps.saved.noteFolderMade(plan.bookId);
+        } catch (error) {
+            // Undo then leaves an empty folder behind. The import itself needs nothing from this.
+            console.warn('One drop: could not note that the book folder was made:', error);
+        }
     }
     // The folder this import made is empty, or has one of its notes. Any other is the author's own.
     if (onDisk.size === 0 && !await vault.isEmptyFolder(plan.folder)) return stopped(t('ui.oneDrop.folderNotOurs', { folder: plan.folder }));
@@ -279,7 +288,7 @@ async function writeBook(deps: ImportDeps, plan: PlannedImport, onProgress: Prog
 
 /**
  * Take back what a stopped import made: each note that is still word for word
- * what it wrote, looked at again right before it goes. Returns the notes that
+ * what it wrote, under the name it gave, looked at again right before it goes. Returns the notes that
  * stay. A failure partway leaves the rest for the next try.
  */
 export async function undoImport(deps: ImportDeps, plan: PlannedImport): Promise<{ kept: string[] }> {
@@ -290,10 +299,10 @@ export async function undoImport(deps: ImportDeps, plan: PlannedImport): Promise
     };
     await mustStand();
     const found = await notesOnDisk(vault, plan);
-    for (const { sceneId, content } of plan.notes) {
+    for (const { sceneId, fileName, content } of plan.notes) {
         const notes = found.get(sceneId) ?? []; // SAFE: a note that was never written has nothing to undo
         // Which of two copies is the author's can't be told, so both stay.
-        if (notes.length !== 1 || notes[0].content !== content) continue;
+        if (notes.length !== 1 || notes[0].content !== content || notes[0].path !== normalizePath(transferNotePath(plan.folder, fileName))) continue;
         await mustStand();
         await vault.trashNote(notes[0].path, content);
     }
@@ -304,7 +313,8 @@ export async function undoImport(deps: ImportDeps, plan: PlannedImport): Promise
         if (await vault.exists(path)) kept.add(path);
     }
     await mustStand();
-    await vault.trashEmptyFolder(plan.folder);
+    // An empty folder may be one the author made.
+    if (await deps.saved.wasFolderMade(plan.bookId)) await vault.trashEmptyFolder(plan.folder);
     // Left behind, it would offer the import again, so a failure here is a failed undo.
     await deps.saved.remove(plan.bookId);
     return { kept: [...kept] };
@@ -315,7 +325,7 @@ async function notesOnDisk(vault: ImportDeps['vault'], plan: PlannedImport): Pro
     const found = new Map<string, NoteOnDisk[]>();
     const planned = idsOf(plan);
     for (const path of await vault.notesIn(plan.folder)) {
-        const content = await vault.read(path);
+        const content = await vault.read(path).catch(() => { throw new Error(t('ui.oneDrop.noteUnreadable', { note: path })); });
         const sceneId = sceneIdOnDisk(content);
         if (sceneId && planned.has(sceneId)) found.set(sceneId, [...(found.get(sceneId) ?? []), { path, content }]); // SAFE: a scene's first note starts its list
     }
@@ -370,12 +380,15 @@ async function forget(deps: ImportDeps, plan: PlannedImport): Promise<void> {
 
 /** A saved import's file in the plugin's folder: this, the book's ID, `.json`. */
 const SAVED_PREFIX = 'one-drop-import-';
+/** Beside it, an empty file that says the import made its folder. */
+const FOLDER_MADE = '.folder-made';
 
 export function obsidianImportDeps(plugin: RadialTimelinePlugin): ImportDeps {
     const { app } = plugin;
     const { adapter } = app.vault; // SAFE: the saved import lives in the plugin's own folder, outside the vault's file list; only the adapter reaches it
     const pluginFolder = plugin.pluginFolder();
     const savedPath = (bookId: string): string => `${pluginFolder}/${SAVED_PREFIX}${bookId}.json`;
+    const folderMadePath = (bookId: string): string => `${pluginFolder}/${SAVED_PREFIX}${bookId}${FOLDER_MADE}`;
     const booksOnDisk = async (): Promise<readonly BookProfile[] | null> => {
         const read = await plugin.readPersistedSettings();
         // No file is a new vault. Where the file is only missing, saves are held, and `settingsHeld` says so.
@@ -428,7 +441,11 @@ export function obsidianImportDeps(plugin: RadialTimelinePlugin): ImportDeps {
             has: bookId => adapter.exists(savedPath(bookId)),
             read: bookId => adapter.read(savedPath(bookId)),
             write: (bookId, text) => adapter.write(savedPath(bookId), text),
-            remove: async bookId => { if (await adapter.exists(savedPath(bookId))) await adapter.remove(savedPath(bookId)); },
+            remove: async bookId => {
+                for (const path of [savedPath(bookId), folderMadePath(bookId)]) if (await adapter.exists(path)) await adapter.remove(path);
+            },
+            noteFolderMade: bookId => adapter.write(folderMadePath(bookId), ''),
+            wasFolderMade: bookId => adapter.exists(folderMadePath(bookId)),
         },
         computer: plugin.settingsComputer(),
         books: () => plugin.settings.books ?? [], // SAFE: a new vault has no books

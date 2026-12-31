@@ -1335,8 +1335,7 @@ export class CommandRegistrar {
             // A numbered scene goes after the book's last one.
             const isNumbered = type === 'base' || type === 'advanced';
             const end = isNumbered ? planBookEnd(await this.plugin.getSceneData({ sourcePath: sanitizedPath }), resolveSelectedBeatModelFromSettings(this.plugin.settings)) : null;
-            if (isNumbered && !end) throw new Error(t('designer.noNumber'));
-            const path = this.unusedNotePath(sanitizedPath, count => `${end ? `${end.prefix} ` : ''}${names[type]}${count > 1 ? ` ${count}` : ''}.md`);
+            const path = this.unusedNotePath(sanitizedPath, count => `${end?.prefix ? `${end.prefix} ` : ''}${names[type]}${count > 1 ? ` ${count}` : ''}.md`);
             const filename = path.slice(path.lastIndexOf('/') + 1);
 
             // Basic and Advanced are the author's explicit choice; the format scenes follow the setting.
@@ -1350,7 +1349,7 @@ export class CommandRegistrar {
                 act: end?.actNumber ?? 1, // SAFE: a screenplay or podcast scene has no number, and starts in Act 1
                 when: '',
                 due: formatLocalDateKey(),
-                sceneNumber: end?.prefix ?? 1, // SAFE: as above
+                sceneNumber: end?.prefix ?? 1, // SAFE: as above, and a book may not number its scenes
                 subplots: [getMainPlotName()],
                 character: type === 'podcast' ? 'HOST' : 'Hero',
                 place: type === 'screenplay' ? 'INT. LOCATION' : 'Unknown',

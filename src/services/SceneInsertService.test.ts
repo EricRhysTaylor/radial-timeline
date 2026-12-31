@@ -3,6 +3,8 @@ import { TFile } from 'obsidian';
 import { createInMemoryApp } from '../../tests/helpers/inMemoryObsidian';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import type { RadialTimelineSettings, TimelineItem } from '../types';
+import { normalizeFrontmatterKeys } from '../utils/frontmatter';
+import { frontmatterValues, readFrontmatterText } from '../utils/frontmatterText';
 import {
     buildDecimalSceneInsertionPrefix,
     isSafeSceneInsertionPrefix,
@@ -121,6 +123,29 @@ describe('a scene added at the end of a book', () => {
     it('is scene 1 of Act 1 in a book without scenes, and else follows the last scene in its act', () => {
         expect(planBookEnd([])).toEqual({ prefix: '1', actNumber: 1 });
         expect(planBookEnd([scene('Book/07 Seven.md', 2), scene('Book/12 Twelve.md', 3), beat('Book/12.1 Finale.md', 3)])).toEqual({ prefix: '13', actNumber: 3 });
+    });
+
+    it('is scene 1 when only beats are there, and no beat of a later act is in its way', () => {
+        const beats = [beat('Book/0.01 Opening Image.md', 1), beat('Book/0.02 Midpoint.md', 2)];
+        expect(planBookEnd(beats)).toEqual({ prefix: '1', actNumber: 1 });
+        expect(planBookEnd([...beats, scene('Book/5 Five.md', 1), beat('Book/5.01 Break.md', 2)])).toEqual({ prefix: '6', actNumber: 1 });
+        expect(planBookEnd([scene('Book/20 Twenty.md', 1), scene('Book/19 Again.md', 2)])).toEqual({ prefix: '20', actNumber: 2 });
+    });
+
+    it('has no number when the last scene has none', () => {
+        expect(planBookEnd([scene('Book/Arrival.md', 1)])).toEqual({ prefix: null, actNumber: 1 });
+        expect(planBookEnd([scene('Book/1 One.md', 1), scene('Book/Arrival.md', 2)])).toEqual({ prefix: null, actNumber: 2 });
+    });
+
+    it('writes the synopsis where the timeline reads it, also beside the author’s own name for it', () => {
+        const sceneYamlTemplates = DEFAULT_SETTINGS.sceneYamlTemplates!;
+        const mapped = { frontmatterMappings: { Blurb: 'Synopsis' }, enableCustomMetadataMapping: true };
+        for (const order of ['Synopsis:\nBlurb:', 'Blurb:\nSynopsis:', 'Blurb:']) {
+            const base = `Class: Scene\nAct: {{Act}}\n${order}\nSubplot:\n{{SubplotList}}`;
+            const { frontmatter } = newSceneFrontmatter(settings({ ...mapped, sceneAdvancedPropertiesEnabled: false, sceneYamlTemplates: { ...sceneYamlTemplates, base } }), { prefix: '1', actNumber: 1, when: '', subplots: ['Main Plot'], synopsis: 'She left.' });
+            const values = frontmatterValues(readFrontmatterText(`---\n${frontmatter}\n---\n`)!);
+            expect(normalizeFrontmatterKeys(values, mapped.frontmatterMappings).Synopsis).toBe('She left.');
+        }
     });
 
     it('writes the synopsis into the template’s own line, whatever it holds', () => {

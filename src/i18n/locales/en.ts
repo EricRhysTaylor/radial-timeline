@@ -2452,7 +2452,6 @@ export const en = {
         },
     },
     designer: {
-        noNumber: 'No scene number is free after the last scene of this book. Renumber the book, then try again.',
         chooseCopy: 'Choose a copy',
         missingMarkerNote: 'The marker note is missing. If you deleted it by mistake, restore it from the trash or a backup.',
         copyHint: 'Choose which copy to keep in your book. All other versions stay in Recovered copies.',
@@ -6487,6 +6486,7 @@ export const en = {
             tooManyActs: 'This book has {{acts}}, and your timeline shows {{shown}}. Choose {{shown}} here, or raise Act count in Settings first.',
             propertiesUnreadable: 'The properties of these notes can’t be read, so they are left out: {{names}}. The text comes along.',
             propertiesLeftOut: 'These properties are left out: {{names}}. Your own notes keep them.',
+            scrivenerNotesLeftOut: 'Left out as Scrivener’s own notes: {{names}}. If one is a scene, take “Notes” or “MetaData” off the end of its name and choose the manuscript again.',
             leftOutNested: 'Left out: {{names}}. In a folder with subfolders, a note is read when its name starts with a number or TOC.md lists it.',
             notInVault: 'It is no longer in the vault.',
             undo: 'Undo',
@@ -6557,6 +6557,7 @@ export const en = {
             folderNotOurs: 'The folder “{{folder}}” now has other notes in it, so the import can’t go on there. Rename that folder, then choose Finish import.',
             noteInTheWay: '“{{note}}” is in the folder, and it is not the note this import writes. Rename or delete it, then choose Finish import.',
             noteFailed: 'Could not write “{{note}}”: {{reason}}.',
+            noteUnreadable: '“{{note}}” can’t be read now. Open it in Obsidian, then try again.',
             noteLost: '“{{note}}” is not in the folder. Choose Finish import to write it again.',
             registerFailed: 'The notes are written, but the book could not be added to Book Manager: {{reason}}.',
         },

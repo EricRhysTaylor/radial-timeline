@@ -26,7 +26,8 @@ import {
     type ScrivenerProblem,
 } from '../onboarding/adapters/scrivenerAdapter';
 import { allDivisions, divisionsToModel, extractPlainText } from '../onboarding/adapters/singleFileAdapter';
-import { detectFlow, fileExtension, isProseFileName } from '../onboarding/importFlow';
+import { isScrivenerAuxiliaryFile } from '../onboarding/adapters/scrivenerAdapter';
+import { detectFlow, fileExtension, isProseFileName, isTextFileName } from '../onboarding/importFlow';
 import { applySplitsToModel, planSceneSplit } from '../onboarding/sceneSplitting';
 import { t } from '../i18n';
 import { nameList } from '../modals/OnboardingScrivenerReview';
@@ -328,13 +329,25 @@ async function readNestedNotes(notes: MarkdownNote[], source: ManuscriptFiles): 
     return beside ? { model: modelOf(beside), leftOut: namesOf([...nested, ...unplaced]) } : null;
 }
 
+/**
+ * Scrivener exports a document's notes beside it, as “Dawn Notes.txt” for
+ * “Dawn.txt”. A file with such a name and no document beside it is a scene, unless
+ * an outline came along: then it is the notes of a document without text.
+ */
+function splitOffNotes(files: ManuscriptFile[], hasOutline: boolean): { scenes: ManuscriptFile[]; notes: ManuscriptFile[] } {
+    const stem = (path: string): string => path.slice(0, path.lastIndexOf('.')).toLowerCase();
+    const stems = new Set(files.map(file => stem(file.path)));
+    const isNotes = ({ path }: ManuscriptFile): boolean => isScrivenerAuxiliaryFile(fileName(path)) && (hasOutline || stems.has(stem(path).replace(/ (metadata|notes)$/, '')));
+    return { scenes: files.filter(file => !isNotes(file)), notes: files.filter(isNotes) };
+}
+
 /** Read the chosen files into a manuscript. */
 export async function readManuscript(source: ManuscriptFiles, options: { importAnyway?: boolean } = {}): Promise<ManuscriptReading> {
-    const prose = source.files.filter(file => isProseFileName(fileName(file.path)) && !inSnapshots(file.path));
+    const outline = await source.outline();
+    const { scenes: prose, notes: scrivenerNotes } = splitOffNotes(source.files.filter(file => isTextFileName(fileName(file.path)) && !inSnapshots(file.path)), !!outline);
     if (prose.length === 0) {
         return source.scrivenerProject ? stopped(t('ui.oneDrop.scrivenerProject'), true) : stopped(t('ui.oneDrop.nothingToRead'));
     }
-    const outline = await source.outline();
     const flow = detectFlow(prose.map(file => fileName(file.path)), outline?.name ?? null)?.flow;
     if (flow === 'docx' || flow === 'single') {
         const [only] = prose;
@@ -354,6 +367,7 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
     if (notes.length === 0) return stopped(t('ui.oneDrop.oneWordFile'));
     const others = prose.filter(file => !notes.includes(file)).map(file => fileName(file.path));
     const leftOut = others.length > 0 ? [t('ui.oneDrop.leftOut', { names: nameList(others) })] : [];
+    if (scrivenerNotes.length > 0) leftOut.push(t('ui.oneDrop.scrivenerNotesLeftOut', { names: nameList(scrivenerNotes.map(file => fileName(file.path))) }));
     const nested = new Set(notes.map(file => file.path.slice(0, file.path.lastIndexOf('/') + 1))).size > 1;
     const read = await Promise.all(notes.map(async file => ({ path: file.path, fileName: fileName(file.path), content: await file.text() })));
     if (read.some(file => isSceneClassFrontmatter(frontmatterOf(file.content) ?? undefined))) return stopped(t('ui.oneDrop.alreadyScenes'));
@@ -384,7 +398,7 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
     const result = await ingestScrivenerFolder({
         listSceneFiles: () => Promise.resolve(read),
         readSidecar: () => Promise.resolve(outline),
-    }, source.vaultFolder || source.name, options);
+    }, source.vaultFolder || source.name, { ...options, isChosen: true });
     if (result.kind === 'empty') return stopped(t('ui.oneDrop.nothingToRead'), true);
     if (result.kind === 'problems') return result;
     return { kind: 'read', model: result.model, doubts: [], outlineName: result.outlineName, warnings: [...result.warnings, ...leftOut], fromScrivener: true };

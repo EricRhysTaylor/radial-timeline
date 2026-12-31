@@ -21,6 +21,20 @@ async function reasonFor(files: Record<string, string>, project = false) {
 }
 
 describe('reading a dropped manuscript', () => {
+    it('keeps a scene named Notes, and names Scrivener’s own notes it leaves out', async () => {
+        for (const type of ['md', 'txt']) {
+            const read = await scenesOf({ [`Book/01 Opening.${type}`]: 'a', [`Book/02 Field Notes.${type}`]: 'b', [`Book/03 Ending.${type}`]: 'c' });
+            expect(read.titles).toEqual(['Opening', 'Field Notes', 'Ending']);
+            expect(read.warnings.join()).not.toContain('Notes');
+        }
+        const beside = await scenesOf({ 'Draft/1 One.txt': 'a', 'Draft/1 One Notes.txt': 'n', 'Draft/1 One MetaData.txt': 'm', 'Draft/2 Two.txt': 'b' });
+        expect(beside.titles).toEqual(['One', 'Two']);
+        expect(beside.warnings.join()).toMatch(/1 One Notes\.txt.*1 One MetaData\.txt/);
+        const outlined = await scenesOf({ 'Draft/1 One.txt': 'a', 'Draft/2 Two.txt': 'b', 'Draft/3 Art Notes.txt': 'n', 'Draft/Draft.csv': 'Title,Synopsis\nOne,x\nTwo,y' });
+        expect(outlined.titles).toEqual(['One', 'Two']);
+        expect(outlined.warnings.join()).toContain('3 Art Notes.txt');
+    });
+
     it('reads a Scrivener export in number order, folders and all, with its outline beside it', async () => {
         const read = await scenesOf({
             'Draft/2 Part Two/3 Pemberley.txt': 'She walks.', 'Draft/1 Part One/1 Bingley Arrives.txt': 'News.', 'Draft/1 Part One/2 First Ball.txt': 'They dance.',

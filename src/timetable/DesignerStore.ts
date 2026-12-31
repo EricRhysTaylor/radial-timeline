@@ -6,8 +6,8 @@ import { markerDestination, prepareMarkerFolder } from '../markers/markerFolder'
 import { booksForFile } from '../markers/sceneContext';
 import { getSagaBooks } from '../utils/books';
 import { newSceneFrontmatter, planBookEnd } from '../services/SceneInsertService';
-import { resolveSelectedBeatModelFromSettings } from '../utils/beatSystemState';
-import { getMainPlotName } from '../utils/mainPlot';
+import { resolveBeatModelForBook } from '../utils/beatSystemState';
+import { getBookMainPlotName } from '../utils/mainPlot';
 import { generateSceneId, isOpaqueSceneId, readSceneId } from '../utils/sceneIds';
 import { safeTitle, shortTitle } from '../utils/noteTitle';
 import { systemFolderPath } from '../utils/systemFolder';
@@ -125,11 +125,12 @@ export class DesignerStore {
         return '---\n' + stringifyYaml({ [key('Class')]: kind, ID: id, [key('Synopsis')]: synopsis }).trimEnd() + '\n---\n\n';
     }
     /** A scene after the book's last one, with every property the timeline's own Add scene writes. */
-    private async nextScene(folder: string, synopsis: string) {
+    private async nextScene(bookId: string, folder: string, synopsis: string) {
         const { settings } = this.plugin;
-        const end = planBookEnd(await this.plugin.getSceneData({ sourcePath: folder }), resolveSelectedBeatModelFromSettings(settings));
-        if (!end) throw new Error(t('designer.noNumber'));
-        return { ...end, ...newSceneFrontmatter(settings, { ...end, when: '', subplots: [getMainPlotName()], synopsis }) };
+        // The chosen book's own beats and main plot. It need not be the one on the timeline.
+        const beatBook = settings.books.find(book => book.id === bookId);
+        const end = planBookEnd(await this.plugin.getSceneData({ sourcePath: folder, beatBook }), resolveBeatModelForBook(beatBook));
+        return { ...end, ...newSceneFrontmatter(settings, { ...end, when: '', subplots: [getBookMainPlotName(beatBook)], synopsis }) };
     }
     create(book: string, kind: NoteClass, title: string, idea?: Idea, keep = false) {
         // Pin the preference now, but validate it inside the queue so errors reject the promise.
@@ -138,8 +139,8 @@ export class DesignerStore {
             if (idea) requireCurrent((await this.load()).ideas.some(i => i.line === idea.line));
             const folder = kind === 'Marker' ? markerDestination(this.plugin, book, relative, true) : this.folder(book);
             const synopsis = idea?.text ?? title;
-            const scene = kind === 'Scene' ? await this.nextScene(folder, synopsis) : null;
-            const path = this.unusedPath(this.noteBase(folder, scene ? `${scene.prefix} ${title}` : title));
+            const scene = kind === 'Scene' ? await this.nextScene(book, folder, synopsis) : null;
+            const path = this.unusedPath(this.noteBase(folder, scene?.prefix ? `${scene.prefix} ${title}` : title));
             this.checkPath(book, path);
             const id = scene?.sceneId ?? generateSceneId(10);
             requireCurrent(!this.matches(id).length);

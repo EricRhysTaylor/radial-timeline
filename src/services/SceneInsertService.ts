@@ -5,7 +5,7 @@ import { generateSceneContent } from '../utils/sceneGenerator';
 import { ensureSceneTemplateFrontmatter } from '../utils/sceneIds';
 import { compareNatural, comparePrefixTokens, extractPrefixToken } from '../utils/prefixOrder';
 import { getActiveBeatPaths } from '../utils/gossamer';
-import { getActiveFrontmatterMappings } from '../utils/frontmatter';
+import { getActiveFrontmatterMappings, propertyReadAs } from '../utils/frontmatter';
 import { formatLocalDateKey, formatWhenDate, formatWhenForYaml } from '../utils/date';
 import { escapeRegExp } from '../utils/regex';
 import { fileStem } from '../utils/paths';
@@ -348,13 +348,13 @@ export type NewScenePlan = Omit<SceneInsertionPlan, 'anchorPath' | 'anchorBasena
 /** The frontmatter of a new scene, from the Core or Advanced template, or the one asked for. */
 export function newSceneFrontmatter(
     settings: RadialTimelineSettings,
-    scene: { prefix: string; actNumber: number; when: string; subplots: string[]; synopsis?: string }
+    scene: { prefix: string | null; actNumber: number; when: string; subplots: string[]; synopsis?: string }
 ): { frontmatter: string; sceneId: string } {
     const content = generateSceneContent(getSceneTemplate(settings), {
         act: scene.actNumber,
         when: scene.when,
         due: formatLocalDateKey(),
-        sceneNumber: scene.prefix,
+        sceneNumber: scene.prefix ?? '', // SAFE: a scene in a book without numbers has none
         subplots: scene.subplots,
         character: '',
         place: '',
@@ -363,9 +363,9 @@ export function newSceneFrontmatter(
     });
     const made = ensureSceneTemplateFrontmatter(content);
     if (!scene.synopsis) return made;
-    const mappings = getActiveFrontmatterMappings(settings) ?? {}; // SAFE: no mappings means the plugin's own property names
-    const key = [...Object.keys(mappings).filter(name => mappings[name] === 'Synopsis'), 'Synopsis']
-        .find(name => new RegExp(`^${escapeRegExp(name)}[ \\t]*:`, 'm').test(made.frontmatter));
+    // A template can hold Synopsis and the author's own name for it. Only the one that is read counts.
+    const names = Object.fromEntries([...made.frontmatter.matchAll(/^([^\s:#-][^:\n]*?)[ \t]*:/gm)].map(([, name]) => [name, '']));
+    const key = propertyReadAs(names, 'Synopsis', getActiveFrontmatterMappings(settings));
     const line = `${key ?? 'Synopsis'}: ${yamlScalar(scene.synopsis)}`; // SAFE: a template without a synopsis gains one
     return {
         ...made,
@@ -375,11 +375,18 @@ export function newSceneFrontmatter(
     };
 }
 
-/** The number and act of a scene added after a book's last one; 1 in Act 1 for the first. Null when no number is free there. */
-export function planBookEnd(items: TimelineItem[], beatModel?: string): { prefix: string; actNumber: number } | null {
-    const actNumber = items.filter(item => item.itemType === 'Scene').reduce((last, item) => Math.max(last, timelineItemAct(item)), 1);
-    const prefix = planActEndScenePrefixes(items, new Map([[actNumber, ['new']]]), beatModel)?.get('new');
-    return prefix ? { prefix, actNumber } : null;
+/**
+ * The number and act of a scene added after a book's last one; 1 in Act 1 for the
+ * first. No number when the last scene has none, since any number would sort before it.
+ */
+export function planBookEnd(items: TimelineItem[], beatModel?: string): { prefix: string | null; actNumber: number } {
+    const last = sortCandidatesByManuscriptOrder(collectCandidates(items, beatModel)).filter(entry => entry.itemType === 'Scene').at(-1);
+    if (!last) return { prefix: '1', actNumber: 1 };
+    const { actNumber } = last;
+    if (!extractPrefixToken(last.basename)) return { prefix: null, actNumber };
+    // Acts come before numbers in the order, so nothing in another act can be in the way.
+    const inAct = items.filter(item => timelineItemAct(item) === actNumber);
+    return { prefix: planActEndScenePrefixes(inAct, new Map([[actNumber, ['new']]]), beatModel)?.get('new') ?? null, actNumber }; // SAFE: with nothing after the last scene of an act a number is always free
 }
 
 /** The one place a scene added on the timeline gets its file name. */

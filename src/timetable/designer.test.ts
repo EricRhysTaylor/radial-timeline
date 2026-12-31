@@ -79,6 +79,20 @@ describe('Add a scene', () => {
         expect(f.files.has('First/An idea.md')).toBe(true);
     });
 });
+describe('An idea made a scene of another book', () => {
+    it('gets that book’s beats and main plot, and no number where its scenes have none', async () => {
+        const f = fixture();
+        const other = { id: 'two', title: 'Second', sourceFolder: 'Second', mainPlotName: 'The Escape' };
+        f.plugin.settings = { ...DEFAULT_SETTINGS, ...f.plugin.settings, activeBookId: 'one' };
+        f.plugin.settings.books = [{ ...f.plugin.settings.books[0], mainPlotName: 'The Heist' }, other];
+        const asked: unknown[] = [];
+        f.plugin.getSceneData = async options => { asked.push(options); return [{ path: 'Second/Arrival.md', title: 'Arrival', date: '', itemType: 'Scene', act: '1', actNumber: 1 }]; };
+        await f.store.create('two', 'Scene', 'Departure');
+        expect(asked).toEqual([{ sourcePath: 'Second', beatBook: other }]);
+        expect(f.files.get('Second/Departure.md')).toContain('The Escape');
+        expect(f.files.get('Second/Departure.md')).not.toContain('The Heist');
+    });
+});
 describe('Per-book marker folders', () => {
     function setup() {
         const f = fixture();

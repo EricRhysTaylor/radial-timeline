@@ -587,6 +587,7 @@ export class OnboardingModal extends Modal {
     }
     activeSession = null;
     this.close();
+    this.options.onBookShown?.();
     new Notice(t('ui.onboardingModal.importedNotice', { count: report.notesCreated, folder: report.bookFolder }));
     await this.plugin.getTimelineService().activateView();
   }

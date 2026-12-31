@@ -158,7 +158,8 @@ export class OneDropView extends ItemView {
     /** An import that stopped partway: write the rest, or take back what it made. */
     private async showUnfinished(plan: PlannedImport, trouble: string | null, goAhead?: { label: string; allowed: Allowed }): Promise<void> {
         const before = this.screen;
-        const written = await countWritten(this.deps, plan);
+        // A note that can't be read now must not hide the two ways out.
+        const written = await countWritten(this.deps, plan).catch((error: unknown) => error instanceof Error ? error : new Error(String(error)));
         if (before !== this.screen) return; // The author closed the tab.
         const { wheel, panel, foot } = this.frame(t('ui.onboardingModal.importTitle'), t('ui.onboardingModal.importBadge'));
         const screen = this.screen;
@@ -167,7 +168,7 @@ export class OneDropView extends ItemView {
         const intro = panel.createDiv({ cls: 'ert-one-drop__intro' });
         setIcon(intro.createDiv({ cls: 'ert-one-drop__intro-icon' }), 'import');
         intro.createDiv({ cls: 'ert-one-drop__heading', text: t('ui.oneDrop.unfinishedTitle', { title: plan.title }) });
-        intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.unfinishedCount', { written, scenes: tCount('scene', plan.notes.length), folder: plan.folder }) });
+        intro.createDiv({ cls: 'ert-one-drop__muted', text: written instanceof Error ? written.message : t('ui.oneDrop.unfinishedCount', { written, scenes: tCount('scene', plan.notes.length), folder: plan.folder }) });
         intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.finishMeans') });
         intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.undoMeans') });
         if (trouble) intro.createDiv({ cls: 'ert-onb-warn', text: trouble, attr: { role: 'alert' } });

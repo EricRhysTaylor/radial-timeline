@@ -352,6 +352,11 @@ export function normalizeFrontmatterKeys(fm: Record<string, unknown>, customMapp
   return Object.fromEntries([...canonicalKeysOf(fm, customMappings)].map(([canonical, key]) => [canonical, fm[key]]));
 }
 
+/** The property a note's canonical field is read from, or undefined when it has none. */
+export function propertyReadAs(fm: Record<string, unknown>, canonical: string, customMappings?: Record<string, string>): string | undefined {
+  return canonicalKeysOf(fm, customMappings).get(canonical);
+}
+
 /**
  * Beat-only frontmatter normalization.
  * Keeps legacy `description` confined to the Beat ingest boundary by mapping

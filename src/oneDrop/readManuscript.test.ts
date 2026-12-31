@@ -21,27 +21,32 @@ async function reasonFor(files: Record<string, string>, project = false) {
 }
 
 describe('reading a dropped manuscript', () => {
-    it('leaves out files named as Scrivener names its notes, and names every one that may be a scene', async () => {
-        for (const type of ['md', 'txt']) {
-            const read = await scenesOf({ [`Book/01 Opening.${type}`]: 'a', [`Book/02 Field Notes.${type}`]: 'b', [`Book/03 Ending.${type}`]: 'c' });
-            expect(read.titles).toEqual(['Opening', 'Ending']);
-            expect(read.warnings.join()).toMatch(new RegExp(`02 Field Notes\\.${type}.*If one is a scene`));
+    it('leaves Scrivener’s own notes out of its export, and names every one', async () => {
+        const notes = Array.from({ length: 12 }, (_, index) => `${index + 3} Art Notes.txt`);
+        const files = { 'Draft/1 One.txt': 'a', 'Draft/1 One Notes.txt': 'n', 'Draft/1 One MetaData.txt': 'm', 'Draft/2 Two.txt': 'b', ...Object.fromEntries(notes.map(name => [`Draft/${name}`, 'n'])) };
+        for (const outline of [{}, { 'Draft/Draft.csv': 'Title,Synopsis\nOne,x\nTwo,y' }]) {
+            const read = await scenesOf({ ...files, ...outline });
+            expect(read.titles).toEqual(['One', 'Two']);
+            for (const name of [...notes, '1 One Notes.txt', '1 One MetaData.txt']) expect(read.warnings.join()).toContain(name);
         }
-        const alone = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`Draft/${index + 3} Art Notes.txt`, 'n']));
-        const { warnings } = await scenesOf({ 'Draft/1 One.txt': 'a', 'Draft/2 Two.txt': 'b', ...alone });
-        for (const path of Object.keys(alone)) expect(warnings.join()).toContain(path.slice(6));
-        const beside = await scenesOf({ 'Draft/1 One.txt': 'a', 'Draft/1 One Notes.txt': 'n', 'Draft/1 One MetaData.txt': 'm', 'Draft/2 Two.txt': 'b' });
-        expect(beside.titles).toEqual(['One', 'Two']);
-        expect(beside.warnings.join()).toMatch(/1 One Notes\.txt, 1 One MetaData\.txt/);
-        expect(beside.warnings.join()).not.toContain('If one is a scene');
+        const outlined = await scenesOf({ 'Draft/1 One.md': 'a', 'Draft/2 Two.md': 'b', 'Draft/3 Art Notes.md': 'n', 'Draft/Draft.csv': 'Title,Synopsis\nOne,x\nTwo,y' });
+        expect([outlined.titles, outlined.warnings.join().includes('3 Art Notes.md')]).toEqual([['One', 'Two'], true]);
     });
 
-    it('reads one whole book with notes beside it, and names them; and a book that is named Notes', async () => {
+    it('reads every note of a Markdown folder, whatever its name', async () => {
+        expect((await scenesOf({ 'Book/01 Opening.md': 'a', 'Book/02 Field Notes.md': 'b', 'Book/03 Ending.md': 'c' })).titles).toEqual(['Opening', 'Field Notes', 'Ending']);
+        expect((await scenesOf({ 'Book/01 Field Notes.md': 'a', 'Book/02 Travel Notes.md': 'b' })).titles).toEqual(['Field Notes', 'Travel Notes']);
+        const names = Array.from({ length: 9 }, (_, index) => [`Winter ${index}`, `Winter ${index} Notes`]).flat();
+        const listed = await scenesOf({ ...Object.fromEntries(names.map(name => [`Book/${name}.md`, 'a'])), 'Book/TOC.md': names.map(name => `- [[${name}]]`).join('\n') });
+        expect([listed.titles, listed.warnings]).toEqual([names, []]);
+    });
+
+    it('reads one whole book with notes beside it, and a book that is named Notes, but no folder of Scrivener’s notes', async () => {
         const book = '# One\n\na\n\n# Two\n\nb';
-        const read = await scenesOf({ 'Novel/My Novel.md': book, 'Novel/Character Notes.md': 'n', 'Novel/My Novel Notes.md': 'n' });
-        expect(read.titles).toEqual(['One', 'Two']);
-        expect(read.warnings.join()).toMatch(/Character Notes\.md.*My Novel Notes\.md/);
-        expect((await scenesOf({ 'Field Notes.md': book })).titles).toEqual(['One', 'Two']);
+        const read = await scenesOf({ 'Novel/My Novel.md': book, 'Novel/Character Notes.md': 'n' });
+        expect([read.titles, read.warnings.join().includes('Character Notes.md')]).toEqual([['One', 'Two'], true]);
+        for (const name of ['Field Notes.md', 'Field Notes.txt']) expect((await scenesOf({ [name]: book })).titles).toEqual(['One', 'Two']);
+        expect((await reasonFor({ 'Export/01 Art Notes.txt': 'Draw a ship.' })).message).toContain('01 Art Notes.txt');
     });
 
     it('reads a Scrivener export in number order, folders and all, with its outline beside it', async () => {

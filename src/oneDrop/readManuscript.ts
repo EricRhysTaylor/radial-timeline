@@ -330,31 +330,29 @@ async function readNestedNotes(notes: MarkdownNote[], source: ManuscriptFiles): 
 }
 
 /**
- * What to say about files named as Scrivener names its notes: “Dawn Notes.txt” for
- * “Dawn.txt”. Without a document beside it, such a file may be a scene, so every one is named.
+ * Scrivener exports a document's notes beside it, as “Dawn Notes.txt” for “Dawn.txt”.
+ * They are left out of its export, and out of a folder with one whole book in it.
+ * A folder of Markdown notes has none of them: there, every note is a scene.
  */
-function notesLeftOut(files: ManuscriptFile[]): string[] {
-    const stem = (path: string): string => path.slice(0, path.lastIndexOf('.')).toLowerCase();
-    const stems = new Set(files.map(file => stem(file.path)));
-    const named = files.filter(file => isScrivenerAuxiliaryFile(fileName(file.path)));
-    const alone = named.filter(file => !stems.has(stem(file.path).replace(/ (metadata|notes)$/, '')));
-    const names = (some: ManuscriptFile[]): string[] => some.map(file => fileName(file.path));
-    const warnings: string[] = [];
-    if (alone.length > 0) warnings.push(t('ui.oneDrop.namedNotesLeftOut', { names: names(alone).join(', ') }));
-    if (alone.length < named.length) warnings.push(t('ui.oneDrop.scrivenerNotesLeftOut', { names: nameList(names(named.filter(file => !alone.includes(file)))) }));
-    return warnings;
+function splitOffNotes(source: ManuscriptFiles, hasOutline: boolean): { scenes: ManuscriptFile[]; notes: string[] } {
+    const isNotes = (file: ManuscriptFile): boolean => isScrivenerAuxiliaryFile(fileName(file.path));
+    const files = source.files.filter(file => !inSnapshots(file.path) && (isProseFileName(fileName(file.path)) || isNotes(file)));
+    const scenes = files.filter(file => !isNotes(file));
+    const isMarkdown = !hasOutline && scenes.length !== 1 && !files.some(file => fileExtension(file.path) === 'txt');
+    // A document the author chose by itself is the manuscript, whatever its name.
+    const isDocument = files.length === 1 && source.name === fileName(files[0].path);
+    return isMarkdown || isDocument ? { scenes: files, notes: [] } : { scenes, notes: files.filter(isNotes).map(file => fileName(file.path)) };
 }
 
 /** Read the chosen files into a manuscript. */
 export async function readManuscript(source: ManuscriptFiles, options: { importAnyway?: boolean } = {}): Promise<ManuscriptReading> {
-    const files = source.files.filter(file => !inSnapshots(file.path));
-    // One file is the manuscript the author chose, whatever its name.
-    const prose = files.filter(file => isProseFileName(fileName(file.path)) || (files.length === 1 && isScrivenerAuxiliaryFile(fileName(file.path))));
-    const leftOut = files.length === 1 ? [] : notesLeftOut(files);
-    if (prose.length === 0) {
-        return source.scrivenerProject ? stopped(t('ui.oneDrop.scrivenerProject'), true) : stopped(t('ui.oneDrop.nothingToRead'));
-    }
     const outline = await source.outline();
+    const { scenes: prose, notes: scrivenerNotes } = splitOffNotes(source, !!outline);
+    // One of them may be a scene, so every one is named.
+    const leftOut = scrivenerNotes.length > 0 ? [t('ui.oneDrop.scrivenerNotesLeftOut', { names: scrivenerNotes.join(', ') })] : [];
+    if (prose.length === 0) {
+        return source.scrivenerProject ? stopped(t('ui.oneDrop.scrivenerProject'), true) : stopped([t('ui.oneDrop.nothingToRead'), ...leftOut].join(' '));
+    }
     const flow = detectFlow(prose.map(file => fileName(file.path)), outline?.name ?? null)?.flow;
     if (flow === 'docx' || flow === 'single') {
         const [only] = prose;

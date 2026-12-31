@@ -50,8 +50,8 @@ export interface ImportDeps {
     vault: NewBookVault & {
         /** To the trash, as the author's Obsidian does it. */
         trashNote(path: string): Promise<void>;
-        /** The folder, when nothing of the author's is left in it. Returns whether it went. */
-        trashEmptyFolder(path: string): Promise<boolean>;
+        /** The folder and these notes in it, all at once. Returns false, and leaves it, when it holds anything else. */
+        trashFolder(path: string, notes: readonly string[]): Promise<boolean>;
     };
     /** The saved import. One at a time. */
     saved: {
@@ -175,12 +175,12 @@ export async function finishImport(deps: ImportDeps, plan: PlannedImport, onProg
  * author changed them. A failure partway leaves the rest for the next try.
  */
 export async function undoImport(deps: ImportDeps, plan: PlannedImport): Promise<{ kept: string[] }> {
-    const kept: string[] = [];
-    for (const { path, state } of (await notesOnDisk(deps.vault, plan)).values()) {
-        if (state === 'changed') kept.push(path);
-        else await deps.vault.trashNote(path);
+    const written = [...(await notesOnDisk(deps.vault, plan)).values()];
+    const kept = written.filter(note => note.state === 'changed').map(note => note.path);
+    const made = written.filter(note => note.state !== 'changed').map(note => note.path);
+    if (!await deps.vault.trashFolder(plan.folder, made)) {
+        for (const path of made) await deps.vault.trashNote(path);
     }
-    if (await deps.vault.exists(plan.folder)) await deps.vault.trashEmptyFolder(plan.folder);
     await deps.saved.remove();
     return { kept };
 }
@@ -264,11 +264,11 @@ export function obsidianImportDeps(plugin: RadialTimelinePlugin): ImportDeps {
                 const file = app.vault.getFileByPath(path);
                 if (file) await app.fileManager.trashFile(file);
             },
-            trashEmptyFolder: async path => {
+            trashFolder: async (path, notes) => {
                 const folder = app.vault.getFolderByPath(path);
                 if (!folder) return false;
                 const listed = await adapter.list(path); // SAFE: read-only; asks the disk, so a file Obsidian doesn't list keeps the folder
-                if (listed.folders.length > 0 || listed.files.some(file => basename(file) !== '.DS_Store')) return false;
+                if (listed.folders.length > 0 || listed.files.some(file => !notes.includes(file) && basename(file) !== '.DS_Store')) return false;
                 await app.fileManager.trashFile(folder);
                 return true;
             },

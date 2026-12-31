@@ -39,7 +39,12 @@ function world(files: Record<string, string> = {}) {
             read: async path => { const text = disk.get(path); if (text === undefined) throw new Error('gone'); return text; },
             notesIn: async folder => inside(folder).filter(path => path.endsWith('.md')),
             trashNote: async path => { step(); disk.delete(path); state.trash.push(path); },
-            trashEmptyFolder: async path => { if (inside(path).length > 0) return false; folders.delete(path); return true; },
+            trashFolder: async (path, notes) => {
+                if (!folders.has(path) || inside(path).some(other => !notes.includes(other))) return false;
+                for (const note of notes) disk.delete(note);
+                folders.delete(path);
+                return true;
+            },
         },
         saved: {
             read: async () => state.saved,

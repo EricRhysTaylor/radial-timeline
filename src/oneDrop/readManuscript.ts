@@ -193,8 +193,9 @@ function hasUnreadableProperties(content: string): boolean {
 function propertiesNotCarried(notes: MarkdownNote[], model: ManuscriptModel): string[] {
     const carried = new Set(['synopsis', ...model.customFields.map(field => field.toLowerCase())]);
     if (carried.has('narration')) carried.add('pov');
+    const scenes = new Set(flattenScenes(model).map(scene => scene.sourceRef));
     const isFilled = (value: unknown): boolean => value !== null && value !== undefined && String(value).trim() !== '';
-    return [...new Set(notes.flatMap(note => Object.entries(note.frontmatter ?? {}) // SAFE: a note without properties has none to miss
+    return [...new Set(notes.filter(note => scenes.has(note.path)).flatMap(note => Object.entries(note.frontmatter ?? {}) // SAFE: a note without properties has none to miss
         .filter(([key, value]) => isFilled(value) && !carried.has(key.toLowerCase())).map(([key]) => key)))];
 }
 

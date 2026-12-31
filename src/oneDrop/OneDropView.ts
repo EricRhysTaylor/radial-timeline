@@ -49,11 +49,14 @@ interface Writing {
     outcome: Promise<ImportOutcome>;
 }
 let writing: Writing | null = null;
+/** The undo under way. The next step waits for it, in this tab or another. */
+let undoing: Promise<unknown> = Promise.resolve();
 
 /** Write a book, or the rest of one. When it is whole, the timeline opens on it. */
 function startWriting(plugin: RadialTimelinePlugin, plan: PlannedImport, write: typeof importBook): Writing {
+    if (writing) return writing;
     const job: Writing = { title: plan.title, written: 0, total: plan.notes.length, onProgress: () => {}, outcome: Promise.resolve({ kind: 'done', plan }) };
-    job.outcome = write(obsidianImportDeps(plugin), plan, written => { job.written = written; job.onProgress(); })
+    job.outcome = undoing.then(() => write(obsidianImportDeps(plugin), plan, written => { job.written = written; job.onProgress(); }))
         .catch((error: unknown): ImportOutcome => {
             console.error('One drop: the import stopped:', error);
             return { kind: 'stopped', plan, message: t('ui.oneDrop.importStopped', { message: error instanceof Error ? error.message : String(error) }) };
@@ -102,6 +105,7 @@ export class OneDropView extends ItemView {
         if (writing) { this.showWriting(writing); return; }
         const screen = this.screen;
         try {
+            await undoing;
             const unfinished = await unfinishedImport(this.deps);
             if (screen !== this.screen) return; // The author closed the tab.
             if (unfinished) await this.showUnfinished(unfinished, null);
@@ -155,7 +159,10 @@ export class OneDropView extends ItemView {
         const act = (run: () => void) => () => { buttons.forEach(button => button.setDisabled(true)); run(); };
         if (canUndo) {
             buttons.push(new ButtonComponent(foot).setButtonText(t('ui.oneDrop.undoImport')).onClick(act(() => {
-                void undoImport(this.deps, plan).then(({ kept }) => {
+                if (writing) { this.showWriting(writing); return; }
+                const undo = undoImport(this.deps, plan);
+                undoing = undo.catch(() => undefined);
+                void undo.then(({ kept }) => {
                     new Notice(kept.length > 0 ? t('ui.oneDrop.undoneKept', { folder: plan.folder, names: kept.map(basename).join(', ') }) : t('ui.oneDrop.undone', { title: plan.title }), 10000);
                     if (screen === this.screen) this.showStart();
                 }, (error: unknown) => {
@@ -310,7 +317,6 @@ export class OneDropView extends ItemView {
             new ButtonComponent(foot).setCta().setDisabled(!target.title || taken || !!overlap)
                 .setButtonText(t('ui.onboardingScrivenerReview.importScenes', { scenes: tCount('scene', book.scenes.length) }))
                 .onClick(() => {
-                    if (writing) { this.showWriting(writing); return; }
                     const plan = planImport({ title: target.title, folder: destination, actCount: book.actCount, proposals: book.proposals }, this.plugin.settings);
                     this.showWriting(startWriting(this.plugin, plan, importBook));
                 });

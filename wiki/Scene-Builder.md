@@ -6,7 +6,7 @@ Plan one scene note for each item you want on the timeline. For a book of twelve
 
 1. Check the book at the top. Choose a starter layout or a saved layout. A saved layout always uses the book shown here.
 2. Choose **Sketches** for ideas that belong in Outline until you promote them. Choose **Scenes** for notes that should appear on the radial timeline right away. Both choices create individual Markdown notes.
-3. Set the count and active acts. Name the subplots. Each colored ring corresponds to one subplot.
+3. Set the count and active acts. A saved layout can use more acts than the book has. To add them, choose **Give this book 5 acts**; the button shows the number your layout needs. Name the subplots. Each colored ring corresponds to one subplot.
 4. Drag a slice to change its act or subplot. Select a slice to enter a working title or change its placement with the keyboard, then choose **Done**. **Redistribute** clears manual assignments.
 5. Optionally include the book’s story beats. Existing beat notes stay in place. **More options** includes numbering, time between entries, characters and advanced properties.
 

@@ -18,7 +18,7 @@ import { COMMUNITY_SHARE_FIELD_KEYS, normalizeCommunityShareSettings } from './c
 import { reportName } from './bookTitle';
 import { hasOldLabel } from './publicLabel';
 // Used only inside functions, so the import cycle with the client is safe.
-import { loadBookCards, reportBook, type BookCard } from './communityShareClient';
+import { isHiddenOnCommunity, loadBookCards, reportBook, type BookCard } from './communityShareClient';
 import { formatLocalDateKey } from '../utils/date';
 
 export const COMMUNITY_SHARE_REPORT_SCHEMA_VERSION = 'community-share-report-v1';
@@ -240,7 +240,9 @@ export async function buildCommunityDailyEntries(
     const settings = normalizeCommunityShareSettings(plugin.settings.communityShare);
     const includeWords = communityDailyIncludesWords(settings);
     const sessions = plugin.getWritingSessionService().getSettings().records;
-    const scenes = await plugin.getSceneData();
+    // The scenes finished each day are the report's book's too.
+    const book = await reportBook(plugin, settings);
+    const scenes = await plugin.getSceneData(book ? { sourcePath: book.sourceFolder } : undefined);
     const modeKeys: WritingSessionMode[] = ['drafting', 'revising', 'editing', 'planning'];
     const entries: CommunityDailyEntry[] = [];
     for (let offset = days - 1; offset >= 0; offset--) {
@@ -294,7 +296,7 @@ export async function buildCommunitySharePreview(plugin: RadialTimelinePlugin): 
     }
     // Read again: another computer's settings can have replaced the book while Community was asked.
     const live = book && plugin.settings.books.find(candidate => candidate.id === book.id);
-    const title = live && reportName(plugin, live, answered);
+    const title = live && !isHiddenOnCommunity(live.id) ? reportName(plugin, live, answered) : undefined;
 
     const fieldManifest: CommunitySharePreviewBuild['fieldManifest'] = {};
     const payload: Record<string, unknown> = {};

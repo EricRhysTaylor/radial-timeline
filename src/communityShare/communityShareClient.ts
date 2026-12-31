@@ -308,7 +308,7 @@ function appendHistory(
     settings: CommunityShareSettings,
     entry: CommunitySharePublishHistoryEntry
 ): CommunitySharePublishHistoryEntry[] {
-    return [...settings.publishHistory, entry].slice(-25);
+    return [...settings.publishHistory, entry]; // SAFE: normalizeCommunityShareSettings keeps the recent ones
 }
 
 /**
@@ -1341,6 +1341,12 @@ export async function reportBook(plugin: RadialTimelinePlugin, settings: Communi
         communityBooks.set(book.id, { connectionId, projectId, title: project.title, visibility: project.visibility });
     }
     return book;
+}
+
+/** Whether Community last said this book is not public. A report can be read by anyone, so it never names such a book. */
+export function isHiddenOnCommunity(bookId: string): boolean {
+    const card = communityBooks.get(bookId);
+    return card !== undefined && card.visibility !== 'public';
 }
 
 /** A book's card as Community answered it. */

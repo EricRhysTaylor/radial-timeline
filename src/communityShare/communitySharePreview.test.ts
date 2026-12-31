@@ -487,7 +487,9 @@ describe('Community wire path carries no private detail (tracer test)', () => {
     }
 
     it('daily aggregates: fourteen rows of numbers and dates, no tracer', async () => {
-        const entries = await buildCommunityDailyEntries(tracedPlugin({}) as never);
+        const plugin = tracedPlugin({});
+        await learnReportBook(plugin);
+        const entries = await buildCommunityDailyEntries(plugin as never);
         expect(entries).toHaveLength(COMMUNITY_DAILY_WINDOW_DAYS);
         expect(entries.at(-1)?.minutes_total).toBe(65);
         assertNoTracers(entries);

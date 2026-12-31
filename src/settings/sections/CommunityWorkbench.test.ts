@@ -1303,9 +1303,9 @@ describe('Settings → Community Instrument Panel workbench', () => {
         expect(readout('Book')?.content).toBe('Salt & Smoke');
         expect(readout('Title')?.content).toBe('Salt & Smoke');
         expect(readout('Book status')?.content).toBe('Drafting');
-        // Only the scene counts are the connected book's, and their row says so.
+        // Progress posts, and their scene counts, are the connected book's, and the rows say so.
         const naming = h.container.find('ert-communityPreviewDetails')[0].find('ert-sharing-details__row')
             .filter(row => row.content.includes('The Paper Orchard'));
-        expect(naming.map(row => row.children[0]?.text)).toEqual(['Scene counts from']);
+        expect(naming.map(row => row.children[0]?.text)).toEqual(['Progress posts go to', 'Scene counts from']);
     });
 });

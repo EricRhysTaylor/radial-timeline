@@ -1606,6 +1606,7 @@ describe('Community Share activation client', () => {
             })
         });
 
+        await learnReportBook(plugin);
         const mockedRequestUrl = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({
             status: 200,
             text: JSON.stringify({ ok: true, upserted: 14 })
@@ -2589,6 +2590,8 @@ describe('Community daily season backfill', () => {
         return harness;
     }
 
+    beforeEach(() => learnReportBook(armDailySync().plugin));
+
     function sentDays(mock: { mock: { calls: unknown[][] } }): Array<Array<Record<string, unknown>>> {
         return mock.mock.calls.map(call => (JSON.parse((call[0] as { body: string }).body) as { days: Array<Record<string, unknown>> }).days);
     }
@@ -2744,16 +2747,20 @@ describe('Community daily season backfill', () => {
                 project_id: 'project-2'
             })
         } as never);
+        const toProfileA = mockedRequestUrl.mock.calls.length;
         await confirmCommunityShareActivation(plugin as never, 'activation-token-for-profile-b');
         expect(plugin.settings.communityShare.dailyBackfill).toEqual(CONFIRMED_CONN_1);
+        expect(toProfileA).toBe(1);
+        await learnReportBook(plugin);
 
         await syncCommunityDailyIfEligible(plugin as never);
         await syncCommunityDailyIfEligible(plugin as never);
 
         const dailyCalls = mockedRequestUrl.mock.calls.filter(([args]) => String((args as { url: string }).url).includes('/community-daily-sync'));
         const windows = dailyCalls.map(call => (JSON.parse((call[0] as { body: string }).body) as { days: unknown[] }).days.length);
-        expect(windows).toEqual([84, 84, 14]);
-        const lastBody = JSON.parse((dailyCalls[2]?.[0] as { body: string }).body) as { connection_id: string };
+        // The new profile's own two syncs; the first profile's one was before them.
+        expect(windows).toEqual([84, 14]);
+        const lastBody = JSON.parse((dailyCalls[1]?.[0] as { body: string }).body) as { connection_id: string };
         expect(lastBody.connection_id).toBe('conn-2');
         expect(plugin.settings.communityShare.dailyBackfill).toEqual({
             version: COMMUNITY_DAILY_BACKFILL_VERSION,
@@ -2827,8 +2834,10 @@ describe('Community daily season backfill', () => {
         expect(plugin.saveSettings).not.toHaveBeenCalled();
 
         // The replacement connection still gets its own backfill.
+        expect(sentDays(mockedRequestUrl).map(days => days.length)).toEqual([84]);
+        await learnReportBook(plugin);
         await syncCommunityDailyIfEligible(plugin as never);
-        expect(sentDays(mockedRequestUrl).map(days => days.length)).toEqual([84, 84]);
+        expect(sentDays(mockedRequestUrl).map(days => days.length)).toEqual([84]);
         expect(plugin.settings.communityShare.dailyBackfill).toEqual({
             ...CONFIRMED_CONN_1,
             profileId: 'profile-2',

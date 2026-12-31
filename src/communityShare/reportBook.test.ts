@@ -11,9 +11,9 @@ import { SceneDataService } from '../services/SceneDataService';
 import { WritingSessionService } from '../services/WritingSessionService';
 import { formatLocalDateKey } from '../utils/date';
 import type { CommunityShareSettings } from '../types/settings';
-import { buildCommunitySharePreview } from './communitySharePreview';
+import { buildCommunityDailyEntries, buildCommunitySharePreview } from './communitySharePreview';
 import { buildCommunityShareModeUpdate, buildDefaultCommunityShareSettings } from './communityShareSettings';
-import { beginCommunitySharing, publishCommunityShareReport, syncCommunityProjects, syncCommunityShareIfDue } from './communityShareClient';
+import { beginCommunitySharing, publishCommunityShareReport, revokeCommunityShareReport, syncCommunityProjects, syncCommunityShareIfDue } from './communityShareClient';
 
 const today = formatLocalDateKey();
 const scene = (stage: string, done = false) => ({ Class: 'Scene', Act: 1, When: '2026-01-01', 'Publish Stage': stage, Status: done ? 'Complete' : 'Working', ...(done ? { Due: today } : {}) });
@@ -32,7 +32,7 @@ const MOTH_MIX = { Zero: 2, Author: 1, House: 0, Press: 0 };
 
 let connection = 0;
 /** A vault with no Title set for either book, connected for The Moth Atlas; `active` is the book open in Book Manager. */
-function connectedVault({ active = 'orchard', books = [ORCHARD, MOTH], keys = { moth: 'moth', orchard: 'orchard' } as Record<string, string>, notes = NOTES } = {}) {
+function connectedVault({ active = 'orchard', books = [ORCHARD, MOTH], keys = { moth: 'moth', orchard: 'orchard' } as Record<string, string>, notes = NOTES, visibility = 'public' } = {}) {
     const vaultNotes = structuredClone(notes);
     const share: CommunityShareSettings = {
         ...buildDefaultCommunityShareSettings(),
@@ -75,23 +75,28 @@ function connectedVault({ active = 'orchard', books = [ORCHARD, MOTH], keys = { 
     };
     activate(active);
 
-    const community = { connected: 'p-moth', published: [] as Array<Record<string, unknown>>, asked: [] as string[], offline: false };
+    const community = { connected: 'p-moth', published: [] as Array<Record<string, unknown>>, daily: [] as Array<Record<string, unknown>>, asked: [] as string[], offline: false };
     vi.spyOn(obsidian, 'requestUrl').mockImplementation((async ({ url, body }: { url: string; body: string }) => {
         const endpoint = url.split('/').pop()!;
         community.asked.push(endpoint);
         if (community.offline) throw new Error('offline');
         const answer = (value: unknown) => ({ status: 200, text: JSON.stringify(value) });
         if (endpoint === 'community-share-context') {
-            return answer({ ok: true, connected_project_id: community.connected, profile: null, projects: Object.entries(keys).map(([id, key]) => ({ id: `p-${id}`, plugin_book_key: key, title: `${id} on Community`, visibility: 'public' })) });
+            return answer({ ok: true, connected_project_id: community.connected, profile: null, projects: Object.entries(keys).map(([id, key]) => ({ id: `p-${id}`, plugin_book_key: key, title: `${id} on Community`, visibility })) });
         }
         if (endpoint === 'community-project-sync') {
-            const projects = Object.entries(keys).map(([id, key]) => ({ id: `p-${id}`, book_key: key, title: `${id} on Community`, visibility: 'public' }));
+            const projects = Object.entries(keys).map(([id, key]) => ({ id: `p-${id}`, book_key: key, title: `${id} on Community`, visibility }));
             return answer({ ok: true, created: 0, updated: projects.length, projects, connection_project_id: community.connected });
         }
         if (endpoint === 'community-share-publish') {
             community.published.push(JSON.parse(body) as Record<string, unknown>);
             return answer({ ok: true, publish_id: 'publish-1', version_id: `v-${community.published.length}`, public_slug: 'csr_public', status: 'published', published_at: '2026-12-30T19:00:00.000Z', superseded_version_id: null });
         }
+        if (endpoint === 'community-daily-sync') {
+            community.daily.push(JSON.parse(body) as Record<string, unknown>);
+            return answer({ ok: true });
+        }
+        if (endpoint === 'community-share-revoke') return answer({ ok: true, status: 'revoked', publish_id: 'publish-1' });
         return { status: 500, text: '{}' };
     }) as never);
 
@@ -174,6 +179,41 @@ describe('the report is about the book Community saves it under', () => {
         expect(community.published).toEqual([]);
         // Sharing stays on: the next update goes once the book is back, or another is chosen on My Books.
         expect(settings.communityShare.scheduledPublishEnabled).toBe(true);
+    });
+
+    it('can still be taken offline after weeks of updates that could not go', async () => {
+        const { plugin, settings, community, review } = connectedVault();
+        await review();
+        await beginCommunitySharing(plugin);
+        settings.books = settings.books.filter(book => book.id !== 'moth');
+        await syncCommunityProjects(plugin);
+        community.connected = 'p-gone';
+        settings.communityShare.connection.projectId = 'p-gone';
+        for (let run = 0; run < 30; run++) await expect(syncCommunityShareIfDue(plugin)).resolves.toBe('failed');
+        expect(settings.communityShare.publishHistory).toHaveLength(25);
+        expect(settings.communityShare.publishHistory.filter(entry => entry.action === 'publish' && entry.status === 'success')).toHaveLength(1);
+
+        await revokeCommunityShareReport(plugin);
+        expect(community.asked.at(-1)).toBe('community-share-revoke');
+        // Taken offline is now the newest word, and stays so.
+        expect(settings.communityShare.publishHistory.at(-1)).toMatchObject({ action: 'revoke', status: 'success' });
+    });
+
+    it('counts the scenes finished each day in the same book', async () => {
+        const { plugin, settings, community, review } = connectedVault();
+        settings.communityShare.tier = 4;
+        await review();
+        await beginCommunitySharing(plugin);
+        const days = community.daily[0].days as Array<Record<string, unknown>>;
+        expect(days.at(-1)?.scenes_completed_by_stage).toEqual({ Zero: 0, Author: 1, House: 0, Press: 0 });
+        expect((community.published[0].payload as Record<string, unknown>)['activity.scenes_completed_by_stage']).toEqual({ Zero: 0, Author: 1, House: 0, Press: 0 });
+        expect(await buildCommunityDailyEntries(plugin)).toHaveLength(14);
+    });
+
+    it('names the connected book in the report only when it is public on Community', async () => {
+        const notes = { ...NOTES, 'Books/Moth/0 Book Details.md': { Class: 'BookMeta', Book: { title: 'The Moth Atlas' } } };
+        expect((await connectedVault({ notes }).review()).payload['project.title']).toBe('The Moth Atlas');
+        expect((await connectedVault({ notes, visibility: 'private' }).review()).payload['project.title']).toBeUndefined();
     });
 
     it('makes no report about a guessed book when Community can\'t be asked', async () => {

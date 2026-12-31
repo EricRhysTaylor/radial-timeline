@@ -4,23 +4,10 @@ import type RadialTimelinePlugin from '../../main';
 import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
 import { NamePromptModal } from '../../ui/NamePromptModal';
 import {
-    COLOR_THEMES, COLOR_THEME_IDS, colorSetNamed, colorSetsWritable, freeColorSetName, removeColorSet, renameColorSet,
-    sameColors, saveColorSet, savedColorSets, wornColors, type ColorSetKind, type ColorThemeId,
+    COLOR_THEMES, colorChoices, colorSetNamed, colorSetsWritable, freeColorSetName, removeColorSet, renameColorSet,
+    sameColors, saveColorSet, savedColorSets, wornColors, type ColorSetKind,
 } from '../../utils/colorThemes';
 import { withTooltip } from '../../utils/domTooltip';
-
-/** The menu's entry for colors that are in no set. It shows only while they are in use. */
-const CUSTOM = 'custom';
-const themeOption = (id: ColorThemeId): string => `theme:${id}`;
-const setOption = (id: string): string => `set:${id}`;
-
-const themeNames = (): Record<ColorThemeId, string> => ({
-    standard: t('ui.colorThemes.standard'),
-    illuminated: t('ui.colorThemes.illuminated'),
-    jazzAge: t('ui.colorThemes.jazzAge'),
-    printShop: t('ui.colorThemes.printShop'),
-    wildflower: t('ui.colorThemes.wildflower'),
-});
 
 /**
  * The Theme menu above the stage or ring colors: the themes that ship, then the author's own sets. `read` gives the
@@ -56,10 +43,9 @@ export function renderColorThemeRow(
         const now = worn();
         if (menu) {
             menu.selectEl.empty();
-            for (const id of COLOR_THEME_IDS) menu.addOption(themeOption(id), themeNames()[id]);
-            for (const set of savedColorSets(plugin.settings, kind)) menu.addOption(setOption(set.id), `★ ${set.name}`);
-            if (!now) menu.addOption(CUSTOM, t('ui.colorThemes.custom'));
-            menu.setValue(!now ? CUSTOM : 'theme' in now ? themeOption(now.theme) : setOption(now.set.id));
+            const { choices, inUse } = colorChoices(plugin.settings, kind, read(), picked);
+            for (const { key, name } of choices) menu.addOption(key, name);
+            menu.setValue(inUse.key);
         }
         const writable = colorSetsWritable(plugin.settings);
         const isSet = !!now && 'set' in now;
@@ -69,9 +55,9 @@ export function renderColorThemeRow(
     };
 
     const pick = async (option: string): Promise<void> => {
-        const set = savedColorSets(plugin.settings, kind).find(saved => setOption(saved.id) === option);
-        const colors = set?.colors ?? COLOR_THEME_IDS.filter(id => themeOption(id) === option).map(id => COLOR_THEMES[id][kind])[0];
-        if (!colors) return update();
+        const { choices, inUse } = colorChoices(plugin.settings, kind, read(), picked);
+        const choice = choices.find(other => other.key === option);
+        if (!choice || choice === inUse) return update();
         if (!worn()) {
             if (!colorSetsWritable(plugin.settings)) {
                 new Notice(t('ui.colorThemes.newerNotice'));
@@ -80,8 +66,8 @@ export function renderColorThemeRow(
             const kept = saveColorSet(plugin.settings, kind, freeColorSetName(plugin.settings, kind, t('ui.colorThemes.keptName')), read());
             new Notice(t('ui.colorThemes.keptNotice', { name: kept.name }));
         }
-        picked = set?.id;
-        await apply(colors);
+        picked = choice.setId;
+        await apply(choice.colors);
         update();
     };
 

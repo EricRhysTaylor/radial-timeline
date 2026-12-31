@@ -7,6 +7,7 @@ import { createTimelineSVG } from '../renderer/TimelineRenderer';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { getConfiguredActCount, parseActLabels } from '../utils/acts';
 import { changeBookSetup, syncBookSetups, timelineSetup } from '../utils/bookSetup';
+import { COLOR_THEMES } from '../utils/colorThemes';
 import { getMainPlotName, syncMainPlotName, withMainPlotName } from '../utils/mainPlot';
 import type { PluginRendererFacade } from '../utils/sceneHelpers';
 import type { DraftBook } from './importDraft';
@@ -66,6 +67,9 @@ describe('the import wheel', () => {
         expect(getConfiguredActCount(settings, 'import')).toBe(5);
         expect(parseActLabels(settings, undefined)).toEqual(['Dawn', 'Noon', 'Dusk', 'Night', 'Dawn again']);
         expect(timelineSetup(settings).subplotColors).toEqual(colors);
+        const picked = COLOR_THEMES.wildflower.rings;
+        expect(timelineSetup(importWheelSettings(live, 'Book', 5, picked)).subplotColors).toEqual(picked);
+        expect(draw(importWheelSettings(live, 'Book', 3, picked), timelineItems(book, 'Zero'))).toContain(picked[1]);
     });
 });
 

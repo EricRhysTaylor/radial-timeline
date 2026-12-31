@@ -6,7 +6,8 @@ import { flattenScenes } from '../onboarding/adapters/manuscriptModel';
 import type RadialTimelinePlugin from '../main';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { getConfiguredActCount } from '../utils/acts';
-import { changeBookSetup, syncBookSetups } from '../utils/bookSetup';
+import { bookSetup, changeBookSetup, syncBookSetups } from '../utils/bookSetup';
+import { COLOR_THEMES } from '../utils/colorThemes';
 import type { BookProfile } from '../types/settings';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { draftBook, startingEdits } from './importDraft';
@@ -583,6 +584,26 @@ describe('importing a book', () => {
         }
     });
 
+    it('gives a book the ring colors picked for it, and leaves the open book its own', async () => {
+        const settings = { ...DEFAULT_SETTINGS, books: [bookOn('Harbor', 'open')], activeBookId: 'open' };
+        syncBookSetups(settings, 'open');
+        const plugin = { settings, ...elsewhere, readPersistedSettings: async () => ({ kind: 'loaded', data: { books: settings.books } }), persistBookSettings: async () => {}, showNewBook: async () => {} } as unknown as RadialTimelinePlugin; // SAFE: register reads these alone
+        const made = planImport({ title: 'Salt', folder: FOLDER, actCount: 3, subplotColors: COLOR_THEMES.jazzAge.rings, proposals: [proposal('Dawn', 'She left.')] }, settings, 'desk');
+        // As it comes back from the plugin's folder when the import is finished later.
+        const saved = JSON.parse(JSON.stringify(made)) as PlannedImport; // SAFE: the plan just made
+        await obsidianImportDeps(plugin).register(saved);
+        expect(bookSetup(settings, made.bookId).subplotColors).toEqual(COLOR_THEMES.jazzAge.rings);
+        expect(bookSetup(settings, 'open').subplotColors).toEqual(DEFAULT_SETTINGS.subplotColors);
+    });
+
+    it('can finish an import saved before a book had colors of its own', async () => {
+        const { deps, state, book } = await stoppedAfter(2);
+        expect(book.subplotColors).toBeUndefined();
+        expect((await unfinishedImport(deps))?.bookId).toBe(book.bookId);
+        state.saved.set(book.bookId, JSON.stringify({ ...book, subplotColors: ['#111111', 4] }));
+        expect(await unfinishedImport(deps)).toBeNull();
+    });
+
     it('does not take a save that was put off for a save', async () => {
         const settings = { ...DEFAULT_SETTINGS, books: [] as unknown[] };
         const plugin = { settings, ...elsewhere, readPersistedSettings: async () => ({ kind: 'loaded', data: { books: [] } }), persistBookSettings: async () => {}, showNewBook: async () => {} } as unknown as RadialTimelinePlugin; // SAFE: register reads these alone
@@ -631,7 +652,7 @@ describe('from the files to the notes', () => {
         const source = computerManuscript(Object.entries(files as Record<string, string>).map(([path, content]) => ({ path, file: new File([content], path.slice(path.lastIndexOf('/') + 1)) }))); // SAFE: each row maps paths to text
         const reading = await readManuscript(source, { importAnyway: true });
         if (reading.kind !== 'read') throw new Error(JSON.stringify(reading));
-        const book = draftBook(reading.model, startingEdits(reading.model, { title: 'Book', mapping: {}, startingActs: 3 }), (model, options) => service.buildStructureOnlyProposals(model, options));
+        const book = draftBook(reading.model, startingEdits(reading.model, { title: 'Book', mapping: {}, startingActs: 3, ringColors: DEFAULT_SETTINGS.subplotColors }), (model, options) => service.buildStructureOnlyProposals(model, options));
         const { deps, disk } = world();
         expect((await importBook(deps, planImport({ title: 'Book', folder: FOLDER, actCount: book.actCount, proposals: book.proposals }, DEFAULT_SETTINGS, 'desk'))).kind).toBe('done');
         const notes = [...disk.values()];

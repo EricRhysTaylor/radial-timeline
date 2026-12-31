@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS } from '../settings/defaults';
 import type { RadialTimelineSettings } from '../types/settings';
 import { STATUS_HEX } from './constants';
 import {
-    COLOR_THEMES, COLOR_THEME_IDS, freeColorSetName, normalizeSavedColorSets, removeColorSet, renameColorSet,
+    colorChoices, COLOR_THEMES, COLOR_THEME_IDS, freeColorSetName, normalizeSavedColorSets, removeColorSet, renameColorSet,
     saveColorSet, savedColorSets, stageColorList, wornColors,
 } from './colorThemes';
 
@@ -116,5 +116,32 @@ describe('the author’s own sets', () => {
         expect(names({}, file(['Noir']), file(['Dusk']))).toEqual(['Dusk', 'Noir']);
         expect(names(file(['Noir']), file([]), file(['Noir', 'Dusk']))).toEqual(['Dusk']);
         expect(names(file(['Noir']), file(['Noir', 'Dusk']), file([]))).toEqual(['Dusk']);
+    });
+});
+
+describe('the sets an author can pick', () => {
+    const own = COLOR_THEMES.standard.rings.map((color, i) => i === 0 ? '#123456' : color);
+    const other = COLOR_THEMES.standard.rings.map((color, i) => i === 1 ? '#654321' : color);
+    const names = (choices: ReturnType<typeof colorChoices>['choices']) => choices.map(choice => choice.name);
+    const themes = ['Standard', 'Illuminated', 'Jazz Age', 'Print Shop', 'Wildflower'];
+
+    it('has every theme, then the author’s own sets, and knows which one is in use', () => {
+        const settings: Pick<RadialTimelineSettings, 'savedColorSets'> = {};
+        const harbor = saveColorSet(settings, 'rings', 'Harbor', own);
+        const twin = saveColorSet(settings, 'rings', 'Twin', own);
+        saveColorSet(settings, 'stages', 'Not for rings', COLOR_THEMES.jazzAge.stages);
+        const { choices, inUse } = colorChoices(settings, 'rings', own, twin.id);
+        expect(names(choices)).toEqual([...themes, '★ Harbor', '★ Twin']);
+        expect(inUse).toMatchObject({ setId: twin.id, colors: own });
+        expect(colorChoices(settings, 'rings', own).inUse.setId).toBe(harbor.id);
+        expect(colorChoices(settings, 'rings', COLOR_THEMES.jazzAge.rings).inUse).toEqual({ key: 'theme:jazzAge', name: 'Jazz Age', colors: COLOR_THEMES.jazzAge.rings });
+    });
+
+    it('offers colors that are in no set while they are in use, and the ones an import began with after another is picked', () => {
+        expect(names(colorChoices({}, 'rings', own).choices)).toEqual([...themes, 'Custom']);
+        expect(names(colorChoices({}, 'rings', COLOR_THEMES.jazzAge.rings).choices)).toEqual(themes);
+        const { choices, inUse } = colorChoices({}, 'rings', COLOR_THEMES.jazzAge.rings, undefined, own);
+        expect([names(choices), inUse.name, choices[5].colors]).toEqual([[...themes, 'Custom'], 'Jazz Age', own]);
+        expect(colorChoices({}, 'rings', other, undefined, own).inUse.colors).toEqual(other);
     });
 });

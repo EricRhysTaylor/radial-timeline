@@ -4,6 +4,7 @@
  * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  */
 
+import { t } from '../i18n';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import type { ColorSet, NewerSchemaRecord, RadialTimelineSettings, SavedColorSetsRecord } from '../types/settings';
 import { safeCssColor } from './cssColorSafety';
@@ -124,6 +125,33 @@ export function wornColors(settings: SetsSettings, kind: ColorSetKind, colors: r
     const theme = COLOR_THEME_IDS.find(id => sameColors(COLOR_THEMES[id][kind], colors));
     const set = sets.find(saved => saved.id === picked) ?? (theme ? undefined : sets[0]);
     return set ? { set } : theme ? { theme } : null;
+}
+
+/** One set of colors the author can pick. `setId` is there when it is one of their own. */
+export interface ColorChoice { key: string; name: string; colors: readonly string[]; setId?: string }
+
+/**
+ * Every set the author can pick, the themes that ship first, and the one in use. Colors that are in no set are a
+ * choice of their own, last: the ones in use, or `started`, the ones an import began with.
+ */
+export function colorChoices(settings: SetsSettings, kind: ColorSetKind, colors: readonly string[], picked?: string, started: readonly string[] = colors): { choices: ColorChoice[]; inUse: ColorChoice } {
+    const names: Record<ColorThemeId, string> = {
+        standard: t('ui.colorThemes.standard'),
+        illuminated: t('ui.colorThemes.illuminated'),
+        jazzAge: t('ui.colorThemes.jazzAge'),
+        printShop: t('ui.colorThemes.printShop'),
+        wildflower: t('ui.colorThemes.wildflower'),
+    };
+    const choices: ColorChoice[] = [
+        ...COLOR_THEME_IDS.map(id => ({ key: `theme:${id}`, name: names[id], colors: COLOR_THEMES[id][kind] })),
+        ...savedColorSets(settings, kind).map(set => ({ key: `set:${set.id}`, name: `★ ${set.name}`, colors: set.colors, setId: set.id })),
+    ];
+    const worn = wornColors(settings, kind, colors, picked);
+    const key = worn && ('theme' in worn ? `theme:${worn.theme}` : `set:${worn.set.id}`);
+    const known = choices.find(choice => choice.key === key);
+    const custom: ColorChoice = { key: 'custom', name: t('ui.colorThemes.custom'), colors: known ? started : colors };
+    if (!known) return { choices: [...choices, custom], inUse: custom };
+    return { choices: wornColors(settings, kind, started) ? choices : [...choices, custom], inUse: known };
 }
 
 const sameName = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();

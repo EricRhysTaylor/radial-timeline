@@ -276,7 +276,7 @@ If you enter an unrecognized name or an incomplete code, the field briefly shows
 | **Print Shop** | Bright inks: hot pink, yellow, blue and orange |
 | **Wildflower** | Lavender, fern, blush and cornflower |
 
-A theme picked under **Publishing stage colors** applies to all your books. One picked under **Subplot ring colors** applies to the book it names.
+A theme picked under **Publishing stage colors** applies to all your books. One picked under **Subplot ring colors** applies to the book it names. You can also pick ring colors for a new book while you [import it](Onboard-Existing-Manuscript#drop-your-book-in).
 
 **Your own themes.** Change any color and the menu says **Custom**. Click the save button beside the menu and give your colors a name. They join the menu with a star, in every book. Choose a theme of yours to rename or remove it with the buttons beside the menu.
 

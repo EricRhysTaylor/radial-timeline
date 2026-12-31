@@ -47,6 +47,10 @@ export interface ImportEdits {
     scenes: Record<number, SceneEdit>;
     /** Subplots the author added, kept while no scene is on them. */
     addedSubplots: string[];
+    /** The book's 16 subplot ring colors. They start as the ones the timeline had when the review began. */
+    ringColors: readonly string[];
+    /** The author's own color set those came from, when they picked one. Another set can have the same colors. */
+    ringColorSet?: string;
 }
 
 export interface DraftScene {
@@ -94,7 +98,7 @@ export function startingMapping(model: ManuscriptModel, fromScrivener: boolean):
 }
 
 /** Anything that could be the author's prose starts in the book. */
-export function startingEdits(model: ManuscriptModel, start: Pick<ImportEdits, 'title' | 'mapping' | 'startingActs'>, doubts: readonly DoubtfulText[] = []): ImportEdits {
+export function startingEdits(model: ManuscriptModel, start: Pick<ImportEdits, 'title' | 'mapping' | 'startingActs' | 'ringColors'>, doubts: readonly DoubtfulText[] = []): ImportEdits {
     return {
         ...start, leftOut: doubts.filter(doubt => doubt.startsOut).flatMap(doubt => doubt.scenes),
         stage: 'Zero', actCount: null, spread: 'length', order: flattenScenes(model).map((_, id) => id), scenes: {}, addedSubplots: [],

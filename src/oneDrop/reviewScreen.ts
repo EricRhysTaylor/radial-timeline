@@ -15,7 +15,9 @@ import { flattenScenes } from '../onboarding/adapters/manuscriptModel';
 import { bareFieldName, isDerivedOutlineField, mappingConflicts } from '../onboarding/adapters/scrivenerAdapter';
 import { t, tCount } from '../i18n';
 import { STAGE_ORDER, type Stage } from '../utils/constants';
-import { setAccessibleLabel } from '../utils/domTooltip';
+import { colorChoices } from '../utils/colorThemes';
+import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
+import type { RadialTimelineSettings } from '../types/settings';
 import {
     addSubplot, editScene, moveScene, restoreActs, setColumnTarget, setIncluded, setSubplotColumn, spreadOver, startChapter, startNextActAt, subplotColumn, toggleSubplot,
     type DraftBook, type DraftScene, type ImportEdits,
@@ -37,6 +39,8 @@ export interface ReviewHost {
     /** The book and its edits as they are now, typing included. */
     readonly book: DraftBook;
     readonly edits: ImportEdits;
+    /** The ring colors the review began with. */
+    startingColors: readonly string[];
     folds: ReviewFolds;
     /** The scene open for editing. Set it, then `commit` or `redraw`; `open` does both. */
     openScene: number | null;
@@ -140,6 +144,27 @@ function segments(host: ReviewHost, parent: HTMLElement, name: string, choices: 
         setAccessibleLabel(button, choice.label);
         host.scope.registerDomEvent(button, 'click', () => { if (!choice.on) choice.pick(); });
     }
+}
+
+/** How many of a set's colors its strip shows: the outer rings', which most books have. */
+const STRIP_COLORS = 5;
+
+/** The book's ring colors, under the wheel that wears them: a strip for each theme and each of the author's own sets, and the name of the one in use. */
+export function renderRingColors(host: ReviewHost, place: HTMLElement, settings: RadialTimelineSettings): void {
+    const focused = place.ownerDocument.activeElement;
+    const key = focused?.instanceOf(HTMLElement) && place.contains(focused) ? focused.dataset.keep : undefined;
+    place.empty();
+    const { choices, inUse } = colorChoices(settings, 'rings', host.edits.ringColors, host.edits.ringColorSet, host.startingColors);
+    const strips = place.createDiv({ cls: 'ert-one-drop__strips', attr: { role: 'group' } });
+    setAccessibleLabel(strips, t('ui.colorsSection.subplotColorsHeading'));
+    for (const choice of choices) {
+        const strip = keep(strips.createEl('button', { cls: 'ert-one-drop__colors', attr: { type: 'button', 'aria-pressed': String(choice === inUse) } }), `colors-${choice.key}`);
+        setTooltip(strip, choice.name);
+        for (const color of choice.colors.slice(0, STRIP_COLORS)) strip.createSpan().setCssProps({ '--ert-one-drop-color': color });
+        host.scope.registerDomEvent(strip, 'click', () => { if (choice !== inUse) host.commit({ ...host.edits, ringColors: choice.colors, ringColorSet: choice.setId }); });
+    }
+    place.createSpan({ cls: 'ert-one-drop__colors-name', text: inUse.name });
+    if (key) place.querySelector<HTMLElement>(`[data-keep="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
 }
 
 function renderActs(host: ReviewHost, panel: HTMLElement): void {

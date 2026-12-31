@@ -56,6 +56,8 @@ export interface PlannedImport {
     title: string;
     folder: string;
     actCount: number;
+    /** Its 16 subplot ring colors. An import saved by a version from before this has none: its book starts with the active book's. */
+    subplotColors?: readonly string[];
     /** In reading order. */
     notes: PlannedNote[];
 }
@@ -116,7 +118,7 @@ const namesOf = (paths: readonly string[]): string => nameList(paths.map(basenam
 const idsOf = (plan: PlannedImport): ReadonlySet<string> => new Set(plan.notes.map(note => note.sceneId));
 
 /** The notes the import will make, each with its text and its own scene ID. */
-export function planImport(book: { title: string; folder: string; actCount: number; proposals: readonly SceneProposal[] }, settings: RadialTimelineSettings, computer: string): PlannedImport {
+export function planImport(book: { title: string; folder: string; actCount: number; subplotColors?: readonly string[]; proposals: readonly SceneProposal[] }, settings: RadialTimelineSettings, computer: string): PlannedImport {
     const scenes = book.proposals.map((proposal, index) => ({ ...proposal, order: index + 1 }));
     const width = sceneNumberWidth(scenes);
     const notes = scenes.map(scene => {
@@ -128,7 +130,7 @@ export function planImport(book: { title: string; folder: string; actCount: numb
         if (!sceneId) throw new Error(t('ui.oneDrop.sceneUnreadable', { title: scene.title }));
         return { sceneId, fileName: `${transferNoteName(scene, width)}.md`, content };
     });
-    return { schemaVersion: IMPORT_SCHEMA_VERSION, bookId: createBookId(), computer, title: book.title, folder: book.folder, actCount: book.actCount, notes };
+    return { schemaVersion: IMPORT_SCHEMA_VERSION, bookId: createBookId(), computer, title: book.title, folder: book.folder, actCount: book.actCount, subplotColors: book.subplotColors, notes };
 }
 
 /** Why a new book can't go in this folder, or null. */
@@ -336,6 +338,7 @@ function parsePlan(text: string): PlannedImport | null {
     }
     const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
     if (plan?.schemaVersion !== IMPORT_SCHEMA_VERSION || !isText(plan.bookId) || !isText(plan.computer) || !isText(plan.title) || !isText(plan.folder) || !Number.isSafeInteger(plan.actCount) || !Array.isArray(plan.notes)) return null;
+    if (plan.subplotColors !== undefined && !(Array.isArray(plan.subplotColors) && plan.subplotColors.every(isText))) return null;
     return plan.notes.every(note => isText(note?.sceneId) && isText(note.fileName) && isText(note.content)) ? plan as PlannedImport : null; // SAFE: each member was just checked
 }
 
@@ -413,7 +416,7 @@ export function obsidianImportDeps(plugin: RadialTimelinePlugin): ImportDeps {
             const { activeBookId, timelineScope } = plugin.settings;
             let problem = new Error(t('ui.oneDrop.bookNotSaved'));
             try {
-                await addBookToManager(plugin, { id: plan.bookId, title: plan.title, sourceFolder: plan.folder, homeTimeZone: thisComputerZoneName() }, plan.actCount);
+                await addBookToManager(plugin, { id: plan.bookId, title: plan.title, sourceFolder: plan.folder, homeTimeZone: thisComputerZoneName() }, plan.actCount, plan.subplotColors);
             } catch (error) {
                 if (error instanceof Error) problem = error;
             }

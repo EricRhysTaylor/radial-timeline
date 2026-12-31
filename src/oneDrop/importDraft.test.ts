@@ -27,7 +27,7 @@ async function read(outline = true, acts?: number[], settings?: string[]): Promi
         } : null),
     }, 'Draft');
     if (result.kind !== 'ok') throw new Error(result.kind);
-    return { model: result.model, edits: startingEdits(result.model, { title: 'Pride and Prejudice', mapping: proposeScrivenerAutomap(result.model.customFields), startingActs: 3 }) };
+    return { model: result.model, edits: startingEdits(result.model, { title: 'Pride and Prejudice', mapping: proposeScrivenerAutomap(result.model.customFields), startingActs: 3, ringColors: DEFAULT_SETTINGS.subplotColors }) };
 }
 
 describe('text left out of the book', () => {
@@ -35,7 +35,7 @@ describe('text left out of the book', () => {
 
     it('starts out only when nothing in it reads as prose', async () => {
         const { model } = await read(false);
-        const edits = startingEdits(model, { title: 'Book', mapping: {}, startingActs: 3 }, [doubt('properties', [0], true), doubt('before', [1]), doubt('contents', [2, 3], true), doubt('repeat', [4])]);
+        const edits = startingEdits(model, { title: 'Book', mapping: {}, startingActs: 3, ringColors: DEFAULT_SETTINGS.subplotColors }, [doubt('properties', [0], true), doubt('before', [1]), doubt('contents', [2, 3], true), doubt('repeat', [4])]);
         const draft = book(model, edits);
         expect(draft.scenes.map(scene => [scene.number, scene.id])).toEqual([[1, 1], [2, 4], [3, 5]]);
         expect(draft.words).toBe(9);
@@ -227,7 +227,7 @@ describe('the import draft', () => {
         const model: ManuscriptModel = { sourceKind: 'txt', customFields: ['Part'], chapters: [{ title: null, scenes: acts.map(act => ({
             title: `Day ${act}`, rawText: 'one', knownMetadata: { Part: String(act) }, knownSynopsis: null, sourceRef: `Draft/${act} Day.txt`,
         })) }] };
-        const book = draftBook(model, startingEdits(model, { title: 'Days', mapping: { Part: { target: 'rt-key', key: 'Act' } }, startingActs: 3 }), propose);
+        const book = draftBook(model, startingEdits(model, { title: 'Days', mapping: { Part: { target: 'rt-key', key: 'Act' } }, startingActs: 3, ringColors: DEFAULT_SETTINGS.subplotColors }), propose);
         expect(book.actCount).toBe(100);
         expect(book.scenes.at(-1)?.act).toBe(100);
     });
@@ -235,7 +235,7 @@ describe('the import draft', () => {
     it('keeps every property of a note under its own name, and sends an export’s columns to scene fields', () => {
         const model: ManuscriptModel = { sourceKind: 'md', chapters: [{ title: null, scenes: [{ title: 'One', rawText: 'a', knownSynopsis: null, sourceRef: 'One.md',
             knownMetadata: { Date: 'May 1', 'Story Date': 'May 2', Theme: 'Pride', Target: '900' } }] }], customFields: ['Date', 'Story Date', 'Target', 'Theme'] };
-        const [note] = book(model, startingEdits(model, { title: 'Book', mapping: startingMapping(model, false), startingActs: 3 })).proposals;
+        const [note] = book(model, startingEdits(model, { title: 'Book', mapping: startingMapping(model, false), startingActs: 3, ringColors: DEFAULT_SETTINGS.subplotColors })).proposals;
         expect(note.frontmatter).toMatchObject({ Date: 'May 1', 'Story Date': 'May 2', Theme: 'Pride', Target: '900', Subplot: ['Main Plot'] });
         expect(startingMapping(model, true)).toMatchObject({ Date: { key: 'When' }, Theme: { key: 'Subplot' }, Target: { target: 'ignore' } });
     });

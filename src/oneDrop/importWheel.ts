@@ -42,12 +42,12 @@ export function draftSubplotColors(book: DraftBook, palette: SubplotPalette): (s
     });
 }
 
-/** The new book starts with the active book's act labels and ring colors, and its own acts (utils/bookSetup). */
-export function importWheelSettings(settings: RadialTimelineSettings, title: string, actCount: number): RadialTimelineSettings {
+/** The new book starts with the active book's act labels, and has its own acts and ring colors (utils/bookSetup). */
+export function importWheelSettings(settings: RadialTimelineSettings, title: string, actCount: number, subplotColors: readonly string[] = timelineSetup(settings).subplotColors): RadialTimelineSettings {
     const book: BookProfile = { id: 'import', title, sourceFolder: '' };
     return {
         ...settings, books: [book], activeBookId: book.id, timelineScope: 'book', currentMode: 'narrative',
-        ...timelineSetup(settings), actCount, bookSetups: undefined,
+        ...timelineSetup(settings), actCount, subplotColors: [...subplotColors], bookSetups: undefined,
         sortByWhenDate: false, pulseHeatmap: false, showCharacterLanes: false, showCompletionEstimate: false,
         dominantSubplots: {}, timelapseYearSimulation: undefined,
     };
@@ -63,9 +63,9 @@ export interface ImportWheel {
 }
 
 /** Draw the wheel in `host`, replacing what it held. With no book it is the starter timeline. */
-export function drawImportWheel(plugin: RadialTimelinePlugin, host: HTMLElement, book: DraftBook | null, options: { title: string; stage: string; openScene: number | null; label: string }): ImportWheel {
+export function drawImportWheel(plugin: RadialTimelinePlugin, host: HTMLElement, book: DraftBook | null, options: { title: string; stage: string; openScene: number | null; label: string; ringColors?: readonly string[] }): ImportWheel {
     const doc = host.ownerDocument;
-    const settings = importWheelSettings(plugin.settings, options.title, book ? book.actCount : 3);
+    const settings = importWheelSettings(plugin.settings, options.title, book ? book.actCount : 3, options.ringColors);
     const facade: PluginRendererFacade = {
         settings: settings as unknown as PluginRendererFacade['settings'], // SAFE: the renderer reads the plugin's settings through this narrower type, as RendererService passes them
         searchState: { ...plugin.searchState, active: false },

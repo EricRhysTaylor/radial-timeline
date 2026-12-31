@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS } from '../settings/defaults';
 import type { BookProfile } from '../types/settings';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { draftBook, startingEdits } from './importDraft';
-import { actsProblem, countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type PlannedImport } from './importBook';
+import { actsProblem, countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type PlannedImport } from './importBook';
 import { computerManuscript, readManuscript } from './readManuscript';
 
 const FOLDER = 'Salt RT';
@@ -55,7 +55,7 @@ function world(files: Record<string, string> = {}) {
                 state.trash.push(path);
             }),
             trashEmptyFolder: step((path: string) => { if (inside(path).length === 0) folders.delete(path); }),
-            notesElsewhere: (folder, ids) => [...disk].filter(([path, text]) => !isPathInFolderScope(path, folder) && ids.has(sceneIdOnDisk(text) ?? '')).map(([path]) => path),
+            notesElsewhere: step((folder: string, ids: ReadonlySet<string>) => [...disk].filter(([path, text]) => !isPathInFolderScope(path, folder) && ids.has(sceneIdOnDisk(text) ?? '')).map(([path]) => path)),
         },
         saved: {
             bookIds: step(() => [...state.saved.keys()]),
@@ -214,6 +214,8 @@ describe('importing a book', () => {
         expect(await undoImport(undone.deps, book)).toEqual({ kept: [`${FOLDER}/01 Dawn.md`] });
         expect([...undone.disk.keys()].sort()).toEqual([`${FOLDER}/01 Dawn.md`, `${FOLDER}/Ideas.md`]);
     });
+
+    const elsewhere = { app: { vault: {} }, pluginFolder: () => 'plugins/rt', settingsComputer: () => 'desk', register: () => {} };
 
     const stoppedAfter = async (notes: number) => {
         const book = plan();
@@ -378,6 +380,54 @@ describe('importing a book', () => {
         }
     });
 
+    it('asks about a second short note without asking about the first again', async () => {
+        const { deps, disk, book, paths } = await stoppedAfter(2);
+        const shorten = (at: number) => disk.set(paths[at], book.notes[at].content.slice(0, -8));
+        const shortOf = (outcome: ImportOutcome) => { if (outcome.kind !== 'stopped' || !outcome.short) throw new Error('not asked'); return outcome; };
+        shorten(0);
+        const first = shortOf(await finishImport(deps, book));
+        shorten(1);
+        const second = shortOf(await finishImport(deps, book, undefined, first.short));
+        expect(second.message).toContain('02 Noon');
+        expect(second.message).not.toContain('01 Dawn');
+        expect((await finishImport(deps, book, undefined, second.short)).kind).toBe('done');
+    });
+
+    it('takes no copy that Sync made of a saved import for one', async () => {
+        const { deps, state, book } = await stoppedAfter(2);
+        state.saved.set(`${book.bookId} 2`, state.saved.get(book.bookId) ?? '');
+        expect(await unfinishedImport(deps)).toEqual(book);
+        await undoImport(deps, book);
+        expect(await unfinishedImport(deps)).toBeNull();
+        expect((await importBook(deps, plan())).kind).toBe('done');
+    });
+
+    it('keeps the saved import when the folder is renamed while it runs', async () => {
+        const book = plan();
+        const made = world();
+        const { create } = made.deps.vault;
+        made.deps.vault.create = async (path, content) => {
+            await create(path, content);
+            made.disk.delete(path);
+            made.disk.set(path.replace(FOLDER, 'Harbor'), content);
+            made.folders.delete(FOLDER);
+        };
+        expect((await importBook(made.deps, book)).kind).toBe('stopped');
+        expect(await unfinishedImport(made.deps)).toEqual(book);
+        expect(await finishImport(made.deps, book)).toMatchObject({ kind: 'stopped', message: expect.stringContaining('Harbor/01 Dawn.md') });
+    });
+
+    it('finds a note that left the folder before Obsidian has read it', async () => {
+        const { content, sceneId } = plan().notes[0];
+        const files = ['Harbor/01 Dawn.md', 'Notes/Mine.md', `${FOLDER}/01 Dawn.md`].map(path => ({ path }));
+        const app = {
+            vault: { getMarkdownFiles: () => files, read: async (file: { path: string }) => (file.path === 'Notes/Mine.md' ? 'mine' : content) },
+            metadataCache: { getFileCache: () => null },
+        };
+        const deps = obsidianImportDeps({ ...elsewhere, app } as unknown as RadialTimelinePlugin); // SAFE: only these are read
+        expect(await deps.vault.notesElsewhere(FOLDER, new Set([sceneId]))).toEqual(['Harbor/01 Dawn.md']);
+    });
+
     it('asks for notes that left the folder, and writes none of them twice', async () => {
         const { deps, disk, folders, state, book, paths } = await stoppedAfter(2);
         for (const path of paths.slice(0, 2)) { disk.set(path.replace(FOLDER, 'Harbor'), disk.get(path) ?? ''); disk.delete(path); }
@@ -421,8 +471,6 @@ describe('importing a book', () => {
         expect(await importBook(deps, { ...plan(), actCount: 5 })).toMatchObject({ kind: 'refused', message: expect.stringContaining('5 acts') });
         expect(disk.size).toBe(0);
     });
-
-    const elsewhere = { app: { vault: {} }, pluginFolder: () => 'plugins/rt', settingsComputer: () => 'desk', register: () => {} };
 
     it('goes by the settings file on whether the book is in', async () => {
         const book = plan();
@@ -491,7 +539,7 @@ describe('from the files to the notes', () => {
         if (reading.kind !== 'read') throw new Error(JSON.stringify(reading));
         const book = draftBook(reading.model, startingEdits(reading.model, { title: 'Book', mapping: {} }), (model, options) => service.buildStructureOnlyProposals(model, options));
         const { deps, disk } = world();
-        expect((await importBook(deps, planImport({ title: 'Book', folder: FOLDER, actCount: book.actCount, proposals: book.proposals }, DEFAULT_SETTINGS))).kind).toBe('done');
+        expect((await importBook(deps, planImport({ title: 'Book', folder: FOLDER, actCount: book.actCount, proposals: book.proposals }, DEFAULT_SETTINGS, 'desk'))).kind).toBe('done');
         const notes = [...disk.values()];
         expect(notes.map(bodyOf)).toEqual(flattenScenes(reading.model).map(scene => scene.rawText));
         // The files' own words, not the reader's: headings, scene breaks and properties aside.

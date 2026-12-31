@@ -70,7 +70,7 @@ export interface ImportDeps {
         /** The folder, when nothing is left in it. */
         trashEmptyFolder(path: string): Promise<void>;
         /** Notes outside the folder that carry one of these scene IDs. */
-        notesElsewhere(folder: string, sceneIds: ReadonlySet<string>): string[];
+        notesElsewhere(folder: string, sceneIds: ReadonlySet<string>): Promise<string[]>;
     };
     /** The saved imports, one file for each book ID. A saved one never changes. */
     saved: {
@@ -103,7 +103,7 @@ export type ImportOutcome =
     /**
      * Part of the book is in the vault. It can be finished or undone. `short` notes
      * hold only the start of their scene: a write was cut off, or the author cut the
-     * end. Only the author knows which.
+     * end. Only the author knows which. The ones already kept are among them.
      */
     | { kind: 'stopped'; plan: PlannedImport; message: string; short?: NoteOnDisk[] };
 
@@ -185,8 +185,10 @@ export async function importBook(deps: ImportDeps, plan: PlannedImport, onProgre
         await forget(deps, plan);
         return refused(t('ui.oneDrop.saveFailed', { reason: reasonOf(error) }));
     }
-    const outcome = await finishImport(deps, plan, onProgress);
-    if (outcome.kind !== 'stopped' || await deps.vault.exists(plan.folder)) return outcome;
+    let done = 0;
+    const outcome = await finishImport(deps, plan, (written, total) => { done = written; onProgress(written, total); });
+    // A folder that is gone after a note was written was renamed or moved, notes and all.
+    if (outcome.kind !== 'stopped' || done > 0 || await deps.vault.exists(plan.folder)) return outcome;
     // Not even the folder was made, so there is nothing to finish.
     await forget(deps, plan);
     return refused(outcome.message);
@@ -210,14 +212,14 @@ export async function finishImport(deps: ImportDeps, plan: PlannedImport, onProg
         // Two notes with one scene ID are one scene to the timeline.
         const copies = [...found.values()].find(notes => notes.length > 1);
         if (copies) return stopped(t('ui.oneDrop.noteCopied', { names: namesOf(copies.map(note => note.path)) }));
-        const short = plan.notes.flatMap(({ sceneId, content }) => (found.get(sceneId) ?? []).filter(note => note.content !== content && content.startsWith(note.content))) // SAFE: a note that is not there is not short
-            .filter(note => !keep.some(kept => kept.path === note.path && kept.content === note.content));
-        return short.length > 0 ? { kind: 'stopped', plan, message: t('ui.oneDrop.shortNotes', { names: namesOf(short.map(note => note.path)) }), short } : null;
+        const short = plan.notes.flatMap(({ sceneId, content }) => (found.get(sceneId) ?? []).filter(note => note.content !== content && content.startsWith(note.content))); // SAFE: a note that is not there is not short
+        const unasked = short.filter(note => !keep.some(kept => kept.path === note.path && kept.content === note.content));
+        return unasked.length > 0 ? { kind: 'stopped', plan, message: t('ui.oneDrop.shortNotes', { names: namesOf(unasked.map(note => note.path)) }), short } : null;
     };
 
     const before = await obstacle();
     if (before) return before;
-    const moved = vault.notesElsewhere(plan.folder, idsOf(plan));
+    const moved = await vault.notesElsewhere(plan.folder, idsOf(plan));
     if (moved.length > 0) return stopped(t('ui.oneDrop.notesMoved', { folder: plan.folder, names: nameList(moved) }));
     if (!await vault.exists(plan.folder)) {
         try {
@@ -285,7 +287,7 @@ export async function undoImport(deps: ImportDeps, plan: PlannedImport): Promise
         await vault.trashNote(notes[0].path, content);
     }
     const inFolder = [...(await notesOnDisk(vault, plan)).values()].flat().map(note => note.path);
-    const kept = new Set([...inFolder, ...vault.notesElsewhere(plan.folder, idsOf(plan))]);
+    const kept = new Set([...inFolder, ...await vault.notesElsewhere(plan.folder, idsOf(plan))]);
     for (const { fileName } of plan.notes) {
         const path = transferNotePath(plan.folder, fileName);
         if (await vault.exists(path)) kept.add(path);
@@ -318,6 +320,8 @@ export async function countWritten(deps: ImportDeps, plan: PlannedImport): Promi
 export async function unfinishedImport(deps: ImportDeps): Promise<PlannedImport | null> {
     for (const bookId of await deps.saved.bookIds()) {
         const plan = parsePlan(await deps.saved.read(bookId));
+        // A file under another name is Sync's copy of one, not an import.
+        if (plan && plan.bookId !== bookId) continue;
         if (!plan) {
             // Saved before anything is made, so a save that was cut off means there is nothing to finish.
             console.error('One drop: a saved import could not be read:', bookId);
@@ -388,9 +392,17 @@ export function obsidianImportDeps(plugin: RadialTimelinePlugin): ImportDeps {
                 const listed = await adapter.list(path); // SAFE: read-only; asks the disk, so a file Obsidian doesn't list keeps the folder
                 if (listed.folders.length === 0 && listed.files.every(file => basename(file) === '.DS_Store')) await app.fileManager.trashFile(folder);
             },
-            notesElsewhere: (folder, sceneIds) => app.vault.getMarkdownFiles()
-                .filter(file => !isPathInFolderScope(file.path, folder) && sceneIds.has(readSceneId(app.metadataCache.getFileCache(file)?.frontmatter) ?? '')) // SAFE: a note without a scene ID is none of these
-                .map(file => file.path),
+            notesElsewhere: async (folder, sceneIds) => {
+                const found: string[] = [];
+                for (const file of app.vault.getMarkdownFiles()) {
+                    if (isPathInFolderScope(file.path, folder)) continue;
+                    const cache = app.metadataCache.getFileCache(file);
+                    // Obsidian has not read a note that was moved while it was closed yet.
+                    const sceneId = cache ? readSceneId(cache.frontmatter) : sceneIdOnDisk(await app.vault.read(file));
+                    if (sceneId && sceneIds.has(sceneId)) found.push(file.path);
+                }
+                return found;
+            },
         },
         saved: {
             bookIds: async () => (await adapter.list(pluginFolder)).files.map(basename)

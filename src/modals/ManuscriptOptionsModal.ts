@@ -339,6 +339,8 @@ export class ManuscriptOptionsModal extends Modal {
     private wordCountBookId?: string;
     /** The window opened on a saved folder or single file, so the switch did not start with a book's choice. */
     private openedOnFile = false;
+    /** In that window, the choice each book had when the author left it. */
+    private leftWordCounts = new Map<string, boolean>();
     /** The book's own word count choice, set aside while a preset is used for a folder or single file. */
     private bookWordCounts?: { computer: boolean; tablet?: boolean };
     private savedChoicesLoading = false;
@@ -383,6 +385,7 @@ export class ManuscriptOptionsModal extends Modal {
             this.syncWordCountsToggle();
             return;
         }
+        if (this.wordCountBookId) this.leftWordCounts.set(this.wordCountBookId, setAside?.computer ?? this.updateWordCounts); // SAFE: nothing set aside means the switch still shows the book's choice
         this.wordCountBookId = book.id;
         if (this.desktop && !this.openedOnFile) return;
         const preferences = this.getActiveBookPublishingPreferences();
@@ -391,7 +394,8 @@ export class ManuscriptOptionsModal extends Modal {
         const saved = presets.find(item => item.id === lastUsedId)
             ?? preferences?.lastUsedExportProfileSnapshot
             ?? presets.find(item => item.id === preferences?.defaultExportProfileId);
-        this.updateWordCounts = saved ? !!saved.updateWordCounts : true;
+        const left = this.desktop ? this.leftWordCounts.get(book.id) : undefined;
+        this.updateWordCounts = left ?? (saved ? !!saved.updateWordCounts : true); // SAFE: a book not opened yet in this window has its saved choice
         if (this.tabletWordCounts) this.tabletWordCounts = undefined;
         this.syncWordCountsToggle();
     }

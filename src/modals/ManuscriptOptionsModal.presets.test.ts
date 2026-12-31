@@ -200,6 +200,23 @@ describe('the Words switch', () => {
         expect(settings.bookPublishingPreferences?.map(book => book.lastUsedExportProfileSnapshot?.updateWordCounts)).toEqual([false, true]);
     });
 
+    it.each([[true, false], [false, true]])('keeps each book\'s own choice after the window opened on a saved file, whatever the author does (%s, %s)', async (a, b) => {
+        const file = { kind: 'file', path: 'Note.md', paths: ['Note.md'], title: 'Note', author: '' };
+        const steps = ['a', 'b', 'switch', 'file'] as const;
+        const sequences = Array.from({ length: steps.length ** 5 }, (_, n) => Array.from({ length: 5 }, (_unused, at) => steps[Math.floor(n / steps.length ** at) % steps.length]));
+        for (const sequence of sequences) {
+            const { modal, toggle, openBook } = await openOnTablet({ a, b }, { desktop: true, source: file });
+            const choice = { a, b };
+            let book: 'a' | 'b' | null = null;
+            for (const step of sequence) {
+                if (step === 'file') { Object.assign(modal, { source: file }); book = null; await modal['applyTemplateById']('builtin:ai-review'); }
+                else if (step !== 'switch') { openBook(step); book = step; }
+                else if (book) { choice[book] = !choice[book]; toggle.setValue(choice[book]); }
+                if (book) expect([sequence.join(), modal['exportWordCounts'], toggle.shown]).toEqual([sequence.join(), choice[book], choice[book]]);
+            }
+        }
+    });
+
     it('stays off when the author turns it off and then picks AI review', async () => {
         const { modal, toggle } = await openOnTablet({ a: true });
         toggle.setValue(false);

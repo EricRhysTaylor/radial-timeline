@@ -156,7 +156,7 @@ export class OneDropView extends ItemView {
         if (canUndo) intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.undoMeans') });
         if (trouble) intro.createDiv({ cls: 'ert-onb-warn', text: trouble, attr: { role: 'alert' } });
         const buttons: ButtonComponent[] = [];
-        const act = (run: () => void) => () => { buttons.forEach(button => button.setDisabled(true)); run(); };
+        const act = (run: () => void) => () => { for (const button of buttons) button.setDisabled(true); run(); };
         if (canUndo) {
             buttons.push(new ButtonComponent(foot).setButtonText(t('ui.oneDrop.undoImport')).onClick(act(() => {
                 if (writing) { this.showWriting(writing); return; }

@@ -38,8 +38,6 @@ interface Review {
     source: ManuscriptFiles;
     reading: Extract<ManuscriptReading, { kind: 'read' }>;
     history: EditHistory;
-    /** The timeline's ring colors when it began. */
-    startingColors: readonly string[];
     folds: ReviewFolds;
     openScene: number | null;
 }
@@ -273,14 +271,12 @@ export class OneDropView extends ItemView {
             new ButtonComponent(foot).setButtonText(t('common.cancel')).onClick(() => this.leaf.detach());
             return;
         }
-        const startingColors = timelineSetup(this.plugin.settings).subplotColors;
         const edits = startingEdits(reading.model, {
             title: titleFromSource(source.name),
             mapping: startingMapping(reading.model, reading.fromScrivener),
             startingActs: getConfiguredActCount(this.plugin.settings, undefined),
-            ringColors: startingColors,
         }, reading.doubts);
-        keptReview = { source, reading, onImported, history: new EditHistory(edits), startingColors, folds: { columns: false, addingSubplot: false, acts: new Set() }, openScene: null };
+        keptReview = { source, reading, onImported, history: new EditHistory(edits), folds: { columns: false, addingSubplot: false, acts: new Set() }, openScene: null };
         this.showReview(keptReview);
     }
 
@@ -289,6 +285,7 @@ export class OneDropView extends ItemView {
         const { head, body, wheel: wheelHost, stage, panel, foot } = this.frame(t('ui.onboardingScrivenerReview.reviewTitle'),
             reading.fromScrivener ? t('ui.onboardingScrivenerReview.badge') : t('ui.onboardingModal.importBadge'));
         const makeBook = (): DraftBook => draftBook(reading.model, history.current, (model, options) => this.service.buildStructureOnlyProposals(model, options));
+        const bookColors = (): readonly string[] => history.current.ringColors ?? timelineSetup(this.plugin.settings).subplotColors;
         const actLabel = (act: number): string => resolveActLabel(act - 1, parseActLabels(importWheelSettings(this.plugin.settings, '', book.actCount), undefined));
         let book = makeBook();
         let wheel: ImportWheel;
@@ -317,7 +314,8 @@ export class OneDropView extends ItemView {
             showHub();
         };
         const drawWheel = (): void => {
-            const { title, stage: publishStage, ringColors: colors } = history.current;
+            const { title, stage: publishStage } = history.current;
+            const colors = bookColors();
             paintPalette(body, colors);
             wheel = drawImportWheel(this.plugin, wheelHost, book, {
                 title, stage: publishStage, openScene: review.openScene, ringColors: colors,
@@ -367,7 +365,7 @@ export class OneDropView extends ItemView {
             if (this.wheelTimer !== null) { window.clearTimeout(this.wheelTimer); this.wheelTimer = null; }
             this.stopPlaying();
             book = makeBook();
-            host.colorOf = draftSubplotColors(book, history.current.ringColors);
+            host.colorOf = draftSubplotColors(book, bookColors());
             drawWheel();
             drawPanel();
             drawFoot();
@@ -386,10 +384,10 @@ export class OneDropView extends ItemView {
             get scope() { return view.panelEvents; },
             get book() { return book; },
             get edits() { return history.current; },
-            reading, folds, actLabel, light, open, redraw, startingColors: review.startingColors,
+            reading, folds, actLabel, light, open, redraw,
             get openScene() { return review.openScene; },
             set openScene(sceneId) { review.openScene = sceneId; },
-            colorOf: draftSubplotColors(book, history.current.ringColors),
+            colorOf: draftSubplotColors(book, bookColors()),
             endTyping: () => history.endTyping(),
             commit: (next, typingIn) => {
                 history.commit(next, typingIn);

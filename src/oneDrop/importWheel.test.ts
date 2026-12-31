@@ -11,7 +11,7 @@ import { COLOR_THEMES } from '../utils/colorThemes';
 import { getMainPlotName, syncMainPlotName, withMainPlotName } from '../utils/mainPlot';
 import type { PluginRendererFacade } from '../utils/sceneHelpers';
 import type { DraftBook } from './importDraft';
-import { importWheelSettings, timelineItems } from './importWheel';
+import { importWheelSettings, ownPaints, timelineItems } from './importWheel';
 
 const doc = { documentElement: {}, body: {}, defaultView: { getComputedStyle: () => ({ getPropertyValue: (name: string) => /^--rt-subplot-colors-/.test(name) ? '#aa3355' : '' }) } } as unknown as Document; // SAFE: drawing reads only computed variables from the document
 
@@ -56,6 +56,13 @@ describe('the import wheel', () => {
         const before = JSON.stringify(live);
         draw(importWheelSettings(live, 'Book', 5), timelineItems(book, 'Zero'));
         expect(JSON.stringify(live)).toBe(before);
+    });
+
+    it('shares no color or pattern with a timeline in the same window', () => {
+        const drawn = draw(importWheelSettings(DEFAULT_SETTINGS, 'Book', 3), timelineItems(book, 'Zero'));
+        const paints = (svg: string): string[] => [...svg.matchAll(/<(?:linearGradient|pattern)\b[^>]*?\sid="([^"]+)"/g)].map(match => match[1]);
+        expect(paints(drawn).some(id => id.startsWith('plaid')) && paints(drawn).some(id => id.startsWith('linearColors'))).toBe(true);
+        expect(paints(ownPaints(drawn)).filter(id => paints(drawn).includes(id))).toEqual([]);
     });
 
     it("starts from the active book's act labels and ring colors, with its own acts", () => {

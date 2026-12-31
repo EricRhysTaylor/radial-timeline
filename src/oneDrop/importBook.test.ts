@@ -8,7 +8,7 @@ import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { getConfiguredActCount } from '../utils/acts';
 import { bookSetup, changeBookSetup, syncBookSetups } from '../utils/bookSetup';
 import { COLOR_THEMES } from '../utils/colorThemes';
-import type { BookProfile } from '../types/settings';
+import type { BookProfile, RadialTimelineSettings } from '../types/settings';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { draftBook, startingEdits } from './importDraft';
 import { countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type PlannedImport } from './importBook';
@@ -604,6 +604,22 @@ describe('importing a book', () => {
         expect(await unfinishedImport(deps)).toBeNull();
     });
 
+    it('leaves nothing of a book that could not be saved for the next book to start with', async () => {
+        for (const chosen of [false, true]) for (const books of [[], [bookOn('Harbor', 'open')]]) {
+            const book = { ...plan(), actCount: 4, subplotColors: COLOR_THEMES.jazzAge.rings };
+            const settings: RadialTimelineSettings = { ...DEFAULT_SETTINGS, books: [...books], activeBookId: 'open', actCount: chosen ? 3 : 5 };
+            if (chosen) changeBookSetup(settings, undefined, { actCount: 5 });
+            const failing = async (): Promise<void> => { syncBookSetups(settings, 'open'); throw new Error('disk full'); };
+            const plugin = { settings, ...elsewhere, readPersistedSettings: async () => ({ kind: 'loaded', data: { books } }), persistBookSettings: failing, showNewBook: async () => {} } as unknown as RadialTimelinePlugin; // SAFE: register reads these alone
+            await expect(obsidianImportDeps(plugin).register(book)).rejects.toThrow('disk full');
+            syncBookSetups(settings, 'open');
+            expect(JSON.stringify(settings.bookSetups ?? null)).not.toContain(book.bookId);
+            settings.books = [...settings.books, bookOn('Next', 'next')];
+            syncBookSetups(settings, 'open');
+            expect([getConfiguredActCount(settings, 'next'), bookSetup(settings, 'next').subplotColors], JSON.stringify([chosen, books.length])).toEqual([5, DEFAULT_SETTINGS.subplotColors]);
+        }
+    });
+
     it('does not take a save that was put off for a save', async () => {
         const settings = { ...DEFAULT_SETTINGS, books: [] as unknown[] };
         const plugin = { settings, ...elsewhere, readPersistedSettings: async () => ({ kind: 'loaded', data: { books: [] } }), persistBookSettings: async () => {}, showNewBook: async () => {} } as unknown as RadialTimelinePlugin; // SAFE: register reads these alone
@@ -652,7 +668,7 @@ describe('from the files to the notes', () => {
         const source = computerManuscript(Object.entries(files as Record<string, string>).map(([path, content]) => ({ path, file: new File([content], path.slice(path.lastIndexOf('/') + 1)) }))); // SAFE: each row maps paths to text
         const reading = await readManuscript(source, { importAnyway: true });
         if (reading.kind !== 'read') throw new Error(JSON.stringify(reading));
-        const book = draftBook(reading.model, startingEdits(reading.model, { title: 'Book', mapping: {}, startingActs: 3, ringColors: DEFAULT_SETTINGS.subplotColors }), (model, options) => service.buildStructureOnlyProposals(model, options));
+        const book = draftBook(reading.model, startingEdits(reading.model, { title: 'Book', mapping: {}, startingActs: 3 }), (model, options) => service.buildStructureOnlyProposals(model, options));
         const { deps, disk } = world();
         expect((await importBook(deps, planImport({ title: 'Book', folder: FOLDER, actCount: book.actCount, proposals: book.proposals }, DEFAULT_SETTINGS, 'desk'))).kind).toBe('done');
         const notes = [...disk.values()];

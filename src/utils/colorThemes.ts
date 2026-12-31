@@ -132,7 +132,7 @@ export interface ColorChoice { key: string; name: string; colors: readonly strin
 
 /**
  * Every set the author can pick, the themes that ship first, and the one in use. Colors that are in no set are a
- * choice of their own, last: the ones in use, or `started`, the ones an import began with.
+ * choice of their own, last: the ones in use, or `started`, the ones a new book starts with.
  */
 export function colorChoices(settings: SetsSettings, kind: ColorSetKind, colors: readonly string[], picked?: string, started: readonly string[] = colors): { choices: ColorChoice[]; inUse: ColorChoice } {
     const names: Record<ColorThemeId, string> = {

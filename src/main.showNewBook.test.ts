@@ -25,6 +25,7 @@ function plugin(followTimeline: () => Promise<void>): RadialTimelinePlugin {
         saveSettings: async () => {},
         persistBookSettings: async () => {},
         syncLegacySourcePathFromActiveBook: () => {},
+        setCSSColorVariables: () => {},
         maybeAutoAdoptBeatSystems: () => {},
         refreshTimelineIfNeeded: () => {},
         updateTimelineBookHeaders: () => {},

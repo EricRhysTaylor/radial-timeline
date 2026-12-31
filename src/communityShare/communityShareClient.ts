@@ -474,6 +474,12 @@ async function hasFormerVaultId(plugin: RadialTimelinePlugin): Promise<boolean> 
     return id !== undefined && copy !== undefined && copy !== id;
 }
 
+/** The ID in the settings was never this vault's on this computer. */
+async function hasBorrowedVaultId(plugin: RadialTimelinePlugin): Promise<boolean> {
+    const { id, copy, copyUnreadable } = await vaultIdsHere(plugin);
+    return id !== undefined && copy === undefined && !copyUnreadable;
+}
+
 async function keepVaultId(plugin: RadialTimelinePlugin, id: string): Promise<void> {
     if (!await setSecret(plugin.app, VAULT_ID_SECRET_ID, id)) {
         console.warn('Community Share: this computer could not keep its copy of the vault\'s ID.');
@@ -603,10 +609,12 @@ export async function confirmCommunityShareActivation(
     const timelineShares = current.timelineShares
         ? Object.fromEntries(Object.entries(current.timelineShares).map(([bookId, record]) => [bookId, { ...record, lastError: undefined }]))
         : undefined;
-    // The author said this is a new vault. One made by copying another vault's
-    // folder came with that vault's ID, so it gets its own.
-    const vaultId = options.newVault ? newVaultId() : current.vaultId;
-    if (options.newVault && vaultId) await keepVaultId(plugin, vaultId);
+    // The author said this is none of the vaults listed. One made by copying
+    // another vault's folder came with that vault's ID, but without this
+    // computer's copy of it, which Obsidian keeps per vault: it gets its own.
+    const copied = options.newVault === true && await hasBorrowedVaultId(plugin);
+    const vaultId = copied ? newVaultId() : current.vaultId;
+    if (copied && vaultId) await keepVaultId(plugin, vaultId);
     plugin.settings.communityShare = normalizeCommunityShareSettings({
         ...current,
         vaultId,

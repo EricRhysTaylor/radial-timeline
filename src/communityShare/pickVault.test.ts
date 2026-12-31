@@ -211,10 +211,11 @@ describe('Pick your vault: the requests', () => {
         expect(closed).toHaveBeenCalledTimes(1);
     });
 
-    it('A new vault gets an ID of its own, also one copied from another vault\'s folder; a listed vault keeps its ID', async () => {
+    it('A new vault copied from another vault\'s folder gets an ID of its own; any other vault keeps its ID', async () => {
         const COPIED = `rtv_${'a'.repeat(32)}`;
-        const connect = async (pick: VaultPick, connection: string, joined: boolean) => {
-            const { plugin } = harness();
+        const connect = async (pick: VaultPick, connection: string, joined: boolean, copyHere?: string) => {
+            const { plugin, secrets } = harness();
+            if (copyHere) secrets.set('rt-community-share-vault-id', copyHere);
             plugin.settings.communityShare.vaultId = COPIED;
             vi.spyOn(obsidian, 'requestUrl')
                 .mockResolvedValueOnce(answer(200, look()))
@@ -226,6 +227,8 @@ describe('Pick your vault: the requests', () => {
         expect(own).toMatch(/^rtv_[A-Za-z0-9_-]{32}$/);
         expect(own).not.toBe(COPIED);
         expect(await connect({ kind: 'join', connectionId: VAULT_A }, VAULT_A, true)).toBe(COPIED);
+        // The vault itself, connected again beside the vaults listed.
+        expect(await connect({ kind: 'new' }, VAULT_B, false, COPIED)).toBe(COPIED);
     });
 
     it('a Community without look yet: the code connects as it always has', async () => {

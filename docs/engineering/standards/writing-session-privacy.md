@@ -148,11 +148,11 @@ made with the first daily sync and kept in plugin settings as
 `communityShare.vaultId`, which Sync gives to the vault's other computers.
 Each computer keeps a copy in secret storage: it restores the ID if the
 settings are lost, and no new ID is made while that copy can't be read. A
-vault the author connects as **A new vault** gets a new ID, also when its
-folder was copied from another vault. When the settings hold a different ID than the copy, the
-sync also sends the copy as `former_vault_id`, with the 84-day window, until
-the server confirms; then the copy becomes the settings' ID. The server stores
-only the hash of either.
+vault connected as **A new vault** gets a new ID when its folder was copied
+from another vault: the settings hold an ID this computer has no copy of. When
+the settings hold a different ID than the copy, the sync also sends the copy
+as `former_vault_id`, with the 84-day window, until the server confirms; then
+the copy becomes the settings' ID. The server stores only the hash of either.
 
 ### Level 2 and above, Pro, per campaign: the APR image
 

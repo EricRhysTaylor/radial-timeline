@@ -134,6 +134,10 @@ describe('the import draft', () => {
         const draft = book(model, setColumnTarget(edits, setting, { target: 'rt-key', key: 'Act' }));
         expect(draft.scenes.map(scene => scene.act)).toEqual([1, 1, 1, 2, 3, 4]);
         expect(draft.fileActCount).toBe(4);
+        // A vault set to more acts than that can have them all named.
+        const many = new OnboardingService({ settings: { ...DEFAULT_SETTINGS, actCount: 120 } } as unknown as RadialTimelinePlugin); // SAFE: as above
+        const high = await read(true, undefined, ['1', '2', '3', '99', '100', '101']);
+        expect(draftBook(high.model, setColumnTarget(high.edits, setting, { target: 'rt-key', key: 'Act' }), (from, options) => many.buildStructureOnlyProposals(from, options)).scenes.map(scene => scene.act)).toEqual([1, 2, 3, 99, 100, 101]);
     });
 
     it('keeps every property of a note under its own name, and sends an export’s columns to scene fields', () => {

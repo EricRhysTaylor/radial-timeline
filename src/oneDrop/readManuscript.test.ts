@@ -62,6 +62,8 @@ describe('reading a dropped manuscript', () => {
         const synopses = async (csvs: Record<string, string>) => flattenScenes((await scenesOf({ ...files, ...csvs })).model).map(scene => scene.knownSynopsis);
         expect(await synopses({ 'Draft/A list.csv': outline('Unrelated'), 'Draft/Outline.csv': outline('New'), 'Draft old.csv': outline('Old') })).toEqual(['New', 'New']);
         expect(await synopses({ 'Outline.csv': outline('New') })).toEqual(['New', 'New']);
+        expect(await synopses({ 'Draft/A list.csv': outline('Unrelated'), 'Outline.csv': outline('New') })).toEqual(['New', 'New']);
+        expect(await synopses({ 'Outline.csv': outline('New'), 'Draft/TOC.md': '- One', 'Draft/3 Placeholder.txt': ' \n' })).toEqual(['New', 'New']);
         expect(await synopses({ 'Outline.csv': outline('Another book', ['One', 'Three']) })).toEqual([null, null]);
     });
 
@@ -82,7 +84,23 @@ describe('reading a dropped manuscript', () => {
         expect((await scenesOf({ 'Book/1 One.md': 'a', 'Book/2 Two.md': 'b', 'Book/Extras/Background.md': 'c' })).titles).toEqual(['One', 'Two']);
     });
 
+    it('reads a numbered book past an empty note, and names one that has only properties', async () => {
+        const book = { 'Book/1 One.md': 'a', 'Book/Part Two/2 Two.md': 'b' };
+        expect(await scenesOf({ ...book, 'Book/Untitled.md': ' \n' })).toMatchObject({ titles: ['One', 'Two'], warnings: [] });
+        const read = await scenesOf({ ...book, 'Book/Ideas.md': '---\nMood: calm\n---\n' });
+        expect(read.titles).toEqual(['One', 'Two']);
+        expect(read.warnings).toEqual([expect.stringContaining('Ideas.md')]);
+    });
+
+    it('follows TOC.md into a subfolder, and stops when it lists a note there that can’t be placed', async () => {
+        const files = { 'Book/Start.md': 'a', 'Book/Finale.md': 'b', 'Book/ACT 2/Middle.md': 'c' };
+        const read = await scenesOf({ ...files, 'Book/TOC.md': '- [[Start]]\n- [[Middle]]\n- [[Finale]]' });
+        expect(flattenScenes(read.model).map(scene => [scene.title, scene.sourceAct])).toEqual([['Start', undefined], ['Middle', 2], ['Finale', undefined]]);
+        expect((await reasonFor({ ...files, 'Book/TOC.md': '- [[Start]]\n- [[ACT 2/Middle]]\n- [[Finale]]' })).message).toMatch(/order is not clear/);
+    });
+
     it('stops rather than leave out numbered notes in subfolders', async () => {
+        expect((await reasonFor({ 'Book/1 Opening.md': 'a', 'Book/Part A/1 One.md': 'b', 'Book/Part B/1 Two.md': 'c', 'Book/TOC.md': '- Opening' })).message).toMatch(/order is not clear/);
         expect((await reasonFor({ 'Book/1 Opening.md': 'a', 'Book/Part A/1 One.md': 'b', 'Book/Part B/1 Two.md': 'c' })).message).toMatch(/order is not clear/);
     });
 

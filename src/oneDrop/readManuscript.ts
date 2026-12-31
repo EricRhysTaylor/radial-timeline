@@ -11,16 +11,18 @@
 
 import { getFrontMatterInfo, parseYaml, TFile, TFolder, type App } from 'obsidian';
 import { DocxParseError, ingestDocxFile } from '../onboarding/adapters/docxAdapter';
-import { flattenScenes, type ManuscriptModel } from '../onboarding/adapters/manuscriptModel';
-import { collectCustomFields, ingestMarkdownFolder, noteToScene, type MarkdownNote } from '../onboarding/adapters/mdAdapter';
+import { flattenScenes, type ManuscriptModel, type ManuscriptScene } from '../onboarding/adapters/manuscriptModel';
+import { collectCustomFields, ingestMarkdownFolder, noteToScene, stripFrontmatter, type MarkdownNote } from '../onboarding/adapters/mdAdapter';
 import {
     deriveSourceAct,
     findScrivenerOutline,
     ingestScrivenerFolder,
     isSnapshotFolderName,
     orderNumberedFiles,
+    outlineRank,
     pickOutline,
     type OutlineFile,
+    type OutlineLevel,
     type ScrivenerProblem,
 } from '../onboarding/adapters/scrivenerAdapter';
 import { ingestSingleFile } from '../onboarding/adapters/singleFileAdapter';
@@ -114,12 +116,20 @@ export function computerManuscript(entries: Array<{ path: string; file: File }>,
     return {
         name: top ?? (files.length > 0 ? files[0].path : ''), // SAFE: loose files carry no folder, so the first file names the book
         vaultFolder: '', files,
-        outline: () => {
+        outline: async () => {
             const own = files.filter(file => !inSnapshots(file.path));
             const inside = own.filter(file => !top || file.path.startsWith(`${top}/`));
             const beside = own.filter(file => !inside.includes(file));
-            const candidates = [inside, beside].map(level => level.map(file => ({ name: fileName(file.path), read: file.text })));
-            return pickOutline(candidates, top, inside.map(file => fileName(file.path)));
+            const level = (from: typeof files, mustListAll: boolean): OutlineLevel =>
+                ({ files: from.map(file => ({ name: fileName(file.path), read: file.text })), mustListAll });
+            const isNamed = (file: ManuscriptFile): boolean => outlineRank(fileName(file.path), top) < 2;
+            // An outline has to list the files that become scenes, so an empty one doesn't count.
+            const scenes: string[] = [];
+            for (const file of beside.some(other => fileExtension(other.path) === 'csv') ? inside : []) {
+                const name = fileName(file.path);
+                if (isProseFileName(name) && /^(md|txt)$/.test(fileExtension(name)) && stripFrontmatter(await file.text()).trim()) scenes.push(name);
+            }
+            return pickOutline([level(inside.filter(isNamed), false), level(beside, true), level(inside.filter(file => !isNamed(file)), false)], top, scenes);
         },
         scrivenerProject: scrivenerProject || entries.some(({ path }) => isScrivenerProject(path)),
     };
@@ -153,27 +163,41 @@ function splitAtBreaks(model: ManuscriptModel): ManuscriptModel {
 }
 
 /**
- * Notes in subfolders are read in number order, folders and all. Where their
- * numbers don't settle it, the notes beside the subfolders are the book when a
- * TOC.md or their own numbers put them in order, and the rest is named.
+ * Notes in subfolders are read in number order, folders and all. Where numbers
+ * don't settle it, TOC.md can. Failing both, the notes beside the subfolders are
+ * the book when they are in order themselves, and the rest is named. Null when
+ * that would leave out a note that belongs to the book.
  */
 async function readNestedNotes(notes: MarkdownNote[], source: ManuscriptFiles): Promise<{ model: ManuscriptModel; leftOut: string[] } | null> {
     const folder = source.vaultFolder || source.name;
-    const ordered = orderNumberedFiles(notes, folder);
-    if (ordered.kind === 'ok') {
-        const scenes = ordered.files.map(note => ({ ...noteToScene(note), sourceAct: deriveSourceAct(note.path) }));
-        return { model: { sourceKind: 'md', chapters: [{ title: null, scenes }], customFields: collectCustomFields(scenes) }, leftOut: [] };
-    }
+    const isNumbered = (note: MarkdownNote): boolean => /^\s*\d/.test(note.fileName);
+    const hasText = (note: MarkdownNote): boolean => stripFrontmatter(note.content).trim() !== '';
+    // Asked only of notes without text, so anything but the --- lines is a property.
+    const hasProperties = (note: MarkdownNote): boolean => /[^\s-]/.test(note.content);
+    // An empty note is no scene. One with properties alone needs a number to have a place.
+    const placed = notes.filter(note => hasText(note) || (isNumbered(note) && hasProperties(note)));
+    const unplaced = notes.filter(note => !placed.includes(note) && hasProperties(note));
+    const modelOf = (scenes: ManuscriptScene[]): ManuscriptModel => ({
+        sourceKind: 'md', chapters: [{ title: null, scenes: scenes.map(scene => ({ ...scene, sourceAct: deriveSourceAct(scene.sourceRef) })) }], customFields: collectCustomFields(scenes),
+    });
+    const namesOf = (left: MarkdownNote[]): string[] => left.map(note => note.fileName);
+
+    const ordered = orderNumberedFiles(placed, folder);
+    if (placed.length > 0 && ordered.kind === 'ok') return { model: modelOf(ordered.files.map(noteToScene)), leftOut: namesOf(unplaced) };
     const isBeside = (path: string): boolean => path === `${folder}/${fileName(path)}`;
-    const nested = notes.filter(note => !isBeside(note.path));
-    const toc = source.files.find(file => isBeside(file.path) && fileName(file.path).toLowerCase() === 'toc.md');
-    // Numbered notes in the subfolders are part of the book, so leaving them out would be wrong.
-    if (!toc && nested.some(note => /^\s*\d/.test(note.fileName))) return null;
-    const result = await ingestMarkdownFolder({
-        listNotes: () => Promise.resolve(notes.filter(note => isBeside(note.path))),
-        readToc: () => toc ? toc.text() : Promise.resolve(null),
-    }, folder);
-    return result.kind === 'ok' ? { model: result.model, leftOut: nested.map(note => note.fileName) } : null;
+    const nested = placed.filter(note => !isBeside(note.path));
+    if (nested.some(isNumbered)) return null;
+    const toc = await source.files.find(file => isBeside(file.path) && fileName(file.path).toLowerCase() === 'toc.md')?.text() ?? null; // SAFE: null means the folder has no TOC.md
+    const inOrder = async (some: MarkdownNote[]): Promise<ManuscriptScene[] | null> => {
+        const result = await ingestMarkdownFolder({ listNotes: () => Promise.resolve(some), readToc: () => Promise.resolve(toc) }, folder);
+        return result.kind === 'ok' ? flattenScenes(result.model) : null;
+    };
+    const all = new Set(namesOf(placed)).size === placed.length ? await inOrder(placed) : null;
+    if (all) return { model: modelOf(all), leftOut: namesOf(unplaced) };
+    // TOC.md speaks of a note in a subfolder, so that note is part of the book.
+    if (toc && nested.some(note => toc.toLowerCase().includes(titleFromSource(note.fileName).toLowerCase()))) return null;
+    const beside = await inOrder(placed.filter(note => isBeside(note.path)));
+    return beside ? { model: modelOf(beside), leftOut: namesOf([...nested, ...unplaced]) } : null;
 }
 
 /** Read the chosen files into a manuscript. */

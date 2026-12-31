@@ -97,8 +97,31 @@ describe('detectDivisions keeps the prose before the first heading', () => {
     ]);
   });
 
-  it('keeps the whole opening, title page included, when any of it is prose', () => {
+  it('keeps the prose under a title page, without the title page', () => {
     const opening = 'My Novel\n\nby Ann Author\n\nPrologue\n\nBy morning she was gone.';
+    expect(detectDivisions(`${opening}\n\nChapter One\n\nRain.`)[0]).toEqual({ title: 'Opening', body: 'Prologue\n\nBy morning she was gone.' });
+  });
+
+  it.each([
+    ['a US address', 'Ann Author\n12 Rose Lane\nPortland, OR 97201\nann@example.com\n(555) 010-0199\n\nAbout 90,000 words\n\nMY NOVEL\nby Ann Author'],
+    ['a UK address', 'Ann Author\n\nFlat 4, 12 High Street\n\nLeeds LS1 4AP\n\n+44 20 7946 0958'],
+    ['a German address', 'Anna Autorin\nHauptstraße 5\n10115 Berlin'],
+    ['an Australian address', 'Ann Author\n12 Rose Lane\nCarlton VIC 3053'],
+    ['a Dutch address', 'Anna Auteur\nKerkstraat 5\n1012 AB Amsterdam'],
+    ['an agent', 'Ann Author\n\nRepresented by Jane Doe at Doe Literary.\n\nEmail: jane@example.com'],
+    ['a pitch above the email address', 'My Novel\n\nA complete novel of ninety thousand words about a woman who leaves home and never comes back.\n\nann@example.com | 555-0199'],
+  ])('never carries the contact details of a title page into the opening: %s', (_name, page) => {
+    expect(detectDivisions(`${page}\n\nIt was dark and she left home.\n\nChapter One\n\nRain.`)).toEqual([
+      { title: 'Opening', body: 'It was dark and she left home.' },
+      { title: 'Chapter One', body: 'Rain.' },
+    ]);
+  });
+
+  it.each([
+    ['a place', '221 Baker Street\n\nThe fog had not lifted.'],
+    ['a date', '2026-12-30\n\nStill raining.'],
+    ['a phone number in a sentence', 'She dialed 555-0199 and let it ring until dark.'],
+  ])('keeps an opening that starts with %s', (_name, opening) => {
     expect(detectDivisions(`${opening}\n\nChapter One\n\nRain.`)[0]).toEqual({ title: 'Opening', body: opening });
   });
 
@@ -138,6 +161,27 @@ describe('detectDivisions keeps the prose before the first heading', () => {
     expect(titles(`${properties}\n# One\n\nRain.`)).toEqual(['One']);
     expect(detectDivisions(`${properties}\nShe left.\n\n# One\n\nRain.`)[0]).toEqual({ title: 'Opening', body: 'She left.' });
     expect(titles('---\nShe left.\n---\n\n# One\n\nRain.')).toEqual(['Opening', 'One']);
+  });
+
+  it.each([
+    ['a comment', '---\nprivate: family notes\n#draft\ntitle: Stories\n---'],
+    ['a comment that looks like a heading', '---\nprivate: family notes\n# draft\ntitle: Stories\n---'],
+    ['a comment first', '---\n# draft\nprivate: family notes\n---'],
+    ['a list and a multiline value', '---\ntags:\n- family\nprivate: |\n  family notes\n\n  more\nlinks: [\n  a\n]\n---'],
+    ['a quoted value that wraps', '---\nprivate: "family notes\nthat wrap"\n---'],
+    ['a byte order mark and Windows line ends', '\uFEFF---\r\nprivate: family notes\r\n---\r'],
+  ])('never carries note properties into a scene: %s', (_name, properties) => {
+    expect(detectDivisions(`${properties}\n\nShe left.\n\n# One\n\nRain.`)).toEqual([
+      { title: 'Opening', body: 'She left.' },
+      { title: 'One', body: 'Rain.' },
+    ]);
+  });
+
+  it('leaves note properties out of a file without headings, but not prose between two breaks', () => {
+    expect(detectDivisions('---\nprivate: family notes\n---\n\nThis is my story.')).toEqual([{ title: null, body: 'This is my story.' }]);
+    const letter = '---\nDear Tom:\nI am leaving.\n---\n\nHe read it twice.';
+    expect(detectDivisions(letter)).toEqual([{ title: null, body: letter }]);
+    expect(titles('---\nDear Tom:\n\n# One\n\n    Rain.\n\n---\n\n# Two\n\nSun.')).toContain('One');
   });
 
   it('reads a very long run of tabs or dots quickly', () => {
@@ -193,7 +237,25 @@ describe('detectDivisions keeps every chapter that shares a heading', () => {
     const text = '# Jo\n\nThe clock ticked.\n\n# Ann\n\nAnn slept.\n\n# Jo\n\nThe clock ticked.\n\nThen it stopped.';
     expect(detectDivisions(text).map((division) => division.title)).toEqual(['Jo', 'Ann', 'Jo']);
   });
+
+  it('keeps a one-line chapter whose later namesake is empty, though another chapter opens with that line', () => {
+    expect(detectDivisions('# Jo\n\nRun!\n\n# Ann\n\n# Jo\n\n# Ann\n\nRun!\n\nThey were coming.')).toEqual([
+      { title: 'Jo', body: 'Run!' },
+      { title: 'Ann', body: 'Run!\n\nThey were coming.' },
+    ]);
+  });
+
+  it.each(['It was raining.', 'She ran'])('keeps a written third chapter after two empty ones when the numbers restart: %s', (line) => {
+    const start = `Chapter 1\n\nChapter 2\n\nChapter 3\n\n${line}\n\nChapter 1\n\nSun rose.\n\nChapter 2\n\nSnow came.\n\nChapter 3`;
+    expect(detectDivisions(start)[0]).toEqual({ title: 'Chapter 3', body: line });
+    expect(detectDivisions(`${start}\n\nWind blew.`)[0]).toEqual({ title: 'Chapter 3', body: line });
+  });
 });
+
+const LICENSE = [
+  'Updated editions will replace the previous one—the old editions will', 'be renamed.', '', 'Section 1. General Terms of Use.', '',
+  'This website includes information about Project Gutenberg™,', 'including how to subscribe to our email newsletter to hear about new eBooks.',
+].join('\n');
 
 describe('a Project Gutenberg file', () => {
   const file = (contents: string[], beforeText: string[] = []) => [
@@ -205,7 +267,7 @@ describe('a Project Gutenberg file', () => {
     'CHAPTER I.', '', 'THE HARBOR.', '', 'The boats were out.', '',
     'CHAPTER II.', '', 'THE STORM.', '', 'The boats came back.', '',
     'CHAPTER III.', '', 'THE CALM.', '', 'Nobody spoke.', '',
-    '*** END OF THE PROJECT GUTENBERG EBOOK A TALE ***', '', 'Section 1. General Terms of Use.',
+    '*** END OF THE PROJECT GUTENBERG EBOOK A TALE ***', '', LICENSE,
   ].join('\n');
   const contents = [
     ['bare headings', ['CHAPTER I.', 'CHAPTER II.', 'CHAPTER III.']],
@@ -228,6 +290,25 @@ describe('a Project Gutenberg file', () => {
     expect(divisions.map((division) => division.title)).toEqual(['Opening', 'Chapter I', 'Chapter II', 'Chapter III']);
     expect(divisions[0].body).toContain('PREFACE\n\nI wrote this at sea.');
     expect(divisions.map((division) => division.body).join('\n')).not.toContain('General Terms');
+  });
+});
+
+describe('a labelled contents list of two chapters', () => {
+  it('is dropped, and the preface after it is kept as the opening', () => {
+    const text = 'CONTENTS\n\nCHAPTER I.\nTHE HARBOR.\nCHAPTER II.\nTHE STORM.\n\nPREFACE\n\nI wrote this at sea.\n\n'
+      + 'CHAPTER I.\n\nTHE HARBOR.\n\nThe boats were out.\n\nCHAPTER II.\n\nTHE STORM.\n\nThe boats came back.';
+    const divisions = detectDivisions(text);
+    expect(divisions.map((division) => division.title)).toEqual(['Opening', 'Chapter I', 'Chapter II']);
+    expect(divisions[0].body).toContain('PREFACE\n\nI wrote this at sea.');
+  });
+});
+
+describe('a labelled contents list under a book heading', () => {
+  it('is dropped, and the introduction after it is not named for the last canto', () => {
+    const text = 'THE QUEEN\n\nBOOK I\n\nCONTENTS\n\nCanto I\nCanto II\nCanto III\n\nINTRODUCTION\n\nThis poem is long.\n\n'
+      + 'CANTO I\n\nA knight rides.\n\nCANTO II\n\nHe rests.\n\nCANTO III\n\nHe wins.';
+    const opening = detectDivisions(text).find((division) => division.body.includes('This poem is long.'));
+    expect(opening?.title).toBe('Opening');
   });
 });
 
@@ -274,6 +355,25 @@ describe('trimGutenbergBoilerplate', () => {
     expect(text).toContain('Mine one.');
     expect(text).toContain('Mine three.');
     expect(extractPlainText('two.txt', `${excerpt}\n\n${excerpt.replace('Source.', 'Second book.')}`)).toContain('Second book.');
+  });
+
+  const quoted = '*** START OF THE PROJECT GUTENBERG EBOOK A TALE ***\n\nThe boats were out.\n\n*** END OF THE PROJECT GUTENBERG EBOOK A TALE ***';
+  it.each([
+    ['without headings', `I found this in a drawer.\n\n${quoted}\n\nThen I put it back.`],
+    ['in the last chapter', `CHAPTER 1\n\nI found this.\n\n${quoted}\n\nThen I put it back.`],
+    ['between chapters whose headings are not recognized', `Chapter Thirteen: Home\n\nMine.\n\n${quoted}\n\nChapter Fourteen: Away\n\nMine too.`],
+    ['with only the END marker', `CHAPTER 1\n\nRain.\n\n${quoted.slice(quoted.indexOf('*** END'))}\n\nAn epilogue.`],
+    ['under a first line that names Project Gutenberg', `The Project Gutenberg eBook of A Tale was my first.\n\nI was nine.\n\n${quoted}`],
+  ])('leaves a manuscript that quotes a Gutenberg book as it is: %s', (_name, text) => {
+    expect(extractPlainText('mine.txt', text)).toBe(text);
+    expect(extractPlainText('mine.md', text)).toBe(text);
+  });
+
+  it('keeps both books and the prose after a license when one text file holds two', () => {
+    const book = (prose: string) => `The Project Gutenberg eBook of A Tale\n\nThis eBook is for the use of anyone anywhere.\n\nTitle: A Tale\n\nCompiler: A. Reader\n\n${quoted.replace('The boats were out.', prose)}\n\n${LICENSE}`;
+    const text = extractPlainText('two.txt', `${book('Chapter Thirteen: One.')}\n\nMy own note.\n\n${book('Chapter Fourteen: Two.')}`);
+    for (const kept of ['Chapter Thirteen: One.', 'My own note.', 'Chapter Fourteen: Two.']) expect(text).toContain(kept);
+    expect(text).not.toContain('General Terms');
   });
 
   it('drops the credit under the marker, never a heading that follows it', () => {

@@ -1,4 +1,4 @@
-When you [release a scene](Release-a-scene) on the [Community website](https://community.radialtimeline.com), readers can mark passages, leave notes and answer your questions. Everything they send comes to you alone.
+When you [release a scene](Release-a-scene) on [Radial Timeline Community](https://community.radialtimeline.com), readers can mark passages, leave notes and answer your questions. Everything they send comes to you alone.
 
 ## What readers can leave
 
@@ -12,7 +12,7 @@ A reader can change or delete their own marks, or click **Take my answers back**
 
 ## Feedback written by people
 
-Community keeps feedback in readers' own words:
+Radial Timeline Community keeps feedback in readers' own words:
 
 *   **Pasting is off** in notes and short answers. Typing and dictation work as usual. A reader who writes elsewhere first can turn pasting on, after ticking the pledge "I write my own feedback. I don't use AI to write it."
 *   **Pasted words carry a mark.** You see **Pasted into the form** on anything pasted in.
@@ -69,7 +69,7 @@ The summary has five parts: what readers responded well to, what they responded 
 
 Only you see the summary. Click **Delete** to remove it: the readers' feedback stays.
 
-This summary is the only way your scene text reaches AI on Community. Answers to your questions are not part of it.
+This summary is the only way your scene text reaches AI on Radial Timeline Community. Answers to your questions are not part of it.
 
 ## Who sees feedback
 

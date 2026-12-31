@@ -744,11 +744,6 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
         }
     }
 
-    // Verbatim approved Pricing Anchor from Brand/messaging-canon.md §5.
-    activationSection.createEl('p', {
-        cls: `${ERT_CLASSES.FIELD_NOTE} ert-community-pricing-anchor`,
-        text: t('ui.communityShareSection.pricingPromise'),
-    });
     syncConnectionSurface();
     // A connected vault waits for its check, which enables Reconnect first.
     if (!isConnected) focusDrawerIfPending();

@@ -368,7 +368,7 @@ async function recordServerDisconnect(plugin: RadialTimelinePlugin, connectionId
                 action: 'disconnect',
                 status: 'success',
                 at,
-                message: 'Disconnected, as Community reported.'
+                message: 'Radial Timeline Community confirmed the disconnection.'
             }),
             lastError: undefined
         };
@@ -3031,7 +3031,7 @@ export async function disconnectCommunityShare(plugin: RadialTimelinePlugin): Pr
             action: 'disconnect',
             status: 'success',
             at,
-            message: 'Vault disconnected. Community account content stays as it is.'
+            message: 'Vault disconnected. Your books on Radial Timeline Community stay as they are.'
         }),
         preview: {
             status: 'not_generated'

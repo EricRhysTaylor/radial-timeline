@@ -7627,13 +7627,9 @@
   flex-wrap: wrap;
 }
 
-.ert-ui.ert-scope--settings :is(.ert-community-released, .ert-community-metadata__rings, .ert-community-pricing-anchor) {
+.ert-ui.ert-scope--settings :is(.ert-community-released, .ert-community-metadata__rings) {
   padding-top: var(--ert-gap-sm);
   border-top: 1px solid var(--background-modifier-border);
-}
-
-.ert-ui.ert-scope--settings .ert-community-pricing-anchor {
-  line-height: var(--line-height-normal);
 }
 
 /* Underline workspace tabs (Vault → Community | Community → Vault) */

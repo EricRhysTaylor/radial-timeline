@@ -104,11 +104,11 @@ External requests occur in these areas:
   edition in `src/settings/bonusVaults.ts` before anything is written to the
   vault. **Download ZIP** and the edition links open in the browser instead.
 - **Community Share** — report publishing and the `community-daily-sync`
-  call, sent only after the author connects to Community and selects a
+  call, sent only after the author connects to Radial Timeline Community and selects a
   sharing level above Private. See below.
 - **Scenes sent to Community** — on a connected vault at Level 4: the
   `scene-release-sync` call. It lists the scenes the author asked for on
-  Community, and sends one scene's text only when the author presses
+  Radial Timeline Community, and sends one scene's text only when the author presses
   **Send** in **Send scene to Community**, which shows exactly what is sent.
   Declining a request, reading the book's released scenes and recording
   agreement to the release terms use the same call and carry only ids. See
@@ -126,7 +126,7 @@ External requests occur in these areas:
   positions, acts and act count, subplots, status, stage, synopsis, cast,
   narration, story dates and scene ids) and, only if the author ticked
   **Include released text** on the website, the text of that book's released
-  scenes. This is the one read of the author's Community data the plugin
+  scenes. This is the one read of the author's Radial Timeline Community data the plugin
   makes, and the website answers it only while the request is open (24
   hours). Nothing is written to the vault until **Create book**. Then the
   plugin writes one scene note per scene into a new folder, reads the notes
@@ -140,21 +140,21 @@ External requests occur in these areas:
   sync and before a book's first timeline send: the `community-book-recognize`
   call. It sends the connection id and secret and, for each Book Manager book,
   its Book Manager id and the scene IDs of its scene notes (the random
-  `scn_…` codes, up to 10,000 in all), so Community can say whether a book
+  `scn_…` codes, up to 10,000 in all), so Radial Timeline Community can say whether a book
   matches one it already holds under another id. No titles, text or paths
   are sent. When the author answers **Yes, same book** in Settings →
-  Community, the same call sends that pair with the same lists.
+  Radial Timeline Community, the same call sends that pair with the same lists.
 - **Connecting with a code** — when the author presses **Connect** with a
   code from My Books: the `community-activation-confirm` call. Before the
   code is used, it sends the code and the scene IDs of this vault's scene
-  notes (the random `scn_…` codes, up to 10,000 in all) so Community can list
+  notes (the random `scn_…` codes, up to 10,000 in all) so Radial Timeline Community can list
   the vaults the account can join and put the one holding those scenes first.
   No titles, text or paths are sent. Using the code then sends it once more,
   with a fingerprint of this installation.
 - **Community mailbox** — on a connected vault only, while a timeline view
   is open: a `community-mailbox` check about once an hour and when Obsidian
   regains focus. It sends the connection id and secret (plus the plugin,
-  Obsidian and platform versions every Community call carries) and receives
+  Obsidian and platform versions every Radial Timeline Community call carries) and receives
   counts of unread replies. It sends no vault data and marks nothing as read.
   It runs while sharing is paused, because it reads replies rather than
   sharing anything, and stops when the vault is disconnected.
@@ -166,7 +166,7 @@ optional and author-triggered.
 
 ## Community Share
 
-Community Share is shipped. It is opt-in and inert until the author connects
+Sharing on Radial Timeline Community starts only when the author connects
 this vault to the website and selects a sharing level: nothing publishes on
 install, and Level 1 (Private) publishes nothing. One thing does cross the
 wire from the moment a vault is connected, while sharing is not paused: the
@@ -177,12 +177,12 @@ set), its Description from Book details (up to 500 characters), its order and
 its four stage target dates; the active book also sends whether Zero-draft
 mode is on. Listings are visible only to the author on My Share and become
 public only by an explicit switch on the website; the plugin never changes
-that. A public book shows its Description with it on Community (decided
+that. A public book shows its Description with it on Radial Timeline Community (decided
 2026-12-11). The list is sent right
 after Connect, when Obsidian opens, every six hours while the vault stays
 open, after a change to a book's target dates or to Zero-draft mode, after a
 change to its public label or Description in Book details, with the
-Community mailbox sync, and before a timeline's first send. Choosing the
+Radial Timeline Community mailbox sync, and before a timeline's first send. Choosing the
 Private level in the plugin, or **Pause sharing**, stops it. Full behavior and the per-level field breakdown live in the
 [Settings → Community](https://github.com/EricRhysTaylor/Radial-Timeline/wiki/Settings-Community)
 wiki page.
@@ -196,19 +196,19 @@ Posture:
   file or folder names, raw writing-session rows, exact session timestamps,
   and API/license keys or plugin secrets.
 - **Scene text leaves only when you send a scene.** At **Level 4** you ask
-  for a scene on the Community website (choosing its rating and readers
+  for a scene on Radial Timeline Community (choosing its rating and readers
   there); Radial Timeline then lists the request, and the scene's text goes
   up only when you press **Send** in **Send scene to Community**. The dialog
   shows exactly what is sent: the scene's prose, with its properties,
   comments, callouts, link syntax and block ids removed. Readers are the
   people you name, or every signed-in member if you open the scene to
   everyone on the website. Nothing is sent in the background, and a released
-  scene changes only when you ask for an update on Community and send it.
+  scene changes only when you ask for an update on Radial Timeline Community and send it.
   Whether a scene changed since its release is worked out in your vault,
   with nothing sent. Take a scene down on the website to delete its text
   there. No scene text is stored in plugin settings.
-- **Where scene text goes on the Community website.** Your scene text goes
-  to an AI provider only when you ask for a feedback summary on Community.
+- **Where scene text goes on Radial Timeline Community.** Your scene text goes
+  to an AI provider only when you ask for a feedback summary on Radial Timeline Community.
   Nothing is filtered before it goes up. A reader can report a scene, and a
   report goes to a person for review, not to AI.
 - **Level 2** publishes the public profile and project shells, plus an
@@ -217,7 +217,7 @@ Posture:
 - **Level 3** adds writing-activity summaries: a daily aggregate feed
   (writing days, rounded minutes and word totals, coarse mode mix) and the
   **Working Clock** rollup described below.
-- **Level 4** adds the text of each scene you send when Community asks for
+- **Level 4** adds the text of each scene you send when Radial Timeline Community asks for
   it, as described above. It sends the same profile and activity as Level 3.
 - **Author-controlled teardown.** Pause, take offline, delete shared data,
   and disconnect are all available from the Community tab. Disconnecting
@@ -226,7 +226,7 @@ Posture:
 ### Working Clock (hourly rollup)
 
 At Level 3 only, the daily sync carries an `hour_mode_mix` field — the data
-behind the Community's **Working Clock** (the activity dial on the website).
+behind the **Working Clock** on Radial Timeline Community (the activity dial on the website).
 It is a trailing 28-day rollup of writing minutes bucketed by the local
 wall-clock hour each session **started** (0–23) and by mode
 (drafting/revising/planning; line-editing time folds into revising).

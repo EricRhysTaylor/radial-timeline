@@ -1,6 +1,6 @@
 /**
  * Settings → Community Instrument Panel workbench contract:
- * - Instrument header + Manage connection drawer + verbatim Brand/messaging-canon.md §5 Pricing Anchor
+ * - Instrument header + Manage connection drawer
  * - Two underline workspaces (.ert-mini-tabs) kept visible with waiting count badges
  * - Active book heading shortcut to Core → Books with tooltip & accessible label
  * - One book, one wheel focal card keeping timeline publication distinct from reader availability
@@ -477,8 +477,7 @@ import { forgetBookTransferList } from './CommunityBookFromCommunityBlock';
 import { forgetSceneTextState } from './CommunitySceneTextBlock';
 import { renderCommunityShareSection, type CommunityShareSectionProps } from './CommunityShareSection';
 
-const VERBATIM_PRICING_ANCHOR =
-    "Everything the plugin does is free to use right now. If we ever charge, it will be for services that cost us money to run, and we'll say so plainly. Your manuscript is never sold.";
+const pricingCopy = /free to use|if we ever charge|services that cost us/i;
 
 const PROJECT_A = '11111111-1111-4111-8111-111111111111';
 const PROJECT_B = '22222222-2222-4222-8222-222222222222';
@@ -843,7 +842,7 @@ describe('Settings → Community Instrument Panel workbench', () => {
         vi.restoreAllMocks();
     });
 
-    it('renders the Instrument Header and verbatim Pricing Anchor on the connection surface without the retired hero card', async () => {
+    it('shows the connection controls without pricing promises or the retired hero card', async () => {
         const disconnected = createWorkbenchHarness({ connected: false });
         disconnected.mount();
 
@@ -853,8 +852,7 @@ describe('Settings → Community Instrument Panel workbench', () => {
         expect(disconnected.container.find('ert-modal-title')[0]?.text).toBe('Community');
         expect(disconnected.container.find('ert-modal-tag')).toEqual([]);
 
-        const notes = disconnected.container.find('ert-field-note').map(el => el.content);
-        expect(notes).toContain(VERBATIM_PRICING_ANCHOR);
+        expect(disconnected.container.content).not.toMatch(pricingCopy);
 
         expect(disconnected.container.find('ert-community-my-books')).toEqual([]);
         expect(disconnected.container.find('ert-community-header-manage')).toEqual([]);
@@ -891,7 +889,7 @@ describe('Settings → Community Instrument Panel workbench', () => {
         manageBtn!.click();
         expect(manageBtn!.getAttribute('aria-expanded')).toBe('true');
         expect(chevron.getAttribute('data-icon')).toBe('chevron-up');
-        expect(connected.container.find('ert-field-note').map(el => el.content)).toContain(VERBATIM_PRICING_ANCHOR);
+        expect(connected.container.content).not.toMatch(pricingCopy);
         manageBtn!.click();
         expect(drawer.hasAttribute('hidden')).toBe(true);
     });
@@ -1278,7 +1276,7 @@ describe('Settings → Community Instrument Panel workbench', () => {
         expect(readout('Scenes')?.content).toContain('Current stage mix');
         expect(readout('Words per day')?.content).toContain('Rounded to 50');
         expect(readout('Writing-time pattern')?.content).toContain('Never exact times or dates');
-        expect(readout('Scene text')?.content).toBe('Until you send a scene Community asked for');
+        expect(readout('Scene text')?.content).toBe('Until you send a scene Radial Timeline Community asked for');
         expect(readout('Hash')?.classList.contains('is-mono')).toBe(true);
 
         const titles = fold.find('ert-sharing-details__title').map(el => el.text);

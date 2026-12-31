@@ -2722,13 +2722,10 @@ export const es: DeepPartial<TranslationKeys> = {
             "exampleQuestionsLabel": "Preguntas de ejemplo:"
         },
         "aiSection": {
-            "promoFreeTitle": "{{model}} — de uso gratuito",
             "promoUntil": "hasta {{date}}.",
-            "promoFreeBody": "{{provider}} — Sin costo por Inquiry carreras. {{expiry}}",
             "promoPricingBody": "{{provider}} — Precios promocionales. {{expiry}}",
             "costFootnotePricing": "* Basado en precios de proveedores publicados. Los cargos reales pueden diferir debido al almacenamiento en caché, créditos o ajustes a nivel de cuenta. ",
             "costFootnoteSeePricing": "Consulte Precios de proveedores: ",
-            "costFootnoteLocal": " Se ejecuta en su máquina sin cargos API.",
             "costFootnoteGeminiLabel": "** Gemini Caché Nota: ",
             "costFootnoteGeminiBody": "La memoria caché explícita puede agregar tarifas de almacenamiento para tokens de corpus en caché durante la ventana de caché activa; Gemini Las ventanas de caché predeterminadas son 15 m, y la memoria caché generalmente solo vale la pena cuando ejecuta otra pregunta antes de que caduque la ventana.",
             "costFootnoteOutputEstimate": "Las estimaciones asumen un tamaño de respuesta aprendido de sus pasadas (o un incumplimiento seguro hasta que se hayan completado algunas ejecuciones). se vuelven más precisos más usas Inquiry.",
@@ -2768,7 +2765,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "lastCacheWindowHint": "Última ventana de caché confirmada {{clock}} ({{provider}}) — {{hint}}",
             "lastCacheWindowUnchanged": "Última ventana de caché confirmada {{clock}} ({{provider}}) — La reutilización requiere una entrada sin cambios",
             "localContextPill": "Contexto · {{count}}K Fichas",
-            "onDevicePill": "En el dispositivo · No API Costo",
             "localValidatedStamped": "Conectado y validado · {{stamp}} — Todos los cheques pasados",
             "localValidated": "Conectado y validado: todos los cheques pasados",
             "previewSuffix": " (Vista previa)",
@@ -3203,7 +3199,6 @@ export const es: DeepPartial<TranslationKeys> = {
             viewDemoPageAria: 'Página de la historia de {{title}}',
             zip: 'ZIP ({{size}} MB)',
             zipAria: 'ZIP ({{size}} MB): descarga {{title}} como bóveda independiente',
-            description: 'Explora clásicos gratuitos con análisis guardados. No necesitas clave de API.',
             exploreDemoAria: 'Explorar la historia: {{title}}',
         },
         "bookDesignerModal": {
@@ -3908,7 +3903,6 @@ export const es: DeepPartial<TranslationKeys> = {
             timelineUseGenericRings: 'Usar nombres genéricos de anillos',
             timelineMetadataNote: 'Estas opciones se aplican a todas las escenas reveladas. El texto de las escenas se envía aparte.',
             workspaceDisconnectedNote: 'Conecta esta bóveda arriba para compartir líneas de tiempo, revisar solicitudes de escena o traer un libro de Community a Obsidian.',
-            pricingPromise: 'Todo lo que hace el plugin es gratis por ahora. Si algún día cobramos, será por servicios que nos cuesta dinero mantener, y lo diremos claramente. Tu manuscrito nunca se vende.',
             getCodeButton: 'Obtener código',
             connectionCodePlaceholder: 'Pega el código',
             publicNameInPublish: 'Nombre público: {{title}} · Se define en Publicar',
@@ -4074,7 +4068,6 @@ export const es: DeepPartial<TranslationKeys> = {
         },
         "demoLibraryModal": {
             "title": "explorar un libro terminado",
-            "subtitle": "Agregue una demostración gratuita a esta bóveda. Examine las escenas, los beats, el pulso, Gossamer y se hayan guardado Inquiry sesiones informativas sin una clave API.",
             "addedUnder": "Las demostraciones se agregan en {{folder}}. Los archivos existentes se conservan.",
             "close": "Cerrar",
             "openDemo": "Abrir demostración",
@@ -5252,10 +5245,8 @@ export const es: DeepPartial<TranslationKeys> = {
             howStop: 'Haz clic en «Detener el proceso» en cualquier momento. Se cierra la solicitud en curso y se conservan las respuestas guardadas. Con «Reanudar Omnibus» puedes hacer las preguntas restantes más tarde.',
             badgeBook: 'Inquiry · {{book}}',
             logsConciseNote: 'Los registros son breves. Para conservar cada instrucción y respuesta completas, activa los registros de contenido de IA en Ajustes.',
-            costLocal: 'Sin coste. Tu modelo local responde en este equipo.',
             stopRun: 'Detener el proceso',
             stoppingDetail: 'Cerrando la solicitud en curso. Se conservan las respuestas ya guardadas.',
-            costPillFree: 'gratis',
             badgeSaga: 'Inquiry · Saga ({{sigma}})',
         },
         "latexPreviewModal": {
@@ -5752,7 +5743,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "modeAiAssisted": "IA asistido",
             "importModeAria": "Modo de importación",
             "aiEngineLabel": "Motor de IA",
-            "engineLocalFree": "Modelo local (gratis)",
             "runAiWithLabel": "Ejecutar IA con: ",
             "pinnedModelSubstituted": "su PIN de configuración \"{{pinned}}\", que este proveedor no ofrece. La incorporación se ejecutará {{model}} En cambio, la estimación por debajo de los precios de ese modelo, no la fijada.",
             "pinnedModelSubstitutedUnknown": "su PIN de configuración \"{{pinned}}\", que este proveedor no ofrece. En su lugar, la incorporación ejecutará un modelo diferente: la estimación por debajo de los precios de ese modelo, no el fijado uno",
@@ -7371,8 +7361,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "estimateAria": "Costo estimado para esta ejecución: {{cost}}",
             "floor": "est. desde {{cost}}",
             "floorAria": "Costo estimado para esta ejecución: desde {{cost}}. La figura se reduce una vez que se confirman las escenas.",
-            "freeLocal": "gratis · modelo local",
-            "freeLocalAria": "Costo estimado: gratis, esta ejecución utiliza su modelo local"
         },
         "starterSetup": {
             "folderBlockedByFile": "No se puede crear la carpeta \"{{path}}\" porque existe un archivo en esa ruta.",
@@ -8021,7 +8009,6 @@ export const es: DeepPartial<TranslationKeys> = {
             resume: 'Reanudar',
             allCurrent: 'Todas las preguntas tienen una respuesta actual. Haz clic en una pregunta en el glifo para leerla.',
             skipsCurrentMany: 'Se omiten {{count}} preguntas porque ya tienen una respuesta actual.',
-            costLocal: 'Gratis con un modelo local',
             costEstimate: '{{model}} · unos {{cost}} por el proceso',
             costUnknown: '{{model}} · aún sin estimación de coste',
             cacheUncached: 'Este modelo recibe el libro entero con cada pregunta.',

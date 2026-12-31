@@ -1,4 +1,4 @@
-*The Odyssey* is a free Story Vault in the Classics collection: the epic traditionally attributed to Homer, in Samuel Butler's public-domain prose translation, mapped as 89 scenes across all 24 books with its analysis already saved. Like the [Pride & Prejudice Story Vault](Sample-Vault), it's free, and you can explore its saved analysis without an API key.
+*The Odyssey* is a Story Vault in the Classics collection: the epic traditionally attributed to Homer, in Samuel Butler's public-domain prose translation, mapped as 89 scenes across all 24 books with its analysis already saved. Like the [Pride & Prejudice Story Vault](Sample-Vault), it's free, and you can explore its saved analysis without an API key.
 
 <p align="center"><img src="images/odyssey-narrative.webp" alt="The Odyssey in Narrative mode: 89 scenes on the outer ring, four motif rings inside it, three act labels and the Hero's Journey beats around the edge" width="600"></p>
 <p align="center"><sub>Narrative mode: the outer ring carries every scene; four motif rings read the poem along other paths</sub></p>

@@ -894,6 +894,18 @@ describe('Settings → Community Instrument Panel workbench', () => {
         expect(drawer.hasAttribute('hidden')).toBe(true);
     });
 
+    it.each([
+        'The private connection secret is missing. Reconnect Community Share.',
+        'The private connection secret is missing. Reconnect to Radial Timeline Community.',
+    ])('keeps a recovered connection closed after a saved warning: %s', async lastError => {
+        const h = createWorkbenchHarness({ connected: true });
+        Object.assign(h.plugin.settings.communityShare, { lastError });
+        h.mount();
+        await vi.waitFor(() => expect(h.container.find('ert-modal-tag--ok')[0]?.content).toBe('Connected'));
+        expect(h.container.find('ert-community-connection')[0].hasAttribute('hidden')).toBe(true);
+        expect(h.container.content).not.toContain(lastError);
+    });
+
     it('names the status button in one translatable sentence and keeps keyboard focus on it when the check finishes', async () => {
         const h = createWorkbenchHarness({ connected: true });
         h.mount();

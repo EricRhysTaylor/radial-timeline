@@ -142,8 +142,8 @@ External requests occur in these areas:
   its Book Manager id and the scene IDs of its scene notes (the random
   `scn_…` codes, up to 10,000 in all), so Radial Timeline Community can say whether a book
   matches one it already holds under another id. No titles, text or paths
-  are sent. When the author answers **Yes, same book** in Settings →
-  Radial Timeline Community, the same call sends that pair with the same lists.
+  are sent. When the author answers **Yes, same book** in
+  Settings → Community, the same call sends that pair with the same lists.
 - **Connecting with a code** — when the author presses **Connect** with a
   code from My Books: the `community-activation-confirm` call. Before the
   code is used, it sends the code and the scene IDs of this vault's scene

@@ -40,6 +40,8 @@ vi.mock('../../../tests/mocks/obsidian', async original => {
     return { ...await original<typeof import('../../../tests/mocks/obsidian')>(), Setting };
 });
 vi.mock('../../utils/domTooltip', () => ({ setAccessibleLabel: vi.fn(), withAccessibleLabel: (el: unknown) => el, withTooltip: (el: unknown) => el }));
+/** Two open timelines: a change must reach both. */
+const timelines = [{ refreshTimeline: vi.fn() }, { refreshTimeline: vi.fn() }];
 interface Swatch { ariaLabel?: string; value?: string; bands?: string; onChange?: (value: string) => void }
 const swatches = vi.hoisted((): Swatch[] => []);
 vi.mock('../../ui/ui', () => ({ colorSwatch: (_slot: unknown, opts: Swatch) => {
@@ -120,7 +122,7 @@ describe('Status patterns and colors', () => {
         const clicks = new Map<unknown, () => Promise<void>>();
         const plugin = {
             settings, registerDomEvent: (el: unknown, _type: string, handler: () => Promise<void>) => { clicks.set(el, handler); },
-            saveSettings: vi.fn(async () => undefined), setCSSColorVariables: vi.fn(), onSettingChanged: vi.fn(), getTimelineSceneData: async () => [],
+            saveSettings: vi.fn(async () => undefined), setCSSColorVariables: vi.fn(), getTimelineViews: () => timelines, getTimelineSceneData: async () => [],
         } as unknown as RadialTimelinePlugin; // SAFE: the members the section reads
         const container = new FakeElement();
         drawSvg();
@@ -143,6 +145,7 @@ describe('Status patterns and colors', () => {
         resetFakeDom();
         swatches.length = 0;
         drawn.clear();
+        timelines.forEach(timeline => timeline.refreshTimeline.mockClear());
     });
 
     it('starts with today’s look: Wiggle for Working, no pattern for the others, and stage colors for Complete', () => {
@@ -167,6 +170,7 @@ describe('Status patterns and colors', () => {
         expect(row('Complete').preview()).toContain('fill="#123456"');
         expect(row('Complete').swatch).toMatchObject({ value: '#123456', bands: undefined });
         expect(plugin.setCSSColorVariables).toHaveBeenCalledTimes(3);
+        for (const timeline of timelines) expect(timeline.refreshTimeline).toHaveBeenCalledTimes(3);
         await row('Complete').reset();
         await row('Working').reset();
         expect(settings).toMatchObject({ statusPatterns: {}, statusColors: {}, workingPatternId: 'wiggle' });
@@ -175,13 +179,15 @@ describe('Status patterns and colors', () => {
     });
 
     it('offers a custom pattern to every status, and takes it off each one when it is removed', async () => {
-        const { settings, row, card, clicks, container } = open({ customWorkingPatterns: [dots], workingPatternId: dots.id, statusPatterns: { Due: dots.id, Todo: 'signal' } });
+        const { settings, plugin, row, card, clicks, container } = open({ customWorkingPatterns: [dots], workingPatternId: dots.id, statusPatterns: { Due: dots.id, Todo: 'signal' } });
         expect(['Todo', 'Working', 'Complete', 'Overdue'].every(name => row(name).labels().includes('★ My dots'))).toBe(true);
         expect([row('Working').shown(), row('Overdue').shown()]).toEqual(['★ My dots', '★ My dots']);
         await row('Overdue').pick('Custom…');
         expect(card.hasClass('is-hidden')).toBe(false);
         expect(row('Overdue').shown()).toBe('★ My dots');
         await clicks.get(container.find('ert-custom-patterns-remove')[0])!(); // SAFE: the one custom pattern's button
+        expect(plugin.setCSSColorVariables).toHaveBeenCalledOnce();
+        expect(timelines[1].refreshTimeline).toHaveBeenCalledOnce();
         expect(settings).toMatchObject({ customWorkingPatterns: [], workingPatternId: 'wiggle', statusPatterns: { Todo: 'signal' } });
         expect(settings.statusPatterns).not.toHaveProperty('Due');
         expect([row('Todo').shown(), row('Working').shown(), row('Overdue').shown()]).toEqual(['Signal', 'Wiggle', 'None']);
@@ -204,7 +210,7 @@ describe('the Theme menus', () => {
         };
         syncBookSetups(settings, 'a');
         const plugin = {
-            settings, registerDomEvent: vi.fn(), saveSettings: vi.fn(async () => undefined), setCSSColorVariables: vi.fn(), onSettingChanged: vi.fn(),
+            settings, registerDomEvent: vi.fn(), saveSettings: vi.fn(async () => undefined), setCSSColorVariables: vi.fn(), getTimelineViews: () => timelines,
             getTimelineSceneData: async () => subplots.flatMap((subplot, i) => Array.from({ length: subplots.length - i }, () => scenes('Odyssey', subplot)).flat()),
         } as unknown as RadialTimelinePlugin; // SAFE: the members the section reads
         const container = new FakeElement();
@@ -295,6 +301,18 @@ describe('the Theme menus', () => {
         expect(stages.shown()).toBe('Standard');
         expect(stages.fields()).toEqual(COLOR_THEMES.standard.stages);
         expect(savedColorSets(settings, 'stages')).toEqual([]);
+    });
+
+    it('leaves a set alone when another computer renamed it while the question was open', async () => {
+        const { settings, stages } = open();
+        await stages.type(0, '#010203');
+        await stages.press('save');
+        await prompts[0].onSubmit('Noir');
+        await stages.press('pencil');
+        settings.savedColorSets = JSON.parse(JSON.stringify(settings.savedColorSets).replace('Noir', 'Dawn'));
+        await prompts[1].onSubmit('Noir');
+        expect(savedColorSets(settings, 'stages').map(set => set.name)).toEqual(['Dawn']);
+        expect(stages.shown()).toBe('★ Dawn');
     });
 
     it('renames the set that was picked when another has the same colors', async () => {

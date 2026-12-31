@@ -14,8 +14,7 @@ import { HERO_PATTERNS, DEFAULT_WORKING_PATTERN_ID, CUSTOM_PATTERN_ID_PREFIX, ty
 import { LOOK_STATUSES, NO_PATTERN_ID, renderStatusTile, statusBase, statusLooks, type StatusLooks } from '../../renderer/utils/statusLook';
 import type { Status } from '../../utils/constants';
 import { mountSvgMarkup } from '../../utils/svgDom';
-import { validateSvgPattern } from '../../renderer/components/heroPatternValidator';
-import { IMPACT_FULL } from '../SettingImpact';
+import { MAX_STORED_NAME_LENGTH, validateSvgPattern } from '../../renderer/components/heroPatternValidator';
 import { DEFAULT_MAIN_PLOT_NAME } from '../../utils/mainPlot';
 import { t } from '../../i18n';
 import { bookOwnSubplotColors, subplotsWearingColor, timelineOwnSubplotColors, type SubplotColor } from '../../renderer/utils/subplotColors';
@@ -49,11 +48,15 @@ async function getTimelineSubplotColors(plugin: RadialTimelinePlugin): Promise<M
     return computeCacheableValues(plugin as unknown as PluginRendererFacade, scenes, { viewMode: 'narrative', ownSubplotColors, palette }).subplotColors; // SAFE: the plugin satisfies the renderer facade at runtime; the structural type is narrower than the class. Every mode has the same colors
 }
 
-/** Save a subplot color change and repaint every surface that shows subplot colors. */
+/**
+ * Save a color or pattern change and repaint every surface that shows it. Every
+ * open timeline, not only the active one: their tiles share ids in the page, so
+ * one left as it was would lend its old tile to the others.
+ */
 async function applyColorChange(plugin: RadialTimelinePlugin): Promise<void> {
     await plugin.saveSettings();
     plugin.setCSSColorVariables();
-    plugin.onSettingChanged(IMPACT_FULL);
+    plugin.getTimelineViews().forEach(view => { view.refreshTimeline(); });
 }
 
 /**
@@ -217,10 +220,9 @@ function renderCustomPatternsCard(
                 plugin.settings.customWorkingPatterns = next;
                 // A status that wore the removed pattern goes back to its first look.
                 for (const status of LOOK_STATUSES) if (chosenPatternId(plugin, status) === p.id) choosePattern(plugin, status, null);
-                await plugin.saveSettings();
                 renderList();
                 onListChanged();
-                plugin.onSettingChanged(IMPACT_FULL);
+                await applyColorChange(plugin);
             });
         }
     };
@@ -230,7 +232,7 @@ function renderCustomPatternsCard(
     const form = card.createDiv({ cls: 'ert-custom-patterns-form' });
     const nameInputWrap = form.createDiv({ cls: 'ert-custom-patterns-field' });
     nameInputWrap.createEl('label', { text: t('ui.colorsSection.nameLabel'), cls: 'ert-custom-patterns-label' });
-    const nameInput = nameInputWrap.createEl('input', { cls: 'ert-input', attr: { type: 'text', placeholder: t('ui.colorsSection.namePlaceholder') } });
+    const nameInput = nameInputWrap.createEl('input', { cls: 'ert-input', attr: { type: 'text', maxlength: String(MAX_STORED_NAME_LENGTH), placeholder: t('ui.colorsSection.namePlaceholder') } });
 
     const svgInputWrap = form.createDiv({ cls: 'ert-custom-patterns-field' });
     svgInputWrap.createEl('label', { text: t('ui.colorsSection.svgMarkupLabel'), cls: 'ert-custom-patterns-label' });

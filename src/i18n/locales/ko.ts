@@ -3449,7 +3449,7 @@ export const ko: DeepPartial<TranslationKeys> = {
         },
         colorsSection: {
             customPatternsTitle: '사용자 지정 패턴',
-            customPatternsDescLead: '다음 사이트에서 원하는 패턴을 붙여 넣어 Working 장면 채우기로 사용하세요: ',
+            customPatternsDescLead: '다음 사이트에서 원하는 패턴을 붙여 넣으세요: ',
             noCustomPatterns: '아직 사용자 지정 패턴이 없습니다.',
             removePatternAriaLabel: '{{name}} 제거',
             nameLabel: '이름',

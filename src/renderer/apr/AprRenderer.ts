@@ -392,6 +392,8 @@ export function createAprSVG(scenes: TimelineItem[], opts: AprRenderOptions): Ap
     }
 
     svg += `</svg>`;
+    // The picture is published, so it carries only the tiles it shows.
+    svg = svg.replace(/<pattern id="([^"]+)"[^]*?<\/pattern>/g, (tile, id: string) => svg.includes(`url(#${id})`) ? tile : '');
 
     return { svgString: svg, width: svgSize, height: svgSize };
 }

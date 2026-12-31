@@ -80,7 +80,7 @@ import { tooltip } from '../utils/tooltip';
 import { dayClockWhen, zoneProblemMessage } from '../utils/sceneClockLabel';
 import { mountSvgMarkup } from '../utils/svgDom';
 import { renderDefs } from '../renderer/components/Defs';
-import { readStatusTile, statusBase, statusLooks } from '../renderer/utils/statusLook';
+import { SHIPPED_STATUS_LOOKS, readStatusTile, statusBase, statusLooks } from '../renderer/utils/statusLook';
 import { createSceneTitleInk } from '../renderer/utils/sceneTitleInk';
 import { computeCacheableValues } from '../renderer/utils/Precompute';
 import type { PluginRendererFacade } from '../utils/sceneHelpers';
@@ -410,6 +410,8 @@ export class TimetableView extends BasesView {
     private basesHeaderControls: HTMLElement[] = [];
     /** The ✱ key's button, made once and moved into each redrawn corner. */
     private keyButton: HTMLButtonElement | null = null;
+    /** How this draw paints scene numbers; mountPatternDefs sets it with the tiles. */
+    private numberPaint = { looks: SHIPPED_STATUS_LOOKS, ink: createSceneTitleInk() };
     private readonly patternPrefix = `ert-timetable-${Math.random().toString(36).slice(2, 9)}-`;
     private readonly collapsed = new Set<string>();
     /** Chapters folded in the Narrative outline, by chapter index; kept while the view is open. */
@@ -3990,7 +3992,9 @@ export class TimetableView extends BasesView {
     /** The wheel's status patterns, under this table's own ID prefix. */
     private mountPatternDefs(): void {
         const { settings } = this.plugin;
-        const defs = renderDefs(settings.publishStageColors, 0.5, false, statusLooks(settings), this.patternPrefix);
+        const looks = statusLooks(settings);
+        this.numberPaint = { looks, ink: createSceneTitleInk(this.rootEl.ownerDocument, undefined, { looks, stageColors: settings.publishStageColors }) };
+        const defs = renderDefs(settings.publishStageColors, 0.5, false, looks, this.patternPrefix);
         const host = this.rootEl.createDiv({ cls: 'ert-timetable__defs' });
         mountSvgMarkup(host, `<svg xmlns="${SVG_NS}" width="0" height="0" aria-hidden="true"><defs>${defs}</defs></svg>`);
     }
@@ -4187,9 +4191,9 @@ export class TimetableView extends BasesView {
         if (row.kind === 'scene') {
             const { settings } = this.plugin;
             const fill = sceneNumberFill(frontmatter, settings, this.patternPrefix);
-            const looks = statusLooks(settings);
+            const { looks, ink } = this.numberPaint;
             rect.setAttribute('fill', fill);
-            svg.setCssProps({ '--ert-chip-ink': createSceneTitleInk(cell.ownerDocument, undefined, { looks, stageColors: settings.publishStageColors })(fill) });
+            svg.setCssProps({ '--ert-chip-ink': ink(fill) });
             const tile = readStatusTile(fill);
             if (tile && looks[tile.status].pattern) {
                 svg.addClass('has-pattern');

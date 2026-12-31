@@ -8403,7 +8403,7 @@ export const en = {
             keptName: 'My colors',
             keptNotice: 'Your own colors are in the Theme menu as “{{name}}”.',
             newerNotice: 'A newer version of Radial Timeline saved your color sets. Update Radial Timeline on this computer to change themes.',
-            changedNotice: 'Your colors just changed on another computer, so nothing was removed. Try again.',
+            changedNotice: 'Your colors just changed on another computer, so nothing was changed here. Try again.',
             saveTooltip: 'Save these colors as a theme',
             saveTitle: 'Save these colors as a theme',
             saveAction: 'Save',

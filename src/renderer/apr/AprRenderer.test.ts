@@ -22,6 +22,16 @@ describe('APR renderer', () => {
         expect(svgString).not.toContain('var(--rt-color');
     });
 
+    it('publishes only the tiles the picture shows', () => {
+        const scenes = [{ title: 'Done', status: 'Complete', 'Publish Stage': 'Author', act: 1, actNumber: 1, subplot: 'Main Plot' }] as TimelineItem[];
+        const tiles = (showScenes: boolean) => createAprSVG(scenes, {
+            size: 'large', bookTitle: 'Book', progressPercent: 50, showScenes, stageColors: DEFAULT_SETTINGS.publishStageColors, publishStageLabel: 'Author', portableSvg: true,
+            looks: statusLooks({ statusPatterns: { Completed: 'signal', Due: 'polka-dots' } }),
+        }).svgString.match(/plaid\w+(?="[^>]*patternUnits)/g);
+        expect(tiles(true)).toEqual(['plaidCompletedAuthor']);
+        expect(tiles(false)).toBeNull();
+    });
+
     it('renders Ring-stage export outer border at the same thickness as the inner stage ring', () => {
         const exportPreset = getExportPreset('large', 'standard');
         const layout = computeAprLayout(exportPreset);

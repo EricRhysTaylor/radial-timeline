@@ -11,7 +11,7 @@ import { stringifyYaml } from 'obsidian';
 import type { RadialTimelineSettings } from '../types';
 import { computeCanonicalOrder, getSceneTemplate } from '../utils/yamlTemplateNormalize';
 import { splitTemplateFields } from '../utils/templateMerge';
-import { authorKeyFromMappings, canonicalNamesIn, canonicalizeFrontmatterKey, findMissingTemplateKeys, getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
+import { authorKeyFromMappings, canonicalNamesIn, canonicalizeFrontmatterKey, findCanonicalAliasConflicts, findMissingTemplateKeys, getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { formatLocalDateKey } from '../utils/date';
 import { generateSceneContent } from '../utils/sceneGenerator';
 import { generateSceneId, sceneIdKey } from '../utils/sceneIds';
@@ -53,7 +53,8 @@ export function completeImportedScene(content: string, settings: RadialTimelineS
     const filled = addSceneIntakeTemplate(content, settings, { blank: true });
     const mappings = getActiveFrontmatterMappings(settings);
     const text = readFrontmatterText(filled);
-    if (!text || hasDuplicateProperty(text, mappings)) return filled;
+    // `Context` beside `Synopsis` is one name to the ordering, which refuses the note.
+    if (!text || hasDuplicateProperty(text, mappings) || findCanonicalAliasConflicts(frontmatterValues(text), mappings).length > 0) return filled;
     const expected = resolveSceneExpectedKeys(settings, buildScenePropertyDefinitions(settings), resolveScenePropertyPolicy(settings));
     return reorderFrontmatterContent(filled, expected.canonicalOrder, sceneDynamicKeys(settings, expected), mappings);
 }
@@ -66,7 +67,10 @@ export function completeImportedScene(content: string, settings: RadialTimelineS
 export function importedSceneNote(frontmatter: Record<string, unknown>, body: string, settings: RadialTimelineSettings): string {
     const fields = { ...frontmatter };
     for (let key = sceneIdKey(fields); key; key = sceneIdKey(fields)) {
-        fields[`Source ${key}`] = fields[key];
+        const taken = new Set(Object.keys(fields).map(name => name.toLowerCase()));
+        let kept = `Source ${key}`;
+        for (let next = 2; taken.has(kept.toLowerCase()); next++) kept = `Source ${key} ${next}`;
+        fields[kept] = fields[key];
         delete fields[key];
     }
     return completeImportedScene(`---\n${stringifyYaml(fields).trimEnd()}\n---\n\n${body ? `${body}\n` : ''}`, settings);

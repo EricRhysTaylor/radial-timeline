@@ -124,7 +124,9 @@ export function computerManuscript(entries: Array<{ path: string; file: File }>,
     const named = own.some(isProse) ? own.filter(isProse) : own.length > 0 ? own : dropped;
     const exportFolder = sharedFolder(named.map(({ path }) => path));
     const first = named.find(({ path }) => path.includes('/')) ?? named[0]; // SAFE: loose files carry no folder, so the first file names the book
-    const name = exportFolder ?? (first ? first.path.split('/')[0] : ''); // SAFE: scenes that share no folder take the first one's name
+    const firstName = first ? first.path.split('/')[0] : ''; // SAFE: nothing dropped has no name
+    // Scenes that share no folder take the first one's name, but "ACT 1" would put them all in that act.
+    const name = exportFolder ?? (deriveSourceAct(`${firstName}/`) === undefined ? firstName : t('ui.oneDrop.manyFolders'));
     // Loose files, or several folders, are read as one folder that holds them all.
     const files: ManuscriptFile[] = dropped.map(({ path, file }) =>
         ({ path: exportFolder ? path : `${name}/${path}`, text: () => file.text(), bytes: () => file.arrayBuffer() }));

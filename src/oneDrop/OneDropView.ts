@@ -10,7 +10,7 @@
 
 import { ButtonComponent, Component, ItemView, Notice, setIcon, type WorkspaceLeaf } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
-import { renderScrivenerProblems } from '../modals/OnboardingScrivenerReview';
+import { nameList, renderScrivenerProblems } from '../modals/OnboardingScrivenerReview';
 import { OnboardingService } from '../onboarding/OnboardingService';
 import { basename } from '../onboarding/paths';
 import { t, tCount } from '../i18n';
@@ -52,10 +52,12 @@ let writing: Writing | null = null;
 /** The undo under way. The next step waits for it, in this tab or another. */
 let undoing: Promise<unknown> = Promise.resolve();
 
+const NOT_STARTED = new Promise<ImportOutcome>(() => {});
+
 /** Write a book, or the rest of one. When it is whole, the timeline opens on it. */
 function startWriting(plugin: RadialTimelinePlugin, plan: PlannedImport, write: typeof importBook): Writing {
     if (writing) return writing;
-    const job: Writing = { title: plan.title, written: 0, total: plan.notes.length, onProgress: () => {}, outcome: Promise.resolve({ kind: 'done', plan }) };
+    const job: Writing = { title: plan.title, written: 0, total: plan.notes.length, onProgress: () => {}, outcome: NOT_STARTED };
     job.outcome = undoing.then(() => write(obsidianImportDeps(plugin), plan, written => { job.written = written; job.onProgress(); }))
         .catch((error: unknown): ImportOutcome => {
             console.error('One drop: the import stopped:', error);
@@ -66,6 +68,9 @@ function startWriting(plugin: RadialTimelinePlugin, plan: PlannedImport, write: 
             if (outcome.kind !== 'done') return outcome;
             keptReview = null;
             new Notice(t('ui.onboardingModal.importedNotice', { count: outcome.plan.notes.length, folder: outcome.plan.folder }));
+            const names = (notes: string[]): string => nameList(notes.map(basename));
+            if (outcome.rewritten.length > 0) new Notice(t('ui.oneDrop.rewritten', { names: names(outcome.rewritten) }), 0);
+            if (outcome.shorter.length > 0) new Notice(t('ui.oneDrop.shorter', { names: names(outcome.shorter) }), 0);
             await plugin.getTimelineService().activateView();
             return outcome;
         });
@@ -318,8 +323,13 @@ export class OneDropView extends ItemView {
             new ButtonComponent(foot).setCta().setDisabled(!target.title || taken || !!overlap || !!acts)
                 .setButtonText(t('ui.onboardingScrivenerReview.importScenes', { scenes: tCount('scene', book.scenes.length) }))
                 .onClick(() => {
-                    const plan = planImport({ title: target.title, folder: destination, actCount: book.actCount, proposals: book.proposals }, this.plugin.settings);
-                    this.showWriting(startWriting(this.plugin, plan, importBook));
+                    try {
+                        const plan = planImport({ title: target.title, folder: destination, actCount: book.actCount, proposals: book.proposals }, this.plugin.settings);
+                        this.showWriting(startWriting(this.plugin, plan, importBook));
+                    } catch (error) {
+                        console.error('One drop: the notes could not be made:', error);
+                        new Notice(error instanceof Error ? error.message : String(error), 10000);
+                    }
                 });
         };
         const drawPanel = (): void => {

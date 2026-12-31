@@ -51,6 +51,8 @@ export interface ImportDeps {
     vault: NewBookVault & {
         /** To the trash, as the author's Obsidian does it. */
         trashNote(path: string): Promise<void>;
+        /** Nobody saved this note again after it was made. */
+        isUntouched(path: string): Promise<boolean>;
         /** The folder and these notes in it, all at once. Returns false, and leaves it, when it holds anything else. */
         trashFolder(path: string, notes: readonly string[]): Promise<boolean>;
     };
@@ -60,17 +62,18 @@ export interface ImportDeps {
         write(text: string): Promise<void>;
         remove(): Promise<void>;
     };
-    /** The registered book this folder would overlap, by title, or null. The folder's own book is no overlap. */
+    /** The registered book this folder would overlap, by title, or null. A book with this very folder counts, on disk or not. */
     overlap(folder: string): string | null;
     registered(folder: string): boolean;
-    /** Book Manager, then the timeline's book. Safe to call twice. */
+    /** Book Manager, then the timeline's book. When that can't be saved, the book is in neither. */
     register(plan: PlannedImport): Promise<void>;
     /** True while settings saves are held, so a new book would be lost on reload. */
     settingsHeld(): boolean;
 }
 
 export type ImportOutcome =
-    | { kind: 'done'; plan: PlannedImport }
+    /** `rewritten` notes were cut short and written again. `shorter` ones miss text of the scene, because somebody changed them. */
+    | { kind: 'done'; plan: PlannedImport; rewritten: string[]; shorter: string[] }
     /** Nothing was made. */
     | { kind: 'refused'; message: string }
     /** Part of the book is in the vault. It can be finished or undone. */
@@ -80,7 +83,6 @@ type Progress = (written: number, total: number) => void;
 
 const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error)).trim().replace(/\.$/, '');
 
-/** The notes the import will make, each with its text and its own scene ID. */
 /**
  * Why this book's acts can't be shown yet. One act count serves every book in the
  * vault: raising it would change the others, and the timeline folds the acts above
@@ -91,6 +93,7 @@ export function actsProblem(settings: RadialTimelineSettings, actCount: number):
     return actCount > shown ? t('ui.oneDrop.tooManyActs', { acts: t('ui.oneDrop.acts', { count: actCount }), shown }) : null;
 }
 
+/** The notes the import will make, each with its text and its own scene ID. */
 export function planImport(book: { title: string; folder: string; actCount: number; proposals: readonly SceneProposal[] }, settings: RadialTimelineSettings): PlannedImport {
     const scenes = book.proposals.map((proposal, index) => ({ ...proposal, order: index + 1 }));
     const width = sceneNumberWidth(scenes);
@@ -115,12 +118,12 @@ async function folderProblem(deps: ImportDeps, folder: string): Promise<string |
 /** Write a new book. */
 export async function importBook(deps: ImportDeps, plan: PlannedImport, onProgress: Progress = () => undefined): Promise<ImportOutcome> {
     if (deps.settingsHeld()) return { kind: 'refused', message: t('ui.oneDrop.settingsHeld') };
-    const unfinished = await unfinishedImport(deps);
-    if (unfinished) return { kind: 'stopped', plan: unfinished, message: t('ui.oneDrop.finishFirst') };
-    const problem = await folderProblem(deps, plan.folder);
-    if (problem) return { kind: 'refused', message: problem };
     const text = JSON.stringify(plan);
     try {
+        const unfinished = await unfinishedImport(deps);
+        if (unfinished) return { kind: 'stopped', plan: unfinished, message: t('ui.oneDrop.finishFirst') };
+        const problem = await folderProblem(deps, plan.folder);
+        if (problem) return { kind: 'refused', message: problem };
         await deps.saved.write(text);
         if (await deps.saved.read() !== text) throw new Error(t('ui.oneDrop.savedDiffers'));
     } catch (error) {
@@ -137,7 +140,15 @@ export async function importBook(deps: ImportDeps, plan: PlannedImport, onProgre
 export async function finishImport(deps: ImportDeps, plan: PlannedImport, onProgress: Progress = () => undefined): Promise<ImportOutcome> {
     const { vault } = deps;
     const stopped = (message: string): ImportOutcome => ({ kind: 'stopped', plan, message });
+    // A book on this folder is the one this import added before it stopped.
+    const overlapping = (): string | null => {
+        const title = deps.registered(plan.folder) ? null : deps.overlap(plan.folder);
+        return title === null ? null : t('ui.onboardingModal.containsRegisteredBook', { title });
+    };
     if (deps.settingsHeld()) return stopped(t('ui.oneDrop.settingsHeld'));
+    if (!await isSaved(deps, plan)) return { kind: 'refused', message: t('ui.oneDrop.savedGone') };
+    const inside = overlapping();
+    if (inside) return stopped(inside);
 
     if (!await vault.exists(plan.folder)) {
         try {
@@ -151,13 +162,16 @@ export async function finishImport(deps: ImportDeps, plan: PlannedImport, onProg
     // The folder this import made is empty, or has one of its notes. Any other is the author's own.
     if (onDisk.size === 0 && !await vault.isEmptyFolder(plan.folder)) return stopped(t('ui.oneDrop.folderNotOurs', { folder: plan.folder }));
 
+    const rewritten: string[] = [];
     for (const [index, note] of plan.notes.entries()) {
         onProgress(index, plan.notes.length);
         const path = transferNotePath(plan.folder, note.fileName);
         try {
             const found = onDisk.get(note.sceneId);
-            if (found?.state === 'cut') await vault.trashNote(found.path);
-            else if (found) continue;
+            if (found?.state === 'cut') {
+                await vault.trashNote(found.paths[0]);
+                rewritten.push(note.fileName);
+            } else if (found) continue;
             if (await vault.exists(path)) return stopped(t('ui.oneDrop.noteInTheWay', { note: note.fileName }));
             await vault.create(path, note.content);
         } catch (error) {
@@ -170,15 +184,15 @@ export async function finishImport(deps: ImportDeps, plan: PlannedImport, onProg
     const lost = plan.notes.find(note => !written.has(note.sceneId) || written.get(note.sceneId)?.state === 'cut');
     if (lost) return stopped(t('ui.oneDrop.noteLost', { note: lost.fileName }));
 
-    const overlap = deps.overlap(plan.folder);
-    if (overlap) return stopped(t('ui.onboardingModal.containsRegisteredBook', { title: overlap }));
+    const overlap = overlapping();
+    if (overlap) return stopped(overlap);
     try {
         await deps.register(plan);
     } catch (error) {
         return stopped(t('ui.oneDrop.registerFailed', { reason: reasonOf(error) }));
     }
     await forget(deps);
-    return { kind: 'done', plan };
+    return { kind: 'done', plan, rewritten, shorter: [...written.values()].filter(note => note.isShorter).flatMap(note => note.paths) };
 }
 
 /**
@@ -186,35 +200,67 @@ export async function finishImport(deps: ImportDeps, plan: PlannedImport, onProg
  * author changed them. A failure partway leaves the rest for the next try.
  */
 export async function undoImport(deps: ImportDeps, plan: PlannedImport): Promise<{ kept: string[] }> {
-    const written = [...(await notesOnDisk(deps.vault, plan)).values()];
-    const kept = written.filter(note => note.state === 'changed').map(note => note.path);
-    const made = written.filter(note => note.state !== 'changed').map(note => note.path);
-    if (!await deps.vault.trashFolder(plan.folder, made)) {
-        for (const path of made) await deps.vault.trashNote(path);
+    const { vault } = deps;
+    if (!await isSaved(deps, plan)) throw new Error(t('ui.oneDrop.savedGone'));
+    const kept: string[] = [];
+    const made: Array<{ path: string; content: string }> = [];
+    for (const { state, paths, content } of (await notesOnDisk(vault, plan)).values()) {
+        if (state === 'changed') kept.push(...paths);
+        else made.push({ path: paths[0], content });
+    }
+    // Read again right before each goes: a change can arrive while the others are read.
+    const isAsItWas = async (note: { path: string; content: string }): Promise<boolean> => await vault.read(note.path) === note.content;
+    const allAsTheyWere = (await Promise.all(made.map(isAsItWas))).every(Boolean);
+    if (!allAsTheyWere || !await vault.trashFolder(plan.folder, made.map(note => note.path))) {
+        for (const note of made) {
+            if (await isAsItWas(note)) await vault.trashNote(note.path);
+            else kept.push(note.path);
+        }
     }
     await deps.saved.remove();
     return { kept };
 }
 
+/** The saved import is still this one: no other tab or computer finished it, undid it or began another. */
+const isSaved = async (deps: ImportDeps, plan: PlannedImport): Promise<boolean> => await deps.saved.read() === JSON.stringify(plan);
+
+interface NoteOnDisk {
+    /** More than one when somebody copied the note. */
+    paths: string[];
+    /** The text of the first. */
+    content: string;
+    /** `cut` is a write that failed partway. `changed` is the author's by now. */
+    state: 'whole' | 'changed' | 'cut';
+    /** The start of the planned text and no more. */
+    isShorter: boolean;
+}
+
 /**
- * Where each planned note is. `cut` is the start of the planned text and no
- * more: a write that failed partway. `changed` is the author's by now.
+ * Where each planned note is, by its scene ID.
+ *
+ * The author cutting the end of a scene and a write that failed partway leave
+ * the same text. Notes are written in order, so only the last one there can be a
+ * failed write, and only while nobody has saved it since. Any doubt makes it the
+ * author's.
  */
-async function notesOnDisk(vault: NewBookVault, plan: PlannedImport): Promise<Map<string, { path: string; state: 'whole' | 'changed' | 'cut' }>> {
-    const found = new Map<string, { path: string; state: 'whole' | 'changed' | 'cut' }>();
+async function notesOnDisk(vault: ImportDeps['vault'], plan: PlannedImport): Promise<Map<string, NoteOnDisk>> {
+    const found = new Map<string, NoteOnDisk>();
     const planned = new Map(plan.notes.map(note => [note.sceneId, note]));
     const byPath = new Map(plan.notes.map(note => [transferNotePath(plan.folder, note.fileName), note]));
     for (const path of await vault.notesIn(plan.folder)) {
         const content = await vault.read(path);
         const here = byPath.get(path);
-        if (here && here.content !== content && here.content.startsWith(content)) {
-            found.set(here.sceneId, { path, state: 'cut' });
-            continue;
-        }
-        const note = planned.get(sceneIdOnDisk(content) ?? ''); // SAFE: a note with no scene ID is none of the planned ones
-        // The author may have copied a note. The one this import wrote comes first.
-        if (note && (!found.has(note.sceneId) || content === note.content)) found.set(note.sceneId, { path, state: content === note.content ? 'whole' : 'changed' });
+        const isShorter = !!here && here.content !== content && here.content.startsWith(content);
+        const note = isShorter ? here : planned.get(sceneIdOnDisk(content) ?? ''); // SAFE: a note with no scene ID is none of the planned ones
+        if (!note) continue;
+        const before = found.get(note.sceneId);
+        found.set(note.sceneId, before
+            // Which of two copies is the author's can't be told, so both are.
+            ? { ...before, paths: [...before.paths, path], state: 'changed', isShorter: false }
+            : { paths: [path], content, state: content === note.content ? 'whole' : 'changed', isShorter });
     }
+    const last = [...plan.notes].reverse().map(note => found.get(note.sceneId)).find(note => note !== undefined);
+    if (last?.isShorter && await vault.isUntouched(last.paths[0])) last.state = 'cut';
     return found;
 }
 
@@ -271,6 +317,10 @@ export function obsidianImportDeps(plugin: RadialTimelinePlugin): ImportDeps {
     return {
         vault: {
             ...newBookVault(app),
+            isUntouched: path => {
+                const file = app.vault.getFileByPath(path);
+                return Promise.resolve(!!file && file.stat.mtime - file.stat.ctime < 1000);
+            },
             trashNote: async path => {
                 const file = app.vault.getFileByPath(path);
                 if (file) await app.fileManager.trashFile(file);
@@ -289,14 +339,19 @@ export function obsidianImportDeps(plugin: RadialTimelinePlugin): ImportDeps {
             write: text => adapter.write(savedPath, text),
             remove: async () => { if (await adapter.exists(savedPath)) await adapter.remove(savedPath); },
         },
-        overlap: folder => getOverlappingBook(plugin.settings.books, folder, bookIn(folder)?.id)?.title ?? null, // SAFE: null says the folder overlaps no book
+        overlap: folder => getOverlappingBook(plugin.settings.books, folder)?.title ?? null, // SAFE: null says the folder overlaps no book
         registered: folder => bookIn(folder) !== undefined,
         register: async plan => {
             const book = bookIn(plan.folder);
-            if (!book) { await addBookToManager(plugin, { title: plan.title, sourceFolder: plan.folder }); return; }
-            // Added before, and the save after it may have failed.
-            await plugin.persistBookSettings();
-            await plugin.setActiveBookId(book.id);
+            if (book) { await plugin.setActiveBookId(book.id); return; }
+            const { books, activeBookId, timelineScope } = plugin.settings;
+            try {
+                await addBookToManager(plugin, { title: plan.title, sourceFolder: plan.folder });
+            } catch (error) {
+                // A book in memory alone would look added, and be gone after a restart.
+                Object.assign(plugin.settings, { books, activeBookId, timelineScope });
+                throw error;
+            }
         },
         settingsHeld: () => plugin.isSettingsPersistenceBlocked(),
     };

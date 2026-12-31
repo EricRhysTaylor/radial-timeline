@@ -37,6 +37,11 @@ describe('reading a dropped manuscript', () => {
         expect(read.titles).toEqual(['One', 'Two']);
     });
 
+    it('gives loose files beside act folders no act of their own', async () => {
+        const read = await scenesOf({ 'ACT 1/1 Opening.txt': 'a', 'ACT 2/2 Climax.txt': 'b', '3 Epilogue.txt': 'c' });
+        expect(flattenScenes(read.model).map(scene => scene.sourceAct)).toEqual([1, 2, undefined]);
+    });
+
     it('reads one Word file', async () => {
         const paragraph = (text: string, style = '') => `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}<w:r><w:t>${text}</w:t></w:r></w:p>`;
         const docx = zipSync({

@@ -112,54 +112,56 @@ function divisionLevel(line: string): number {
   return 3; // Chapters, cantos, and letters are peer divisions within a book.
 }
 
+/** A piece of a file's text, and why it may not be a chapter. */
+export interface FileText extends DetectedDivision {
+  /** Text above the first heading, or text whose heading comes round again later. */
+  doubt: 'before' | 'repeat' | null;
+}
+
 /**
- * Split a manuscript into its top-level divisions on standalone heading lines.
- * Text before the first heading (license, TOC, preface) is dropped. A file with
- * no detectable headings yields a single undivided division (title null).
+ * All of a manuscript's text in order, split on standalone heading lines. A file
+ * with no detectable headings yields a single undivided piece (title null).
  */
-export function detectDivisions(text: string): DetectedDivision[] {
-  const lines = text.split(/\r?\n/);
-  const divisions: DetectedDivision[] = [];
+export function allDivisions(text: string): FileText[] {
+  const before: string[] = [];
+  const divisions: Array<{ title: string; lines: string[] }> = [];
   const parents: Array<{ level: number; title: string }> = [];
-  let current: { title: string; lines: string[] } | null = null;
-  for (const line of lines) {
+  for (const line of text.split(/\r?\n/)) {
     if (isDivisionHeading(line)) {
-      if (current) divisions.push({ title: current.title, body: current.lines.join('\n').trim() });
       const level = divisionLevel(line);
       while (parents.length > 0 && parents[parents.length - 1].level >= level) parents.pop();
       parents.push({ level, title: normalizeHeading(line) });
-      current = { title: parents.map((parent) => parent.title).join(' — '), lines: [] };
-    } else if (current) {
-      current.lines.push(line);
+      divisions.push({ title: parents.map((parent) => parent.title).join(' — '), lines: [] });
+    } else {
+      (divisions.length > 0 ? divisions[divisions.length - 1].lines : before).push(line);
     }
   }
-  if (current) divisions.push({ title: current.title, body: current.lines.join('\n').trim() });
+  const above = before.join('\n').trim();
+  // No headings — the whole file is one undivided division (AI splits it all).
+  if (divisions.length === 0) return [{ title: null, body: above, doubt: null }];
 
-  if (divisions.length === 0) {
-    // No headings — the whole file is one undivided division (AI splits it all).
-    return [{ title: null, body: text.trim() }];
-  }
+  const withBody = divisions.map(({ title, lines }) => ({ title, body: lines.join('\n').trim() })).filter(({ body }) => body.length > 0);
+  const lastIndex = new Map(withBody.map(({ title }, i) => [title, i]));
+  return [
+    ...(above ? [{ title: null, body: above, doubt: 'before' as const }] : []),
+    ...withBody.map((division, i) => ({ ...division, doubt: lastIndex.get(division.title) === i ? null : 'repeat' as const })),
+  ];
+}
 
-  const withBody = divisions.filter((division) => division.body.length > 0);
-  // A Gutenberg table of contents repeats every heading ("BOOK I" … "BOOK XXIV")
-  // before the real text; the last TOC entry swallows the preface as its body.
-  // When a full heading path repeats, the REAL division is the last occurrence — keep it,
-  // which drops the TOC duplicates (and the front matter they captured).
-  const lastIndex = new Map<string, number>();
-  withBody.forEach((division, i) => {
-    if (division.title !== null) lastIndex.set(division.title, i);
-  });
-  return withBody.filter(
-    (division, i) => division.title === null || lastIndex.get(division.title) === i
-  );
+/**
+ * The divisions today's import takes. Text before the first heading (license,
+ * TOC, preface) is dropped. A Gutenberg table of contents repeats every heading
+ * ("BOOK I" … "BOOK XXIV") before the real text, and its last entry swallows the
+ * preface, so of a heading that repeats only the last is kept.
+ */
+export function detectDivisions(text: string): DetectedDivision[] {
+  return allDivisions(text).filter(({ doubt }) => doubt === null).map(({ title, body }) => ({ title, body }));
 }
 
 // --- Model assembly ---------------------------------------------------------
 
-/** Ingest one manuscript file into a Manuscript Model (one scene per division). */
-export function ingestSingleFile(fileName: string, content: string): ManuscriptModel {
-  const text = extractPlainText(fileName, content);
-  const divisions = detectDivisions(text);
+/** One scene per division. */
+export function divisionsToModel(sourceKind: ManuscriptModel['sourceKind'], fileName: string, divisions: DetectedDivision[]): ManuscriptModel {
   const scenes: ManuscriptScene[] = divisions.map((division, index) => ({
     title: division.title,
     rawText: division.body,
@@ -167,9 +169,10 @@ export function ingestSingleFile(fileName: string, content: string): ManuscriptM
     knownSynopsis: null,
     sourceRef: `${fileName}#${index + 1}`,
   }));
-  return {
-    sourceKind: 'md',
-    chapters: [{ title: null, scenes }],
-    customFields: [],
-  };
+  return { sourceKind, chapters: [{ title: null, scenes }], customFields: [] };
+}
+
+/** Ingest one manuscript file into a Manuscript Model (one scene per division). */
+export function ingestSingleFile(fileName: string, content: string): ManuscriptModel {
+  return divisionsToModel('md', fileName, detectDivisions(extractPlainText(fileName, content)));
 }

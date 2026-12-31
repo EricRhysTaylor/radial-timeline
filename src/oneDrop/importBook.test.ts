@@ -6,7 +6,7 @@ import { flattenScenes } from '../onboarding/adapters/manuscriptModel';
 import type RadialTimelinePlugin from '../main';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { draftBook, startingEdits } from './importDraft';
-import { actsProblem, countWritten, finishImport, importBook, planImport, undoImport, unfinishedImport, type ImportDeps, type PlannedImport } from './importBook';
+import { actsProblem, countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type PlannedImport } from './importBook';
 import { computerManuscript, readManuscript } from './readManuscript';
 
 const FOLDER = 'Salt RT';
@@ -22,7 +22,7 @@ const bodyOf = (note: string): string => note.replace(/^---\n[\s\S]*?\n---\n\n/,
 function world(files: Record<string, string> = {}) {
     const disk = new Map(Object.entries(files));
     const folders = new Set(Object.keys(files).map(path => path.slice(0, path.lastIndexOf('/'))));
-    const state = { saved: null as string | null, books: [] as string[], overlap: null as string | null, held: false, trash: [] as string[], calls: 0, stopAt: 0, cut: false };
+    const state = { saved: null as string | null, books: [] as string[], overlap: null as string | null, held: false, trash: [] as string[], calls: 0, stopAt: 0, cut: false, savedAgain: new Set<string>() };
     const step = (): void => { state.calls++; if (state.calls === state.stopAt) throw new Error('disk full'); };
     const inside = (folder: string) => [...disk.keys()].filter(path => path.startsWith(`${folder}/`));
     const taken = (path: string): boolean => [...disk.keys(), ...folders].some(other => other.toLowerCase() === path.toLowerCase());
@@ -38,6 +38,7 @@ function world(files: Record<string, string> = {}) {
             },
             read: async path => { const text = disk.get(path); if (text === undefined) throw new Error('gone'); return text; },
             notesIn: async folder => inside(folder).filter(path => path.endsWith('.md')),
+            isUntouched: async path => !state.savedAgain.has(path),
             trashNote: async path => { step(); disk.delete(path); state.trash.push(path); },
             trashFolder: async (path, notes) => {
                 if (!folders.has(path) || inside(path).some(other => !notes.includes(other))) return false;
@@ -51,7 +52,7 @@ function world(files: Record<string, string> = {}) {
             write: async text => { step(); state.saved = text; },
             remove: async () => { state.saved = null; },
         },
-        overlap: () => state.overlap,
+        overlap: folder => state.overlap ?? (state.books.includes(folder) ? folder : null),
         registered: folder => state.books.includes(folder),
         register: async book => { step(); if (!state.books.includes(book.folder)) state.books.push(book.folder); },
         settingsHeld: () => state.held,
@@ -69,6 +70,13 @@ describe('planning the notes', () => {
         expect(new Set(notes.map(note => note.sceneId)).size).toBe(3);
         expect(notes[0].sceneId).toMatch(/^scn_/);
         expect(notes[0].content).toContain('Source ID: zettel-7');
+    });
+
+    it('makes a note of a scene whose properties share a name, and loses none of them', () => {
+        const scene = proposal('Dawn', 'She left.');
+        const both = { ...scene, frontmatter: { ...scene.frontmatter, Context: 'the harbor', ID: 'draft-7', 'source id': 'archive-42' } };
+        const [note] = plan([both]).notes;
+        for (const text of ['Context: the harbor', 'source id: archive-42', 'Source ID 2: draft-7', 'She left.']) expect(note.content).toContain(text);
     });
 
     it('cuts a title too long for a file name, and pads the numbers of a long book', () => {
@@ -167,6 +175,98 @@ describe('importing a book', () => {
         const undone = await meanwhile();
         expect(await undoImport(undone.deps, book)).toEqual({ kept: [`${FOLDER}/01 Dawn.md`] });
         expect([...undone.disk.keys()].sort()).toEqual([`${FOLDER}/01 Dawn.md`, `${FOLDER}/Ideas.md`]);
+    });
+
+    it('takes a scene the author cut for the author’s, not for a write that failed', async () => {
+        const book = plan();
+        const [dawn, noon] = book.notes.map(note => `${FOLDER}/${note.fileName}`);
+        const cutBy = async (path: string) => {
+            const made = world();
+            made.state.stopAt = 5;
+            await importBook(made.deps, book);
+            made.disk.set(path, made.disk.get(path)?.slice(0, -8) ?? ''); // SAFE: the note was just written
+            made.state.savedAgain.add(path);
+            return made;
+        };
+        for (const path of [dawn, noon]) {
+            const finished = await cutBy(path);
+            const text = finished.disk.get(path);
+            expect(await finishImport(finished.deps, book)).toMatchObject({ kind: 'done', rewritten: [], shorter: [path] });
+            expect(finished.disk.get(path)).toBe(text);
+            const undone = await cutBy(path);
+            expect(await undoImport(undone.deps, book)).toEqual({ kept: [path] });
+            expect([...undone.disk.keys()]).toEqual([path]);
+        }
+        // An earlier note is never a failed write, whatever the clock says.
+        const { deps, disk, state } = await cutBy(dawn);
+        state.savedAgain.clear();
+        await undoImport(deps, book);
+        expect([...disk.keys()]).toEqual([dawn]);
+    });
+
+    it('keeps every copy of a note, and a note that changes while the undo is reading', async () => {
+        const book = plan();
+        const [dawn, noon] = book.notes.map(note => `${FOLDER}/${note.fileName}`);
+        const copied = world();
+        copied.state.stopAt = 5;
+        await importBook(copied.deps, book);
+        const copy = `${FOLDER}/01 Dawn copy.md`;
+        copied.disk.set(copy, book.notes[0].content);
+        copied.disk.set(dawn, `${book.notes[0].content}More.\n`);
+        expect((await undoImport(copied.deps, book)).kept.sort()).toEqual([copy, dawn].sort());
+
+        const late = world();
+        late.state.stopAt = 5;
+        await importBook(late.deps, book);
+        const { read } = late.deps.vault;
+        late.deps.vault.read = async path => {
+            const text = await read(path);
+            if (path === noon) late.disk.set(dawn, 'edited just now');
+            return text;
+        };
+        expect(await undoImport(late.deps, book)).toEqual({ kept: [dawn] });
+        expect([...late.disk]).toEqual([[dawn, 'edited just now']]);
+    });
+
+    it('writes nothing more into a folder that became part of another book', async () => {
+        const { deps, disk, state } = world();
+        const book = plan();
+        state.stopAt = 5;
+        await importBook(deps, book);
+        state.overlap = 'Collected';
+        expect(await finishImport(deps, book)).toMatchObject({ kind: 'stopped', message: expect.stringContaining('Collected') });
+        expect(disk.size).toBe(2);
+    });
+
+    it('never takes the folder of a book whose folder is missing', async () => {
+        const { deps, disk, state } = world();
+        state.books = [FOLDER];
+        expect((await importBook(deps, plan())).kind).toBe('refused');
+        expect([disk.size, state.saved]).toEqual([0, null]);
+    });
+
+    it('leaves another saved import alone', async () => {
+        const { deps, state } = world();
+        state.stopAt = 5;
+        await importBook(deps, plan());
+        const { saved } = state;
+        const other = { ...plan(), title: 'Other', folder: 'Other RT' };
+        const { read } = deps.saved;
+        deps.saved.read = async () => { throw new Error('disk busy'); };
+        expect((await importBook(deps, other)).kind).toBe('refused');
+        deps.saved.read = read;
+        expect((await finishImport(deps, other)).kind).toBe('refused');
+        await expect(undoImport(deps, other)).rejects.toThrow();
+        expect(state.saved).toBe(saved);
+    });
+
+    it('takes the book out of memory again when the settings can’t be saved', async () => {
+        const settings = { ...DEFAULT_SETTINGS, books: [], activeBookId: undefined };
+        const plugin = { settings, app: { vault: {} }, pluginFolder: () => 'plugins/rt', persistBookSettings: async () => { throw new Error('disk full'); } } as unknown as RadialTimelinePlugin; // SAFE: register reads these alone
+        const deps = obsidianImportDeps(plugin);
+        await expect(deps.register(plan())).rejects.toThrow('disk full');
+        expect(plugin.settings.books).toEqual([]);
+        expect(deps.registered(FOLDER)).toBe(false);
     });
 
     it('never replaces a note in the way, or goes on in a folder that is now the author’s own', async () => {

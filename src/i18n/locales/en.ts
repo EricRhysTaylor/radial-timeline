@@ -6531,7 +6531,7 @@ export const en = {
             undoImport: 'Undo import',
             openImport: 'Open the import',
             undone: 'The import of “{{title}}” is undone.',
-            undoneFolderLeft: 'The import of “{{title}}” is undone. Its folder “{{folder}}” is empty now. Delete it before you import this book again.',
+            undoneFolderLeft: 'The import of “{{title}}” is undone. Its folder “{{folder}}” is still in your vault. To import the book again, rename that folder first, or give the book another title.',
             undoneKept: 'The import is undone. These notes are not as the import made them, so they are still in your vault: {{names}}',
             undoFailed: 'Could not undo all of the import: {{message}}',
             importStopped: 'The import stopped: {{message}}',

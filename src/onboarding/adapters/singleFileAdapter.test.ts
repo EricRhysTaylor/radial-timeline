@@ -25,6 +25,8 @@ describe('normalizeHeading', () => {
     expect(normalizeHeading('BOOK IV.')).toBe('Book IV');
     expect(normalizeHeading('CHAPTER ONE')).toBe('Chapter One');
     expect(normalizeHeading('### Part 2')).toBe('Part 2');
+    expect(normalizeHeading('## Jane Falls Ill')).toBe('Jane Falls Ill');
+    expect(normalizeHeading('## MacGregor joins NASA')).toBe('MacGregor joins NASA');
   });
 });
 

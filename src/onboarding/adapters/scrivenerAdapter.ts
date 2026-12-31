@@ -198,14 +198,19 @@ export function hasTitleColumn(outline: OutlineSidecar): boolean {
   return outline.fields.some((field) => /^title$/i.test(field));
 }
 
+/** How many of these exported scene files the outline lists by title. */
+function countListed(outline: OutlineSidecar, sceneFileNames: string[]): number {
+  const titles = new Set(outline.rows.map((row) => normalizeTitle(readColumn(row, 'Title') ?? ''))); // SAFE: a row with no title matches no scene file
+  return sceneFileNames.filter((name) => titles.has(normalizeTitle(titleFromExportFileName(name)))).length;
+}
+
 /**
  * True when the outline lists every one of these exported scene files by
  * title. An outline found OUTSIDE an export's folder belongs to that export
  * only when this holds — otherwise it is another export's outline.
  */
 export function outlineListsAll(outline: OutlineSidecar, sceneFileNames: string[]): boolean {
-  const titles = new Set(outline.rows.map((row) => normalizeTitle(readColumn(row, 'Title') ?? ''))); // SAFE: a row with no title matches no scene file
-  return sceneFileNames.length > 0 && sceneFileNames.every((name) => titles.has(normalizeTitle(titleFromExportFileName(name))));
+  return sceneFileNames.length > 0 && countListed(outline, sceneFileNames) === sceneFileNames.length;
 }
 
 /** Case-insensitive column lookup on a sidecar record. */
@@ -758,28 +763,33 @@ export interface OutlineCandidate {
   read: () => Promise<string>;
 }
 
-/** Files to look through together. Outside the export, an outline must list every scene to be taken. */
+/**
+ * Files to look through together, and how many of the export's scenes an
+ * outline among them has to list to be taken.
+ */
 export interface OutlineLevel {
   files: OutlineCandidate[];
-  mustListAll: boolean;
+  mustList: 'all' | 'most' | 'any';
 }
 
 /**
  * Pick the export's Outliner CSV from the nearest level that has one. Within a
  * level, a CSV named after the export folder wins, then one named "outline…".
- * Only a CSV with a Title column counts, and one outside the export folder must
- * list every scene file: an unrelated spreadsheet, or another export's outline,
- * is never taken for this export's.
+ * Only a CSV with a Title column counts, and it must list as many scenes as its
+ * level asks, so an unrelated spreadsheet, or another export's outline, is not
+ * taken for this export's.
  */
 export async function pickOutline(levels: OutlineLevel[], exportName: string | undefined, sceneFileNames: string[]): Promise<OutlineFile | null> {
-  for (const { files, mustListAll } of levels) {
+  const lists = (outline: OutlineSidecar, mustList: OutlineLevel['mustList']): boolean =>
+    mustList === 'any' || (mustList === 'all' ? outlineListsAll(outline, sceneFileNames) : countListed(outline, sceneFileNames) * 2 > sceneFileNames.length);
+  for (const { files, mustList } of levels) {
     const csvs = files
       .filter((file) => /\.csv$/i.test(file.name))
       .sort((a, b) => outlineRank(a.name, exportName) - outlineRank(b.name, exportName) || a.name.localeCompare(b.name));
     for (const csv of csvs) {
       const text = await csv.read();
       const outline = parseOutlineSidecar(text);
-      if (outline && hasTitleColumn(outline) && (!mustListAll || outlineListsAll(outline, sceneFileNames))) {
+      if (outline && hasTitleColumn(outline) && lists(outline, mustList)) {
         return { name: csv.name, text };
       }
     }
@@ -806,7 +816,7 @@ export async function findScrivenerOutline(app: App, folderPath: string): Promis
   }
   return pickOutline(levels.map((level, depth) => ({
     files: level.map((file) => ({ name: file.name, read: () => app.vault.cachedRead(file) })),
-    mustListAll: depth > 0,
+    mustList: depth > 0 ? 'all' : 'any',
   })), root.name, sceneNames);
 }
 

@@ -7,7 +7,7 @@ The **Core** title bar names the active book and changes when you switch books.
 
 ## Books
 
-To import an existing draft, use **Choose manuscript**. **Scan for exports** suggests potential local exports; scanning runs automatically when no configured book folder is usable. Review export completeness, narrative order, and metadata in [Import a manuscript](Onboard-Existing-Manuscript).
+Use **Add an existing book or manuscript** for writing you already have. **Import a manuscript** brings in a draft and makes a new book: see [Import a manuscript](Onboard-Existing-Manuscript). **Scan vault** lists what is already in your vault. Click **Add book** beside a folder of scene notes, or **Import** beside a Scrivener or Word export. The scan runs by itself while no book has a folder.
 
 *   **Book profile manager**: Create one profile per book, set the title, and link each profile to its manuscript folder.
 *   **Active book**: The active book drives the timeline view, central title, and exports. Its card shows a check mark. A card whose folder is missing shows a crossed circle instead.

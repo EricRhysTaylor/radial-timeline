@@ -9,7 +9,7 @@ The Welcome screen offers these starting points:
 
 1.  **Explore a finished book** — add a fully analyzed Story Vault such as [Pride & Prejudice](Sample-Vault) or [The Odyssey](Odyssey-Demo-Vault) to this vault with **Choose a story**. No API key needed to explore it.
 2.  **Set Book Project** — choose the manuscript folder that drives the timeline, exports, Inquiry scope, and Book Manager. Use this when starting scene notes yourself, or follow **→ or open Scene Builder** to plan the book first.
-3.  **Import a manuscript** — bring an existing draft in from a [Scrivener export, a Word document, or one big file](Onboard-Existing-Manuscript), with **Structure only — no AI** as the default.
+3.  **Import a manuscript** — [drop in a Scrivener export, a Word file, or a folder of scenes](Onboard-Existing-Manuscript) and see your book on the timeline before anything is made.
 4.  **Visit the website** — [radialtimeline.com](https://radialtimeline.com) for support docs and [Radial Timeline Community](Settings-Community), where you can share your writing journey at your own comfort level.
 
 The Welcome screen shows once in a new vault. Close it and an empty book opens on an empty timeline that says **Your timeline is ready**, with three empty rings waiting for your scenes and subplots. Drag a note or a block of text onto it to add a sketch or scene, or **Open Timetable** to start from an outline. The small **Welcome** link under it, or **Radial Timeline: Welcome screen** in the Command Palette, brings the Welcome screen back.
@@ -17,7 +17,7 @@ The Welcome screen shows once in a new vault. Close it and an empty book opens o
 The timeline always shows at least three rings in Narrative, Progress and Chronologue. Until your book has enough subplots to fill them, the inner rings are empty placeholders; each new subplot takes one.
 
 > [!TIP]
-> **Coming from Scrivener, Word, or another tool?** [Import a manuscript](Onboard-Existing-Manuscript) lets you select an export directly and review scene notes before writing them. A supplied Scrivener outline CSV determines import order; without one, numbered filenames determine it. You map exported metadata once during import. See [Scene Properties (Core + Advanced)](YAML-Frontmatter) for the full schema.
+> **Coming from Scrivener, Word, or another tool?** [Import a manuscript](Onboard-Existing-Manuscript) shows your book on the timeline first, so you can set its acts and subplots before the scene notes are made. A Scrivener outline, exported as CSV, sets the order and brings your synopses. Without one, the numbers in the file names set the order. See [Scene Properties (Core + Advanced)](YAML-Frontmatter) for every property.
 
 ---
 

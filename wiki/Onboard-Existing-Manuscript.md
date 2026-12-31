@@ -32,7 +32,7 @@ Scrivener gives its own notes names such as "Dawn Notes" and "Dawn MetaData". A 
 
 * The folder also holds a text file.
 * You drop the outline CSV with it.
-* The folder holds only one other file. That file is read as the whole book.
+* Only one file is left after the "Notes" files, the "MetaData" files and `TOC.md` are set aside. That file is read as the whole book.
 
 The review names each file it leaves out. If one is a scene, take "Notes" or "MetaData" off the end of its file name, then choose the manuscript again. In any other folder, a Markdown file with a name like that is a scene like the rest.
 

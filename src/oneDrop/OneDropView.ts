@@ -19,7 +19,8 @@ import { parseActLabels, resolveActLabel } from '../utils/acts';
 import { timelineSetup } from '../utils/bookSetup';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import { draftBook, EditHistory, startingEdits, startingMapping, type DraftBook } from './importDraft';
-import { actsProblem, countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type PlannedImport } from './importBook';
+import { getOverlappingBook } from '../utils/books';
+import { actsProblem, countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type NoteOnDisk, type PlannedImport } from './importBook';
 import { draftSubplotColors, drawImportWheel, importWheelSettings, type ImportWheel } from './importWheel';
 import { renderDropPanel, renderDropWheel } from './dropScreen';
 import { readManuscript, titleFromSource, type ManuscriptChoice, type ManuscriptFiles, type ManuscriptReading } from './readManuscript';
@@ -69,7 +70,6 @@ function startWriting(plugin: RadialTimelinePlugin, plan: PlannedImport, write: 
             if (outcome.kind !== 'done') return outcome;
             keptReview = null;
             new Notice(t('ui.onboardingModal.importedNotice', { count: outcome.plan.notes.length, folder: outcome.plan.folder }));
-            if (outcome.shorter.length > 0) new Notice(t('ui.oneDrop.shorter', { names: nameList(outcome.shorter.map(basename)) }), 0);
             await plugin.getTimelineService().activateView();
             return outcome;
         });
@@ -136,14 +136,14 @@ export class OneDropView extends ItemView {
         void job.outcome.then(async outcome => {
             if (outcome.kind === 'done') { this.leaf.detach(); return; }
             if (screen !== this.screen) return; // The author closed the tab.
-            if (outcome.kind === 'stopped') { await this.showUnfinished(outcome.plan, outcome.message); return; }
+            if (outcome.kind === 'stopped') { await this.showUnfinished(outcome.plan, outcome.message, outcome.short); return; }
             new Notice(outcome.message, 10000);
             this.showStart();
         });
     }
 
     /** An import that stopped partway: write the rest, or take back what it made. */
-    private async showUnfinished(plan: PlannedImport, trouble: string | null): Promise<void> {
+    private async showUnfinished(plan: PlannedImport, trouble: string | null, short: readonly NoteOnDisk[] = []): Promise<void> {
         const before = this.screen;
         const written = await countWritten(this.deps, plan);
         if (before !== this.screen) return; // The author closed the tab.
@@ -155,28 +155,26 @@ export class OneDropView extends ItemView {
         setIcon(intro.createDiv({ cls: 'ert-one-drop__intro-icon' }), 'import');
         intro.createDiv({ cls: 'ert-one-drop__heading', text: t('ui.oneDrop.unfinishedTitle', { title: plan.title }) });
         intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.unfinishedCount', { written, scenes: tCount('scene', plan.notes.length), folder: plan.folder }) });
-        const canUndo = this.deps.overlap(plan.folder) === null;
         intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.finishMeans') });
-        if (canUndo) intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.undoMeans') });
+        intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.undoMeans') });
         if (trouble) intro.createDiv({ cls: 'ert-onb-warn', text: trouble, attr: { role: 'alert' } });
         const buttons: ButtonComponent[] = [];
         const act = (run: () => void) => () => { for (const button of buttons) button.setDisabled(true); run(); };
-        if (canUndo) {
-            buttons.push(new ButtonComponent(foot).setButtonText(t('ui.oneDrop.undoImport')).onClick(act(() => {
-                if (writing) { this.showWriting(writing); return; }
-                const undo = undoImport(this.deps, plan);
-                undoing = undo.catch(() => undefined);
-                void undo.then(({ kept }) => {
-                    new Notice(kept.length > 0 ? t('ui.oneDrop.undoneKept', { folder: plan.folder, names: nameList(kept.map(basename)) }) : t('ui.oneDrop.undone', { title: plan.title }), 10000);
-                    if (screen === this.screen) this.showStart();
-                }, (error: unknown) => {
-                    if (screen === this.screen) void this.showUnfinished(plan, t('ui.oneDrop.undoFailed', { message: error instanceof Error ? error.message : String(error) }));
-                });
-            })));
-        }
+        buttons.push(new ButtonComponent(foot).setButtonText(t('ui.oneDrop.undoImport')).onClick(act(() => {
+            if (writing) { this.showWriting(writing); return; }
+            const undo = undoImport(this.deps, plan);
+            undoing = undo.catch(() => undefined);
+            void undo.then(({ kept }) => {
+                new Notice(kept.length > 0 ? t('ui.oneDrop.undoneKept', { names: nameList(kept.map(basename)) }) : t('ui.oneDrop.undone', { title: plan.title }), 10000);
+                if (screen === this.screen) this.showStart();
+            }, (error: unknown) => {
+                if (screen === this.screen) void this.showUnfinished(plan, t('ui.oneDrop.undoFailed', { message: error instanceof Error ? error.message : String(error) }));
+            });
+        })));
         foot.createDiv({ cls: 'ert-one-drop__spacer' });
-        buttons.push(new ButtonComponent(foot).setButtonText(t('ui.oneDrop.finishImport')).setCta()
-            .onClick(act(() => this.showWriting(startWriting(this.plugin, plan, finishImport)))));
+        const finish = (keep: readonly NoteOnDisk[]) => act(() => this.showWriting(startWriting(this.plugin, plan, (deps, book, onProgress) => finishImport(deps, book, onProgress, keep))));
+        if (short.length > 0) buttons.push(new ButtonComponent(foot).setButtonText(t('ui.oneDrop.keepShort')).onClick(finish(short)));
+        buttons.push(new ButtonComponent(foot).setButtonText(t('ui.oneDrop.finishImport')).setCta().onClick(finish([])));
     }
 
     onClose(): Promise<void> {
@@ -309,7 +307,7 @@ export class OneDropView extends ItemView {
             foot.createDiv({ cls: 'ert-one-drop__spacer' });
             const target: BookProfile = { id: 'import', title: history.current.title.trim(), sourceFolder: source.vaultFolder };
             const destination = this.service.destinationFor(target);
-            const overlap = this.deps.overlap(destination);
+            const overlap = getOverlappingBook(this.plugin.settings.books, destination)?.title;
             const taken = this.service.destinationExists(target);
             const acts = shownActs = actsProblem(this.plugin.settings, book.actCount);
             const where = foot.createDiv({ cls: 'ert-one-drop__where' });
@@ -326,7 +324,7 @@ export class OneDropView extends ItemView {
                 .setButtonText(t('ui.onboardingScrivenerReview.importScenes', { scenes: tCount('scene', book.scenes.length) }))
                 .onClick(() => {
                     try {
-                        const plan = planImport({ title: target.title, folder: destination, actCount: book.actCount, proposals: book.proposals }, this.plugin.settings);
+                        const plan = planImport({ title: target.title, folder: destination, actCount: book.actCount, proposals: book.proposals }, this.plugin.settings, this.deps.computer);
                         this.showWriting(startWriting(this.plugin, plan, importBook));
                     } catch (error) {
                         console.error('One drop: the notes could not be made:', error);

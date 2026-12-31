@@ -9,6 +9,7 @@
  */
 
 import { ButtonComponent, DropdownComponent, setIcon, TextComponent, ToggleComponent, type Component } from 'obsidian';
+import { isTitleCut } from '../communityShare/bookTransferPlan';
 import { missingOutlineText, renderTargetSelect, truncate } from '../modals/OnboardingScrivenerReview';
 import { flattenScenes } from '../onboarding/adapters/manuscriptModel';
 import { bareFieldName, isDerivedOutlineField, mappingConflicts } from '../onboarding/adapters/scrivenerAdapter';
@@ -88,6 +89,13 @@ function renderBook(host: ReviewHost, panel: HTMLElement): void {
 
     const notes = [...host.reading.warnings, ...(host.reading.fromScrivener && !host.reading.outlineName ? [missingOutlineText()] : [])];
     for (const note of notes) panel.createDiv({ cls: 'ert-onb-warn', text: note });
+    warnLongTitles(panel.createDiv({ cls: 'ert-one-drop__long-titles' }), host.book);
+}
+
+function warnLongTitles(place: HTMLElement, book: DraftBook): void {
+    place.empty();
+    const count = book.proposals.filter(proposal => isTitleCut(proposal.title)).length;
+    if (count > 0) place.createDiv({ cls: 'ert-onb-warn', text: t('ui.oneDrop.longTitles', { scenes: tCount('scene', count) }) });
 }
 
 export const isLeftOut = (edits: ImportEdits, doubt: DoubtfulText): boolean => doubt.scenes.every(id => edits.leftOut.includes(id));
@@ -343,7 +351,10 @@ function renderScenes(host: ReviewHost, panel: HTMLElement): void {
 }
 
 /** After typing: the rows show the new titles while the box the author is in stays as it is. */
+/** While a title is typed: the list's names, and the warning, without a redraw. */
 export function refreshSceneTitles(panel: HTMLElement, book: DraftBook): void {
+    const warning = panel.querySelector<HTMLElement>('.ert-one-drop__long-titles');
+    if (warning) warnLongTitles(warning, book);
     for (const scene of book.scenes) {
         panel.querySelector(`[data-scene="${scene.id}"] .ert-one-drop__scene-title`)?.setText(scene.title);
     }

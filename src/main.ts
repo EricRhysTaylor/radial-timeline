@@ -1170,7 +1170,7 @@ export default class RadialTimelinePlugin extends Plugin {
      * "brand-new vault" and then overwriting the damaged file with defaults.
      * This reader keeps the three states apart.
      */
-    private async readPersistedSettings(): Promise<PersistedSettingsRead> {
+    async readPersistedSettings(): Promise<PersistedSettingsRead> {
         const path = this.getSettingsFilePath();
         const adapter = this.app.vault.adapter; // SAFE: data.json lives under .obsidian/, outside the Vault file index — the adapter is the only API that can reach it
         let raw: string;
@@ -2458,7 +2458,7 @@ export default class RadialTimelinePlugin extends Plugin {
     }
 
     /** This computer's name in `savedBy`. */
-    private settingsComputer(): string {
+    settingsComputer(): string {
         const stored: unknown = this.app.loadLocalStorage(RadialTimelinePlugin.SETTINGS_COMPUTER_STORAGE);
         if (typeof stored === 'string' && stored) return stored;
         const name = window.crypto.randomUUID().slice(0, 8);

@@ -4,7 +4,7 @@
  * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  */
 
-import { Platform, type App } from 'obsidian';
+import { Platform, type App, type Menu, type MenuItem } from 'obsidian';
 
 /**
  * Obsidian's Appearance → Native menus (desktop only). Menus then render
@@ -29,4 +29,10 @@ export function usesNativeMenus(app: App): boolean {
  */
 export function logoMenuTitle(app: App, action: string): string {
     return usesNativeMenus(app) ? `Radial Timeline: ${action}` : action;
+}
+
+/** Obsidian's submenu, an undocumented MenuItem method. */
+export function submenuOf(item: MenuItem): Menu | null {
+    const withSubmenu = item as unknown as { setSubmenu?: () => Menu };
+    return typeof withSubmenu.setSubmenu === 'function' ? withSubmenu.setSubmenu() : null;
 }

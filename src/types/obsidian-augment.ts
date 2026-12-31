@@ -14,4 +14,8 @@ declare module 'obsidian' {
       options?: boolean | AddEventListenerOptions
     ): EventRef;
   }
+  interface Workspace {
+    // Since Obsidian 1.16.0. Drop this when the obsidian package is 1.16.0 or newer.
+    on(name: 'property-menu', callback: (menu: Menu, properties: string[], source: string) => unknown, ctx?: unknown): EventRef;
+  }
 }

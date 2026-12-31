@@ -48,6 +48,7 @@ import { setAccessibleLabel } from '../utils/domTooltip';
 import type { FrontmatterUpdate } from '../timelineRepair/types';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { createModalBar } from '../ui/modalBar';
+import { registerWhenPropertyMenu } from './whenPropertyMenu';
 
 /** A place the book uses, for a pin on the map. */
 interface BookPlace {
@@ -1094,8 +1095,8 @@ export function openSceneWhen(plugin: RadialTimelinePlugin, file: TFile): void {
 }
 
 /**
- * Where Scene time opens: a command for the active scene, and a clock in each scene
- * note's title bar. The Writing Studio adds its own Edit scene time button.
+ * Where Scene time opens: a command for the active scene, the When property's
+ * menu, and a clock in each scene note's title bar. The Writing Studio adds its own Edit scene time button.
  */
 export function registerSceneWhen(plugin: RadialTimelinePlugin): void {
     const isScene = (file: TFile | null | undefined): file is TFile => !!file && file.extension === 'md' && plugin.isSceneFile(file.path);
@@ -1109,6 +1110,8 @@ export function registerSceneWhen(plugin: RadialTimelinePlugin): void {
             return true;
         },
     });
+
+    registerWhenPropertyMenu(plugin, file => openSceneWhen(plugin, file));
 
     // One clock per markdown view, shown only while that view holds a scene.
     const actions = new Map<MarkdownView, HTMLElement>();

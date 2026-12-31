@@ -444,6 +444,11 @@ export function getIconIds(): string[] {
 
 export class MarkdownView {}
 
+/** Tests run as the oldest Obsidian the plugin supports; mock this for a newer one. */
+export function requireApiVersion(version: string): boolean {
+  return version.localeCompare('1.13.0', undefined, { numeric: true }) <= 0;
+}
+
 export class DropdownComponent {
   selectEl = { empty: (): void => {}, options: [] as unknown[] };
   private value = '';

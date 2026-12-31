@@ -184,6 +184,20 @@ function frontmatterOf(content: string): Record<string, unknown> | null {
     }
 }
 
+/** Properties Obsidian can't read either, such as "Mood: calm: or not". */
+function hasUnreadableProperties(content: string): boolean {
+    return !!getFrontMatterInfo(content).frontmatter?.trim() && frontmatterOf(content) === null;
+}
+
+/** The properties of these notes that the scenes don't get: a list, or one of the timeline's own such as Status. */
+function propertiesNotCarried(notes: MarkdownNote[], model: ManuscriptModel): string[] {
+    const carried = new Set(['synopsis', ...model.customFields.map(field => field.toLowerCase())]);
+    if (carried.has('narration')) carried.add('pov');
+    const isFilled = (value: unknown): boolean => value !== null && value !== undefined && String(value).trim() !== '';
+    return [...new Set(notes.flatMap(note => Object.entries(note.frontmatter ?? {}) // SAFE: a note without properties has none to miss
+        .filter(([key, value]) => isFilled(value) && !carried.has(key.toLowerCase())).map(([key]) => key)))];
+}
+
 const stopped = (message: string, showExportHelp = false): ManuscriptReading => ({ kind: 'stopped', message, showExportHelp });
 
 /** A line such as *** starts a new scene, as in today's import. */
@@ -267,9 +281,16 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
     const read = await Promise.all(notes.map(async file => ({ path: file.path, fileName: fileName(file.path), content: await file.text() })));
     if (read.some(file => isSceneClassFrontmatter(frontmatterOf(file.content) ?? undefined))) return stopped(t('ui.oneDrop.alreadyScenes'));
     const markdown = read.map(file => ({ ...file, frontmatter: frontmatterOf(file.content) }));
+    const unreadable = read.filter(file => hasUnreadableProperties(file.content)).map(file => file.fileName);
+    if (unreadable.length > 0) leftOut.push(t('ui.oneDrop.propertiesUnreadable', { names: nameList(unreadable) }));
+    const sayNotCarried = (model: ManuscriptModel): void => {
+        const names = propertiesNotCarried(markdown, model);
+        if (names.length > 0) leftOut.push(t('ui.oneDrop.propertiesLeftOut', { names: nameList(names) }));
+    };
     if (flow === 'folder' && nested) {
         const result = await readNestedNotes(markdown, source);
         if (!result) return stopped(t('ui.oneDrop.needsOrder'));
+        sayNotCarried(result.model);
         if (result.leftOut.length > 0) leftOut.push(t('ui.oneDrop.leftOutNested', { names: nameList(result.leftOut) }));
         return { kind: 'read', model: splitAtBreaks(result.model), outlineName: null, warnings: leftOut, fromScrivener: false };
     }
@@ -279,9 +300,9 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
             listNotes: () => Promise.resolve(markdown),
             readToc: () => toc ? toc.text() : Promise.resolve(null),
         }, source.vaultFolder);
-        return result.kind === 'ok'
-            ? { kind: 'read', model: splitAtBreaks(result.model), outlineName: null, warnings: leftOut, fromScrivener: false }
-            : stopped(t('ui.oneDrop.needsOrder'));
+        if (result.kind !== 'ok') return stopped(t('ui.oneDrop.needsOrder'));
+        sayNotCarried(result.model);
+        return { kind: 'read', model: splitAtBreaks(result.model), outlineName: null, warnings: leftOut, fromScrivener: false };
     }
     const result = await ingestScrivenerFolder({
         listSceneFiles: () => Promise.resolve(read),

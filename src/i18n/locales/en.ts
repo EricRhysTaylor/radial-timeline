@@ -6491,6 +6491,8 @@ export const en = {
             needsOrder: 'The scene order is not clear. Number the file names, such as “01 Arrival”, then drop the folder again.',
             chooseAgain: 'Choose the folder again to read your new export.',
             leftOut: 'Left out: {{names}}. Only the text and Markdown files in this folder were read.',
+            propertiesUnreadable: 'The properties of these notes can’t be read, so they are left out: {{names}}. The text comes along.',
+            propertiesLeftOut: 'These properties are left out: {{names}}. Your own notes keep them.',
             leftOutNested: 'Left out: {{names}}. In a folder with subfolders, a note is read when its name starts with a number or TOC.md lists it.',
             notInVault: 'It is no longer in the vault.',
             undo: 'Undo',

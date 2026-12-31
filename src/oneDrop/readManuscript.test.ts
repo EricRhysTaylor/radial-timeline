@@ -150,6 +150,18 @@ describe('reading a dropped manuscript', () => {
         expect(read.fromScrivener).toBe(false);
     });
 
+    it('names the notes whose properties can’t be read, and keeps their text', async () => {
+        const read = await scenesOf({ 'Notes/1 One.md': '---\nMood: calm: or not\n---\nShe left.', 'Notes/2 Two.md': '---\nMood: calm\n---\nHe stayed.', 'Notes/3 Three.md': '---\n---\nThey met.' });
+        expect(flattenScenes(read.model).map(scene => scene.rawText)).toEqual(['She left.', 'He stayed.', 'They met.']);
+        expect(read.warnings).toEqual([expect.stringMatching(/properties.*1 One\.md\./)]);
+    });
+
+    it('names the properties it can’t bring along', async () => {
+        const read = await scenesOf({ 'Notes/1 One.md': '---\nSynopsis: She goes\nMood: calm\ntags: [sea, storm]\nStatus: Draft\nPlace:\n---\nShe left.', 'Notes/2 Two.md': 'He stayed.' });
+        expect(read.model.customFields).toEqual(['Mood']);
+        expect(read.warnings).toEqual([expect.stringContaining('tags, Status')]);
+    });
+
     it('names a Word file it leaves out of a folder of text files', async () => {
         const read = await scenesOf({ 'Book/Opening.docx': 'x', 'Book/1 One.txt': 'a', 'Book/2 Two.txt': 'b' });
         expect(read.warnings).toEqual([expect.stringContaining('Opening.docx')]);

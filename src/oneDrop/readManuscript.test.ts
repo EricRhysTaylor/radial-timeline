@@ -2,7 +2,8 @@
 import { strToU8, zipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { flattenScenes } from '../onboarding/adapters/manuscriptModel';
-import { computerManuscript, readManuscript, titleFromSource } from './readManuscript';
+import { TFile, TFolder, type App } from 'obsidian';
+import { computerManuscript, readManuscript, titleFromSource, vaultChoice } from './readManuscript';
 
 const drop = (files: Record<string, string | Uint8Array<ArrayBuffer>>, project = false) =>
     computerManuscript(Object.entries(files).map(([path, content]) => ({ path, file: new File([content], path.slice(path.lastIndexOf('/') + 1)) })), project);
@@ -55,12 +56,67 @@ describe('reading a dropped manuscript', () => {
         expect((await scenesOf({ 'Notes/1 One.md': 'a\n\n***\n\nb', 'Notes/2 Two.md': 'c' })).titles).toEqual(['One — Scene 1', 'One — Scene 2', 'Two']);
     });
 
-    it('takes the outline of the export, never one from a snapshot or an unrelated list', async () => {
-        const read = await scenesOf({
-            'Draft/One Snapshots/Outline.csv': 'Title,Synopsis\nOne,Old\nTwo,Old', 'Draft/A list.csv': 'Title,Synopsis\nOne,Unrelated\nTwo,Unrelated',
-            'Draft/1 One.txt': 'a', 'Draft/2 Two.txt': 'b', 'Outline.csv': 'Title,Synopsis\nOne,New\nTwo,New',
-        });
-        expect(flattenScenes(read.model).map(scene => scene.knownSynopsis)).toEqual(['New', 'New']);
+    it('takes the outline of the export, never one from a snapshot or from beside it', async () => {
+        const outline = (synopsis: string, titles = ['One', 'Two']) => ['Title,Synopsis', ...titles.map(title => `${title},${synopsis}`)].join('\n');
+        const files = { 'Draft/1 One.txt': 'a', 'Draft/2 Two.txt': 'b', 'Draft/One Snapshots/Outline.csv': outline('Snapshot') };
+        const synopses = async (csvs: Record<string, string>) => flattenScenes((await scenesOf({ ...files, ...csvs })).model).map(scene => scene.knownSynopsis);
+        expect(await synopses({ 'Draft/A list.csv': outline('Unrelated'), 'Draft/Outline.csv': outline('New'), 'Draft old.csv': outline('Old') })).toEqual(['New', 'New']);
+        expect(await synopses({ 'Outline.csv': outline('New') })).toEqual(['New', 'New']);
+        expect(await synopses({ 'Draft/A list.csv': outline('Unrelated'), 'Outline.csv': outline('New') })).toEqual(['New', 'New']);
+        expect(await synopses({ 'Outline.csv': outline('New'), 'Draft/TOC.md': '- One', 'Draft/3 Placeholder.txt': ' \n' })).toEqual(['New', 'New']);
+        expect(await synopses({ 'Outline.csv': outline('Another book', ['One', 'Three']) })).toEqual([null, null]);
+    });
+
+    it('keeps both halves of a split note in the act its folder names', async () => {
+        const read = await scenesOf({ 'Book/ACT 1/1 One.md': 'a', 'Book/ACT 2/2 Two.md': 'b\n\n***\n\nc', 'Book/ACT 3/3 Three.md': 'd' });
+        expect(flattenScenes(read.model).map(scene => [scene.title, scene.sourceAct])).toEqual([['One', 1], ['Two — Scene 1', 2], ['Two — Scene 2', 2], ['Three', 3]]);
+    });
+
+    it('keeps a note that has properties and no text yet', async () => {
+        const read = await scenesOf({ 'Notes/1 One.md': '---\nSynopsis: To write\nMood: calm\n---\n', 'Notes/Part Two/2 Two.md': 'b' });
+        expect(flattenScenes(read.model).map(scene => [scene.title, scene.knownSynopsis, scene.knownMetadata])).toEqual([['One', 'To write', { Mood: 'calm' }], ['Two', null, {}]]);
+    });
+
+    it('reads the notes TOC.md puts in order, and names the ones in subfolders it leaves out', async () => {
+        const read = await scenesOf({ 'Book/Start.md': 'a', 'Book/Finale.md': 'b', 'Book/TOC.md': '- Start\n- Finale', 'Book/Extras/Background.md': 'c' });
+        expect(read.titles).toEqual(['Start', 'Finale']);
+        expect(read.warnings).toEqual([expect.stringContaining('Background.md')]);
+        expect((await scenesOf({ 'Book/1 One.md': 'a', 'Book/2 Two.md': 'b', 'Book/Extras/Background.md': 'c' })).titles).toEqual(['One', 'Two']);
+    });
+
+    it('reads a numbered book past an empty note, and names one that has only properties', async () => {
+        const book = { 'Book/1 One.md': 'a', 'Book/Part Two/2 Two.md': 'b' };
+        expect(await scenesOf({ ...book, 'Book/Untitled.md': ' \n' })).toMatchObject({ titles: ['One', 'Two'], warnings: [] });
+        const read = await scenesOf({ ...book, 'Book/Ideas.md': '---\nMood: calm\n---\n' });
+        expect(read.titles).toEqual(['One', 'Two']);
+        expect(read.warnings).toEqual([expect.stringContaining('Ideas.md')]);
+    });
+
+    it('follows TOC.md into a subfolder, and stops when it lists a note there that can’t be placed', async () => {
+        const files = { 'Book/Start.md': 'a', 'Book/Finale.md': 'b', 'Book/ACT 2/Middle.md': 'c' };
+        const read = await scenesOf({ ...files, 'Book/TOC.md': '- [[Start]]\n- [[Middle]]\n- [[Finale]]' });
+        expect(flattenScenes(read.model).map(scene => [scene.title, scene.sourceAct])).toEqual([['Start', undefined], ['Middle', 2], ['Finale', undefined]]);
+        expect((await reasonFor({ ...files, 'Book/TOC.md': '- [[Start]]\n- [[ACT 2/Middle]]\n- [[Finale]]' })).message).toMatch(/order is not clear/);
+    });
+
+    it('stops rather than leave out numbered notes in subfolders', async () => {
+        expect((await reasonFor({ 'Book/1 Opening.md': 'a', 'Book/Part A/1 One.md': 'b', 'Book/Part B/1 Two.md': 'c', 'Book/TOC.md': '- Opening' })).message).toMatch(/order is not clear/);
+        expect((await reasonFor({ 'Book/1 Opening.md': 'a', 'Book/Part A/1 One.md': 'b', 'Book/Part B/1 Two.md': 'c' })).message).toMatch(/order is not clear/);
+    });
+
+    it('finds a vault folder that was replaced by a new one of the same name', async () => {
+        const folder = (names: string[]): TFolder => {
+            const made = Object.assign(Object.create(TFolder.prototype) as TFolder, { name: 'Draft', path: 'Draft', parent: null });
+            made.children = names.map(name => Object.assign(Object.create(TFile.prototype) as TFile, { name, path: `Draft/${name}`, extension: 'txt', parent: made }));
+            return made;
+        };
+        let now: TFolder | null = folder(['1 One.txt']);
+        const app = { vault: { getAbstractFileByPath: () => now, cachedRead: () => Promise.resolve('text') } } as unknown as App; // SAFE: the loader uses these two calls alone
+        const choice = vaultChoice(app, now);
+        now = folder(['1 One.txt', '2 Two.txt']);
+        expect((await choice.load()).files.map(file => file.path)).toEqual(['Draft/1 One.txt', 'Draft/2 Two.txt']);
+        now = null;
+        await expect(choice.load()).rejects.toThrow(/no longer in the vault/);
     });
 
     it('keeps each note’s own properties, also with notes in subfolders', async () => {

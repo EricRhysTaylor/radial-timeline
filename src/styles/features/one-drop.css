@@ -1,0 +1,479 @@
+/*
+ * One drop: the import as a tab (src/oneDrop). The book's timeline on the left,
+ * what the author can change on the right, a bar above and below. Flat, in the
+ * theme's own surfaces. The wheel is the timeline's own drawing.
+ */
+
+.ert-ui.ert-one-drop {
+  container: one-drop / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  font-size: var(--font-ui-small);
+  color: var(--text-normal);
+}
+
+.ert-one-drop__bar,
+.ert-one-drop__foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-sm);
+  padding: var(--ert-gap-sm) var(--ert-gap-lg);
+}
+
+.ert-one-drop__bar { border-bottom: 1px solid var(--background-modifier-border); }
+
+.ert-one-drop__foot {
+  flex-wrap: wrap;
+  border-top: 1px solid var(--background-modifier-border);
+}
+
+/* Obsidian's status bar floats over the bottom right corner, where the buttons are. */
+body:not(.is-mobile) .ert-one-drop__foot { padding-bottom: calc(var(--ert-gap-lg) + var(--ert-gap-xl)); }
+
+/* The tab and this view's own bar both name it already. On an iPad Obsidian's header also opens the sidebars. */
+body:not(.is-mobile) .workspace-leaf-content[data-type="radial-timeline-one-drop"] > .view-header { display: none; }
+
+.ert-one-drop__title {
+  font-size: var(--font-ui-medium);
+  font-weight: var(--font-semibold);
+}
+
+.ert-one-drop__history {
+  flex: 1;
+  display: flex;
+  gap: var(--ert-gap-2xs);
+}
+
+.ert-one-drop__icon-button:disabled { opacity: 0.35; }
+
+.ert-one-drop__tag {
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-smaller);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.ert-one-drop__spacer { flex: 1; }
+
+.ert-one-drop__where {
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-tight);
+  margin-right: var(--ert-gap-sm);
+  color: var(--text-muted);
+}
+
+.ert-one-drop__where.is-problem { color: var(--ert-alert-warning-color); }
+
+.ert-one-drop__body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr);
+  min-height: 0;
+}
+
+.ert-one-drop__stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ert-gap-sm);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--ert-gap-lg);
+}
+
+.ert-one-drop__wheel {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+
+.ert-one-drop__wheel.is-drop-target .ert-placeholder-ring-band { fill: var(--rt-placeholder-active-fill); }
+.ert-one-drop__wheel.is-drop-target .ert-placeholder-ring-outline { stroke: var(--interactive-accent); }
+
+.ert-one-drop__play { flex: none; }
+
+/* Sizes inside the hub are in the timeline's own units, so it scales with the wheel. */
+.ert-one-drop-hub {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  width: 100%;
+  height: 100%;
+  text-align: center;
+  pointer-events: none;
+}
+
+.ert-one-drop-hub__title {
+  font-size: 34px;
+  line-height: 1.2;
+  font-weight: var(--font-semibold);
+  color: var(--text-normal);
+  overflow-wrap: anywhere;
+}
+
+.ert-one-drop-hub__line {
+  font-size: 24px;
+  line-height: 1.3;
+  color: var(--text-muted);
+}
+
+.ert-one-drop-hub__icon { color: var(--text-muted); }
+
+.ert-one-drop-hub__icon .svg-icon {
+  width: 48px;
+  height: 48px;
+}
+
+.ert-one-drop__panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-lg);
+  min-width: 0;
+  min-height: 0;
+  padding: var(--ert-gap-lg);
+  overflow-y: auto;
+  border-left: 1px solid var(--background-modifier-border);
+}
+
+.ert-one-drop__panel > * { flex: none; }
+
+.ert-one-drop__intro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ert-gap-sm);
+  padding: var(--ert-gap-xl) 0;
+  text-align: center;
+}
+
+.ert-one-drop__intro-icon { color: var(--text-muted); }
+
+.ert-one-drop__intro-icon .svg-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.ert-one-drop__heading {
+  font-size: var(--font-ui-larger);
+  font-weight: var(--font-semibold);
+}
+
+.ert-one-drop__muted { color: var(--text-muted); }
+
+.ert-one-drop__label {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.ert-one-drop__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--ert-gap-sm);
+  margin-top: var(--ert-gap-sm);
+}
+
+.ert-one-drop__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-tight);
+}
+
+.ert-one-drop__section:empty { display: none; }
+
+.ert-one-drop__folder {
+  display: flex;
+  gap: var(--ert-gap-sm);
+}
+
+.ert-one-drop__folder .ert-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.ert-one-drop button.ert-one-drop__found {
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-cozy);
+  width: 100%;
+  height: auto;
+  padding: var(--ert-gap-cozy);
+  text-align: start;
+  white-space: normal;
+  background: transparent;
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: none;
+}
+
+.ert-one-drop button.ert-one-drop__found:hover { background: var(--background-modifier-hover); }
+
+.ert-one-drop__found-icon {
+  flex: none;
+  display: flex;
+  color: var(--text-muted);
+}
+
+.ert-one-drop__found-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.ert-one-drop__bookrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--ert-gap-cozy);
+}
+
+.ert-one-drop__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-xs);
+}
+
+.ert-one-drop__acts,
+.ert-one-drop__sectionhead,
+.ert-one-drop__from {
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-sm);
+}
+
+.ert-one-drop__acts,
+.ert-one-drop__sectionhead { justify-content: space-between; }
+
+.ert-one-drop__acts { flex-wrap: wrap; }
+
+.ert-one-drop__from { min-width: 0; }
+
+.ert-one-drop__from .dropdown {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ert-one-drop__segments {
+  display: flex;
+  gap: var(--ert-gap-2xs);
+}
+
+.ert-one-drop button.ert-one-drop__segment {
+  min-width: 36px;
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.ert-one-drop button.ert-one-drop__segment:hover { background: var(--background-modifier-hover); }
+
+.ert-one-drop button.ert-one-drop__segment[aria-pressed="true"] {
+  border-color: var(--text-muted);
+  color: var(--text-normal);
+  font-weight: var(--font-bold);
+}
+
+.ert-one-drop button.ert-one-drop__segment:disabled { opacity: 0.35; }
+
+.ert-one-drop__subplots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ert-gap-xs) var(--ert-gap-lg);
+}
+
+.ert-one-drop__subplot {
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-tight);
+  min-width: 0;
+}
+
+.ert-one-drop__subplot-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ert-one-drop__count,
+.ert-one-drop__number {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.ert-one-drop__dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ert-one-drop-color);
+}
+
+.ert-one-drop button.ert-one-drop__quiet {
+  align-self: flex-start;
+  gap: var(--ert-gap-xs);
+  padding: 0 var(--ert-gap-xs);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.ert-one-drop button.ert-one-drop__quiet:hover { color: var(--text-normal); }
+
+.ert-one-drop__fold summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+
+.ert-one-drop__fold .ert-onb-map { margin-top: var(--ert-gap-sm); }
+
+.ert-one-drop__act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ert-gap-xs) var(--ert-gap-tight);
+  margin-top: var(--ert-gap-sm);
+  padding: var(--ert-gap-xs) 0;
+  border-bottom: 1px solid var(--background-modifier-border);
+  font-weight: var(--font-semibold);
+}
+
+.ert-one-drop button.ert-one-drop__act {
+  justify-content: flex-start;
+  width: 100%;
+  height: auto;
+  text-align: start;
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.ert-one-drop button.ert-one-drop__act:hover { background: var(--background-modifier-hover); }
+
+.ert-one-drop__act-size {
+  margin-inline-start: auto;
+  font-size: var(--font-ui-smaller);
+  font-weight: var(--font-normal);
+  color: var(--text-muted);
+}
+
+.ert-one-drop__chevron {
+  display: flex;
+  color: var(--text-muted);
+}
+
+.ert-one-drop__act[aria-expanded="true"] .ert-one-drop__chevron { transform: rotate(90deg); }
+
+.ert-one-drop__strip {
+  display: flex;
+  flex-basis: 100%;
+  height: 10px;
+}
+
+/* The gap after a scene is part of its bar, so it narrows with the bar and a long act keeps its colors. */
+.ert-one-drop__bar-scene {
+  flex: var(--ert-one-drop-share) 0 0;
+  min-width: 0;
+  background: linear-gradient(to right, var(--ert-one-drop-color) calc(100% - min(1px, 25%)), transparent 0);
+}
+
+.ert-one-drop__scene { border-radius: var(--radius-s); }
+.ert-one-drop__scene.is-open { background: var(--background-secondary); }
+
+.ert-one-drop button.ert-one-drop__scenerow {
+  display: grid;
+  grid-template-columns: 2.2em minmax(0, 1fr) auto 56px;
+  align-items: center;
+  gap: var(--ert-gap-sm);
+  width: 100%;
+  height: auto;
+  padding: var(--ert-gap-xs) var(--ert-gap-tight);
+  text-align: start;
+  font-weight: var(--font-normal);
+  background: transparent;
+  box-shadow: none;
+}
+
+.ert-one-drop button.ert-one-drop__scenerow:hover { background: var(--background-modifier-hover); }
+
+.ert-one-drop__number { text-align: end; }
+
+.ert-one-drop__scene-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ert-one-drop__scene.is-open .ert-one-drop__scene-title { font-weight: var(--font-semibold); }
+
+.ert-one-drop__dots {
+  display: flex;
+  gap: var(--ert-gap-2xs);
+}
+
+/* The scene's length against the longest scene in the book. */
+.ert-one-drop__length {
+  height: 3px;
+  background: linear-gradient(to right, var(--text-muted) var(--ert-one-drop-length), var(--background-modifier-border) var(--ert-one-drop-length));
+}
+
+.ert-one-drop__editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ert-gap-sm);
+  padding: var(--ert-gap-xs) var(--ert-gap-sm) var(--ert-gap-cozy);
+}
+
+.ert-one-drop__editor .ert-input {
+  width: 100%;
+  resize: vertical;
+}
+
+.ert-one-drop__pills,
+.ert-one-drop__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-tight);
+}
+
+.ert-one-drop button.ert-one-drop__pill {
+  gap: var(--ert-gap-tight);
+  height: auto;
+  padding: var(--ert-gap-xs) var(--ert-gap-cozy);
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.ert-one-drop button.ert-one-drop__pill:hover { background: var(--background-modifier-hover); }
+
+.ert-one-drop button.ert-one-drop__pill[aria-pressed="true"] {
+  border-color: var(--text-muted);
+  color: var(--text-normal);
+}
+
+.ert-one-drop button:focus-visible {
+  outline: 2px solid var(--background-modifier-border-focus);
+  outline-offset: 1px;
+}
+
+/* A narrow tab, or an iPad held upright: the wheel above, the panel below. */
+@container one-drop (max-width: 820px) {
+  .ert-one-drop__body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .ert-one-drop__panel {
+    border-left: 0;
+    border-top: 1px solid var(--background-modifier-border);
+  }
+}

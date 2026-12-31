@@ -85,7 +85,7 @@ export async function ingestMarkdownFolder(
   };
 }
 
-function noteToScene(note: MarkdownNote): ManuscriptScene {
+export function noteToScene(note: MarkdownNote): ManuscriptScene {
   return {
     title: titleFromFileName(note.fileName),
     rawText: stripFrontmatter(note.content).trim(),
@@ -145,7 +145,7 @@ function nonCanonicalStrings(frontmatter: Record<string, unknown> | null): Recor
   return out;
 }
 
-function collectCustomFields(scenes: ManuscriptScene[]): string[] {
+export function collectCustomFields(scenes: ManuscriptScene[]): string[] {
   const fields = new Set<string>();
   for (const scene of scenes) {
     for (const key of Object.keys(scene.knownMetadata)) fields.add(key);

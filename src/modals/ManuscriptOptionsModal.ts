@@ -337,10 +337,6 @@ export class ManuscriptOptionsModal extends Modal {
     // Set only when the author changes the switch on a tablet, for this export. Until then the tablet follows the computer's choice.
     private tabletWordCounts?: boolean;
     private wordCountBookId?: string;
-    /** The window opened on a saved folder or single file, so the switch did not start with a book's choice. */
-    private openedOnFile = false;
-    /** In that window, the choice each book had when the author left it. */
-    private leftWordCounts = new Map<string, boolean>();
     /** The book's own word count choice, set aside while a preset is used for a folder or single file. */
     private bookWordCounts?: { computer: boolean; tablet?: boolean };
     private savedChoicesLoading = false;
@@ -370,8 +366,7 @@ export class ManuscriptOptionsModal extends Modal {
 
     /**
      * Back from a folder or single file, the same book has its own choice again.
-     * Another book brings its own saved choice on a tablet, and on the computer when the window opened
-     * on a folder or single file. A switch the author turned off on a tablet stays off.
+     * On a tablet, another book brings its own saved choice. A switch the author turned off stays off.
      */
     private followBookWordCounts(): void {
         const book = this.getSourceBook();
@@ -385,17 +380,15 @@ export class ManuscriptOptionsModal extends Modal {
             this.syncWordCountsToggle();
             return;
         }
-        if (this.wordCountBookId) this.leftWordCounts.set(this.wordCountBookId, setAside?.computer ?? this.updateWordCounts); // SAFE: nothing set aside means the switch still shows the book's choice
         this.wordCountBookId = book.id;
-        if (this.desktop && !this.openedOnFile) return;
+        if (this.desktop) return;
         const preferences = this.getActiveBookPublishingPreferences();
         const presets = this.getTemplateList();
         const lastUsedId = preferences ? preferences.lastUsedExportProfileId : this.plugin.settings.lastUsedExportProfileId;
         const saved = presets.find(item => item.id === lastUsedId)
             ?? preferences?.lastUsedExportProfileSnapshot
             ?? presets.find(item => item.id === preferences?.defaultExportProfileId);
-        const left = this.desktop ? this.leftWordCounts.get(book.id) : undefined;
-        this.updateWordCounts = left ?? (saved ? !!saved.updateWordCounts : true); // SAFE: a book not opened yet in this window has its saved choice
+        this.updateWordCounts = saved ? !!saved.updateWordCounts : true;
         if (this.tabletWordCounts) this.tabletWordCounts = undefined;
         this.syncWordCountsToggle();
     }
@@ -2537,7 +2530,6 @@ export class ManuscriptOptionsModal extends Modal {
      */
     private async restoreLastUsedTemplate(): Promise<void> {
         this.wordCountBookId = this.getSourceBook()?.id;
-        this.openedOnFile = !this.wordCountBookId;
         const activePreferences = this.getActiveBookPublishingPreferences();
         const snapshot = activePreferences?.lastUsedExportProfileSnapshot;
         const lastUsedPurpose = getExportPurposeForPresetId(this.lastUsedPresetId);

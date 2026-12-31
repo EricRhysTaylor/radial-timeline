@@ -100,7 +100,7 @@ import { TimetableService } from './timetable/TimetableService';
 import { markTimetableRows, refreshTimetableViews } from './timetable/timetableRegistry';
 import { bindToAllDocuments, getOpenDocuments, listenOn } from './utils/documents';
 import { SUBPLOT_COLORS_CHANGED_EVENT } from './renderer/utils/subplotColors';
-import { syncBookSetups } from './utils/bookSetup';
+import { syncBookSetups, withBookSetups } from './utils/bookSetup';
 import { normalizeCanvasSubplotMemory } from './timetable/canvasSubplotMemory';
 import { DEFAULT_BOOK_TITLE, createBookId, deriveBookTitleFromSourcePath, getActiveBook, getSagaBooks, getTimelineScope, isSagaScopeAvailable, migrateVaultNarrationDefault, normalizeBookProfile, recordBookNarrations, shouldSeedBookProfileFromLegacySettings } from './utils/books';
 import { adaptPandocLayoutsToPublishingModel } from './utils/publishingModel';
@@ -217,6 +217,9 @@ const FINISHED_DEPRECATION_KEYS = [
     '_isResuming',
     '_resumingMode'
 ] as const;
+
+/** A settings file's text with each book's acts and ring colors worked out, as loading does. */
+const withSetupsAsText = (json: string): string => persistedJson(withBookSetups(JSON.parse(json) as Record<string, unknown>)); // SAFE: persistedJson wrote this text from a settings object
 
 export default class RadialTimelinePlugin extends Plugin {
     settings: RadialTimelineSettings;
@@ -1201,7 +1204,7 @@ export default class RadialTimelinePlugin extends Plugin {
         if (read.kind === 'loaded') this.lastPersistedJson = persistedJson(read.data);
         if (!fromSync && this.lastPersistedJson !== null) {
             this.settingsFileHistory.holds(this.lastPersistedJson);
-            this.settingsSettled = this.lastPersistedJson;
+            this.settingsSettled = withSetupsAsText(this.lastPersistedJson);
         }
         if (read.kind === 'unreadable') {
             // Blocked state: run on defaults so the UI is usable, but never
@@ -1419,7 +1422,9 @@ export default class RadialTimelinePlugin extends Plugin {
         }
 
         // Each book's acts and ring colors. The first time, every book takes the ones they shared.
-        const bookSetupsFilled = syncBookSetups(this.settings, this.settings.activeBookId);
+        // A book without its own came from an older version, which showed it with the shared ones. This alone saves
+        // nothing: every load works out the same, and a save made only for it could write over another computer's change.
+        syncBookSetups(this.settings, undefined);
         this.bookSetupsFrom = this.settings.activeBookId;
 
         let timelineScopeMigrated = false;
@@ -1670,7 +1675,7 @@ export default class RadialTimelinePlugin extends Plugin {
         if (!fromSync) this.rememberAsLoaded(this.lastPersistedJson);
         // After what was loaded is remembered: its record is a change made here, so a merge with a file Sync brings keeps it.
         const largeTextNoticeShown = !fromSync && await this.settleLargeTextNotice(loadedSettings);
-        if (!fromSync && (sceneTemplatesMigrated || freshInstallSeeded || gossamerRunFilterMigrated || aiSettingsMigrated || exportFolderMigrated || legacyKeysStripped || backdropTemplateMigrated || beatTemplateMigrated || pandocLayoutsMigrated || bundledPandocLayoutsRegistered || publishingModelMigrated || pandocLayoutReferenceMigrated || booksMigrated || canvasSubplotMemoryMigrated || bookSetupsFilled || timelineScopeMigrated || planetarySelectionMigrated || modeMigrated || stageTargetsMigrated || narrationDefaultsMigrated || contentLoggingReset || timeZoneTemplateAdded || deskLampsKeptOff || largeTextNoticeShown)) {
+        if (!fromSync && (sceneTemplatesMigrated || freshInstallSeeded || gossamerRunFilterMigrated || aiSettingsMigrated || exportFolderMigrated || legacyKeysStripped || backdropTemplateMigrated || beatTemplateMigrated || pandocLayoutsMigrated || bundledPandocLayoutsRegistered || publishingModelMigrated || pandocLayoutReferenceMigrated || booksMigrated || canvasSubplotMemoryMigrated || timelineScopeMigrated || planetarySelectionMigrated || modeMigrated || stageTargetsMigrated || narrationDefaultsMigrated || contentLoggingReset || timeZoneTemplateAdded || deskLampsKeptOff || largeTextNoticeShown)) {
             await this.saveSettings();
         }
     }
@@ -2088,7 +2093,7 @@ export default class RadialTimelinePlugin extends Plugin {
             // settings from before the day's first change. One changed while the copy is written needs a new copy.
             for (let copied: string | null = null; ;) {
                 const own = this.settingsChangedHere();
-                arriving = putBack ? restoreLiveFile(plainCopy(read.data), own) : mergeSettings(base, own, plainCopy(read.data));
+                arriving = putBack ? withBookSetups(restoreLiveFile(plainCopy(read.data), own)) : mergeSettings(base, own, plainCopy(read.data));
                 noticeable = changesAuthorSettings(persistedJson(own), arriving);
                 settled = !putBack && this.settingsSettled !== null && sameHeld(this.settingsSettled, own);
                 if (!noticeable || ownPersisted === null || (copied !== null && !changesAuthorSettings(copied, own))) break;
@@ -2098,7 +2103,7 @@ export default class RadialTimelinePlugin extends Plugin {
         }
         // A session kept here counts too: nothing else may save it before Obsidian closes.
         const keptOwn = source === 'another-computer'
-            && (putBack || changesAuthorSettings(arrivedJson, arriving) || !sameRunningSession(plainCopy(JSON.parse(arrivedJson)), arriving)
+            && (putBack || changesAuthorSettings(persistedJson(withBookSetups(plainCopy(read.data))), arriving) || !sameRunningSession(plainCopy(JSON.parse(arrivedJson)), arriving)
                 || this.settingsFileHistory.lacksOlderSave(plainCopy(JSON.parse(arrivedJson)), arriving, this.settingsComputer()));
         const liveBefore = JSON.stringify(live);
         const stored = persistedJson(arriving);
@@ -2171,15 +2176,16 @@ export default class RadialTimelinePlugin extends Plugin {
     }
 
     async saveSettings(): Promise<void> {
+        // A book added since the last save starts from the book that was active then. Before a wait for an arriving
+        // file: that file is merged with these settings.
+        syncBookSetups(this.settings, this.bookSetupsFrom);
+        this.bookSetupsFrom = this.settings.activeBookId;
         if (this.settingsReloading || this.saveTakingInFile) {
             this.saveDeferredByReload = true;
             return;
         }
         this.mergeSaves = 0;
         syncMainPlotName(this.settings);
-        // A book added since the last save starts from the book that was active then.
-        syncBookSetups(this.settings, this.bookSetupsFrom);
-        this.bookSetupsFrom = this.settings.activeBookId;
         // Redraw the Scene time strips only when a setting they draw from changed, not on every writing-session save.
         const sceneTimeKey = sceneTimeSettingsKey(this.settings);
         if (sceneTimeKey !== this.sceneTimeSettingsDrawn) {
@@ -2458,7 +2464,7 @@ export default class RadialTimelinePlugin extends Plugin {
 
     /** `stored` is the file, or the settings, that memory was just loaded from. */
     private rememberAsLoaded(stored: string | null): void {
-        this.settingsAsLoaded = stored === null ? null : { loaded: persistedJson(this.settingsForFile()), stored };
+        this.settingsAsLoaded = stored === null ? null : { loaded: persistedJson(this.settingsForFile()), stored: withSetupsAsText(stored) };
     }
 
     /** This computer's settings for a merge: what loading tidied counts as unchanged. */

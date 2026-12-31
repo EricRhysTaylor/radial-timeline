@@ -36,6 +36,7 @@ const two = (): BookSetupSettings => {
 };
 /** The settings file, as saved. */
 const saved = (settings: BookSetupSettings) => JSON.parse(JSON.stringify(settings)) as Record<string, unknown>;
+const plain = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const booksIn = (settings: BookSetupSettings) => (settings.bookSetups as BookSetupsRecord).books;
 
 describe('updating a vault whose books shared their acts and colors', () => {
@@ -242,6 +243,63 @@ describe('two computers, before and after the update', () => {
         changeBookSetup(merged, 'a', { actCount: 3 });
         expect(syncBookSetups(merged, 'a')).toBe(false);
         expect(getConfiguredActCount(merged, 'a')).toBe(3);
+    });
+
+    it('keeps a later choice for a book when the older computer’s change comes back after its update', () => {
+        // The older computer set 5 acts, and its file still says 3 for each book.
+        const older = saved({ ...updated({ ...before(), actCount: 3 }), actCount: 5 });
+        const here = updated(plain(older));
+        expect(getConfiguredActCount(here, 'a')).toBe(5);
+        changeBookSetup(here, 'a', { actCount: 6 });
+        const there = updated(plain(older));
+        for (const merged of [meet(older, here, there), meet(older, there, here)]) {
+            expect(getConfiguredActCount(merged, 'a')).toBe(6);
+            expect(getConfiguredActCount(merged, 'b')).toBe(5);
+        }
+    });
+
+    it('shows a book added in the older version with the acts and colors it had there', () => {
+        const here = two();
+        here.activeBookId = 'b';
+        const older = { ...saved(two()), actCount: 6, books: [book('a'), book('b'), book('c')] };
+        const merged = meet(saved(two()), here, older);
+        expect(bookSetup(merged, 'c')).toMatchObject({ actCount: 6, subplotColors: colors('#112233') });
+        // Also when Obsidian starts with that file.
+        const opened = plain(older) as BookSetupSettings;
+        syncBookSetups(opened, undefined);
+        expect(bookSetup(opened, 'c')).toEqual(bookSetup(merged, 'c'));
+        expect(getConfiguredActCount(opened, 'b')).toBe(5);
+    });
+
+    it('takes one ring’s color from the older version and keeps the book’s own rings', () => {
+        const here = updated();
+        changeBookSetup(here, 'a', { subplotColors: colors('#445566') });
+        const palette = [...here.subplotColors!];
+        palette[1] = '#abcdef';
+        const merged = meet(saved(here), here, { ...saved(here), subplotColors: palette });
+        expect(bookSetup(merged, 'a').subplotColors.slice(0, 3)).toEqual(['#445566', '#abcdef', palette[2]]);
+        expect(bookSetup(merged, 'b').subplotColors).toEqual(palette);
+    });
+
+    it('keeps both when each computer changed another ring of one book', () => {
+        const [here, there] = [updated(), updated()];
+        const ring = (settings: BookSetupSettings, i: number, color: string) => bookSetup(settings, 'a').subplotColors.map((was, at) => at === i ? color : was);
+        changeBookSetup(here, 'a', { subplotColors: ring(here, 2, '#222222') });
+        changeBookSetup(there, 'a', { subplotColors: ring(there, 3, '#333333') });
+        expect(bookSetup(meet(saved(updated()), here, there), 'a').subplotColors.slice(2, 4)).toEqual(['#222222', '#333333']);
+    });
+
+    it('keeps every book’s own when a file from before the update arrives and nothing tells what it grew from', () => {
+        const merged = mergeSettings(null, saved(two()), { ...saved(before()), actCount: 7 }) as BookSetupSettings;
+        expect(getConfiguredActCount(merged, 'a')).toBe(7);
+        expect(getConfiguredActCount(merged, 'b')).toBe(5);
+    });
+
+    it('gives a book added on the updated computer the older one’s change to the shared acts', () => {
+        const here = updated();
+        here.books = [...here.books!, book('c')];
+        syncBookSetups(here, 'a');
+        expect(getConfiguredActCount(meet(saved(updated()), here, { ...saved(updated()), actCount: 8 }), 'c')).toBe(8);
     });
 
     it('takes that change from an older computer that has not seen the update yet', () => {

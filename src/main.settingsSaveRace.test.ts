@@ -32,6 +32,7 @@ import { t } from './i18n';
 import { saveBookSetup } from './settings/sections/BookSetupModal';
 import type { SettingsFileHistory } from './settings/settingsFileHistory';
 import { SETTINGS_SNAPSHOT_FOLDER } from './settings/settingsSnapshots';
+import { bookSetup, changeBookSetup, withBookSetups } from './utils/bookSetup';
 import { getBookIdForPath } from './utils/books';
 
 const DATA = '.obsidian/plugins/radial-timeline/data.json';
@@ -1676,5 +1677,81 @@ describe('an old field that moves to secret storage', () => {
         const copy = await plugin.backUpSettingsNow();
         await plugin.restoreSettingsSnapshot(copy);
         expect(vault.read()[FIELD]).toBe('old-value');
+    });
+});
+
+describe('each book’s own acts, with a laptop on an older version', () => {
+    const acts = (settings: Data) => (settings.books as Array<{ id: string }>).map(({ id }) => bookSetup(settings, id).actCount);
+    /** A vault updated here, with book 1 at 7 acts and book 2 at the shared 3. */
+    async function openUpdated() {
+        const { vault, plugin } = await openVault({ ...twoBooks(), actCount: 3 });
+        changeBookSetup(plugin.settings, 'book-1', { actCount: 7 });
+        await plugin.saveSettings();
+        return { vault, plugin };
+    }
+
+    it('keeps a choice made here after the laptop’s change came in, when the laptop then updates and saves', async () => {
+        const { vault, plugin } = await openVault({ ...twoBooks(), actCount: 3 });
+        plugin.settings.sceneOpenDestination = 'current';
+        await plugin.saveSettings();
+        await vault.syncBrings(data => { data.actCount = 5; });
+        const onLaptop = vault.read();
+        await plugin.onExternalSettingsChange();
+        expect(acts(plugin.settings)).toEqual([5, 5]);
+        // Back to what the file still says the book had.
+        changeBookSetup(plugin.settings, 'book-1', { actCount: 3 });
+        await plugin.saveSettings();
+        await vault.syncBrings(data => { data.books[1].title = 'Renamed'; }, { from: withBookSetups(onLaptop) });
+        await plugin.onExternalSettingsChange();
+
+        expect(acts(plugin.settings)).toEqual([3, 5]);
+        expect(acts(vault.read())).toEqual([3, 5]);
+        expect(titles(vault.read())[1]).toBe('Renamed');
+    });
+
+    it('keeps a choice made here before it is saved, when another file arrives', async () => {
+        const { vault, plugin } = await openUpdated();
+        await vault.syncBrings(data => { data.actCount = 5; });
+        await plugin.onExternalSettingsChange();
+        changeBookSetup(plugin.settings, 'book-2', { actCount: 3 });
+        await vault.syncBrings(data => { data.books[0].title = 'Renamed'; });
+        await plugin.onExternalSettingsChange();
+        expect(acts(plugin.settings)).toEqual([7, 3]);
+    });
+
+    it('shows a book added on the laptop with the acts it had there, now and after a restart', async () => {
+        const { vault, plugin } = await openUpdated();
+        await vault.syncBrings(data => { data.actCount = 5; data.books.push({ id: 'book-3', title: 'Third', sourceFolder: 'Third' }); });
+        await plugin.onExternalSettingsChange();
+        expect(acts(plugin.settings)).toEqual([7, 5, 5]);
+
+        const restarted = makePlugin(vault);
+        await restarted.loadSettings();
+        expect(acts(restarted.settings)).toEqual([7, 5, 5]);
+    });
+
+    it('starts a book added while a file arrives from the book that was open', async () => {
+        const { vault, plugin } = await openUpdated();
+        await vault.syncBrings(data => { data.books[1].title = 'Renamed'; });
+        const taken = plugin.onExternalSettingsChange();
+        plugin.settings.books.push({ id: 'book-3', title: 'Third', sourceFolder: 'Third' });
+        plugin.settings.activeBookId = 'book-3';
+        const saved = plugin.saveSettings();
+        await taken;
+        await saved;
+        expect(acts(plugin.settings)).toEqual([7, 3, 7]);
+        expect(titles(vault.read())).toEqual(['First', 'Renamed', 'Third']);
+    });
+
+    it('does not write the file only to give each book its own', async () => {
+        const { vault } = await openUpdated();
+        await makePlugin(vault).loadSettings(); // The one-time changes of a second launch.
+        const { bookSetups: _own, ...before } = vault.read();
+        vault.files.set(DATA, JSON.stringify({ ...before, actCount: 5 }, null, 2));
+        const file = vault.files.get(DATA);
+        const plugin = makePlugin(vault);
+        await plugin.loadSettings();
+        expect(acts(plugin.settings)).toEqual([5, 5]);
+        expect(vault.files.get(DATA)).toBe(file);
     });
 });

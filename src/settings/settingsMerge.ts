@@ -13,6 +13,7 @@
  * - a list whose items have ids (books, worlds, saved beat systems, writing
  *   sessions) is merged item by item, and so are the lists in SETS;
  * - an item changed on one side and removed on the other stays, a book with its acts and ring colors;
+ * - each book's acts and ring colors are merged part by part and ring by ring (mergeBookSetups);
  * - of the running writing session, the copy with the latest activity stands (mergeRunningSession);
  * - the same setting changed on both sides takes the arriving value. The
  *   caller keeps a copy of this computer's settings and tells the author
@@ -20,7 +21,8 @@
  */
 
 import { LOCAL_KEY_SERVER_FIELD, localKeyOf } from '../ai/settings/migrateAiSettings';
-import { keepSetupsOfKeptBooks, withBookSetups } from '../utils/bookSetup';
+import type { BookSetup } from '../types/settings';
+import { setupsIn, setupsRecord, withSharedChanges, type FileSetups } from '../utils/bookSetup';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { canonicalJson } from './externalSettingsChange';
 
@@ -189,6 +191,53 @@ function oneBookPerFolder(books: unknown, ours: unknown, theirs: unknown): unkno
     }
 }
 
+/**
+ * Each book's acts and ring colors (utils/bookSetup.ts). An older version changes only the shared ones, and leaves
+ * the books' own as it found them. So what each file says about its books is worked out first, the earlier files too:
+ * a change carried over from the shared ones is then never taken for the author's choice for a book.
+ *
+ * Where the author chose something for a book on this computer while the arriving file only has the shared value, the
+ * choice stands. Anything else changed on both sides takes the arriving value, as everywhere.
+ */
+function mergeBookSetups(grewFrom: GrewFrom | null, ours: SettingsRecord, theirs: SettingsRecord, merged: SettingsRecord): SettingsRecord {
+    if (ours.bookSetups === undefined && theirs.bookSetups === undefined) return merged;
+    const [here, there, both] = [setupsIn(ours), setupsIn(theirs), setupsIn(merged)];
+    // A newer Radial Timeline's record stays as it is.
+    if (!here || !there || !both) return merged;
+    const was = grewFrom && part(grewFrom, setupsIn);
+    const mergeOne = <T extends string | number>(pick: (setup: BookSetup) => T | undefined, before: Before<BookSetup | undefined>, own: BookSetup, arriving: BookSetup): T | undefined => {
+        const old = part(before, setup => setup && pick(setup));
+        const chosenHere = !!was && pick(own) !== old.here && pick(own) !== pick(here.shared);
+        if (chosenHere && pick(arriving) === pick(there.shared)) return pick(own);
+        return mergeValue(old, pick(own), pick(arriving)) as T | undefined; // SAFE: one of the two
+    };
+    const mergeSetup = (before: Before<BookSetup | undefined>, own: BookSetup, arriving: BookSetup): BookSetup => ({
+        actCount: mergeOne(setup => setup.actCount, before, own, arriving) ?? arriving.actCount,
+        actLabelsRaw: mergeOne(setup => setup.actLabelsRaw, before, own, arriving) ?? arriving.actLabelsRaw,
+        subplotColors: Array.from({ length: Math.max(own.subplotColors.length, arriving.subplotColors.length) }, (_, i) => mergeOne(setup => setup.subplotColors[i], before, own, arriving))
+            .filter(color => color !== undefined),
+    });
+    const beforeOf = (pick: (file: FileSetups) => BookSetup | undefined): Before<BookSetup | undefined> =>
+        was ? part(was, file => file ? pick(file) : undefined) : { here: undefined, there: undefined, thereToo: undefined };
+    const shared = { ...both.shared, subplotColors: mergeSetup(beforeOf(file => file.shared), here.shared, there.shared).subplotColors };
+    // From before the update, and nothing tells what it grew from: it says nothing about a book that has its own here.
+    if (!was && theirs.bookSetups === undefined) for (const id of here.books.keys()) there.books.delete(id);
+    const books = [...both.books].map(([id, setup]) => {
+        const [own, arriving] = [here.books.get(id), there.books.get(id)];
+        if (own && arriving) return [id, mergeSetup(beforeOf(file => file.books.get(id)), own, arriving)] as const;
+        // Removed on one side and changed on the other: as it was there.
+        if (was?.here?.books.has(id)) return [id, own ?? arriving ?? setup] as const;
+        // New on one side: the other changed the shared setup without knowing this book.
+        return [id, own ? withSharedChanges(own, here.shared, shared) : arriving ? withSharedChanges(arriving, there.shared, shared) : setup] as const;
+    });
+    const { bookSetups: _merged, ...rest } = merged;
+    return {
+        ...rest,
+        ...(Array.isArray(ours.subplotColors) && Array.isArray(theirs.subplotColors) ? { subplotColors: [...shared.subplotColors] } : {}),
+        ...(books.length ? { bookSetups: setupsRecord(books, shared) } : {}),
+    };
+}
+
 const valueAt = (settings: SettingsRecord, path: string): unknown =>
     path.split('.').reduce<unknown>((value, key) => isRecord(value) ? own(value, key) : undefined, settings);
 
@@ -264,14 +313,10 @@ export function asStored(loaded: unknown, current: unknown, stored: unknown): un
  * (settingsFileHistory.ts); null when it isn't known, and then every arriving value wins.
  */
 export function mergeSettings(grewFrom: GrewFrom | null, ours: SettingsRecord, theirs: SettingsRecord): SettingsRecord {
-    let before = grewFrom ?? { here: {}, there: {}, thereToo: {} };
-    // Files from before and after books had their own acts and ring colors are compared book by book.
-    if (ours.bookSetups !== undefined || theirs.bookSetups !== undefined) {
-        [before, ours, theirs] = [part(before, withBookSetups), withBookSetups(ours), withBookSetups(theirs)];
-    }
+    const before = grewFrom ?? { here: {}, there: {}, thereToo: {} };
     let merged = mergeRecords(before, ours, theirs);
     if (merged.books !== undefined) merged.books = oneBookPerFolder(merged.books, ours.books, theirs.books);
-    merged = keepSetupsOfKeptBooks(merged, [ours, theirs, before.here]);
+    merged = mergeBookSetups(grewFrom, ours, theirs, merged);
     for (const together of KEPT_TOGETHER) {
         if (together.every(path => valueAt(theirs, path) === undefined)) continue;
         const changed = (was: SettingsRecord, is: SettingsRecord) => together.some(path => !same(valueAt(was, path), valueAt(is, path)));

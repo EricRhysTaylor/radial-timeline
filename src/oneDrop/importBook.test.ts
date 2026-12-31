@@ -27,7 +27,7 @@ function world(files: Record<string, string> = {}) {
     const disk = new Map(Object.entries(files));
     const folders = new Set(Object.keys(files).map(path => path.slice(0, path.lastIndexOf('/'))));
     const state = {
-        saved: new Map<string, string>(), made: new Set<string>(), shown: [] as BookProfile[], file: [] as BookProfile[] | null, typed: new Map<string, string>(),
+        saved: new Map<string, string>(), shown: [] as BookProfile[], file: [] as BookProfile[] | null, typed: new Map<string, string>(),
         held: false, closed: false, shownActs: 3, trash: [] as string[], registering: false, offline: new Set<string>(), writes: 0, stopAt: 0, cut: false, before: () => {},
     };
     const write = (): void => { state.writes++; if (state.writes === state.stopAt) throw new Error('disk full'); };
@@ -54,7 +54,6 @@ function world(files: Record<string, string> = {}) {
                 disk.delete(path);
                 state.trash.push(path);
             }),
-            trashEmptyFolder: step((path: string) => { if (inside(path).length === 0) folders.delete(path); }),
             notesElsewhere: step((folder: string, ids: ReadonlySet<string>) => {
                 const outside = [...disk].filter(([path]) => !isPathInFolderScope(path, folder));
                 const unread = outside.map(([path]) => path).filter(path => state.offline.has(path));
@@ -66,9 +65,7 @@ function world(files: Record<string, string> = {}) {
             has: step((bookId: string) => state.saved.has(bookId)),
             read: step((bookId: string) => { const text = state.saved.get(bookId); if (text === undefined) throw new Error('gone'); return text; }),
             write: step((bookId: string, text: string) => { write(); state.saved.set(bookId, text); }),
-            remove: step((bookId: string) => { state.saved.delete(bookId); state.made.delete(bookId); }),
-            noteFolderMade: step((bookId: string) => { state.made.add(bookId); }),
-            wasFolderMade: step((bookId: string) => state.made.has(bookId)),
+            remove: step((bookId: string) => { state.saved.delete(bookId); }),
         },
         computer: 'desk',
         books: () => state.shown,
@@ -172,20 +169,24 @@ describe('importing a book', () => {
         const saved = await unfinishedImport(finished.deps);
         if (!saved) throw new Error('nothing to finish');
         expect(await countWritten(finished.deps, saved)).toBe(stopAt - 3);
+        // Before the first note, its folder can't be told from an empty one of the author's.
+        if (stopAt === 3) {
+            expect(await finishImport(finished.deps, saved)).toMatchObject({ kind: 'stopped', message: expect.stringContaining(FOLDER) });
+            finished.folders.delete(FOLDER);
+        }
         expect((await finishImport(finished.deps, saved)).kind).toBe('done');
         expect([...finished.disk].filter(([path]) => path.startsWith(FOLDER)).sort()).toEqual(whole);
         expect(finished.state).toMatchObject({ file: [{ id: book.bookId }], saved: new Map() });
 
         const undone = await stoppedWorld();
-        expect(await undoImport(undone.deps, book)).toEqual({ kept: [] });
+        expect(await undoImport(undone.deps, book)).toEqual({ kept: [], hasFolder: true });
         expect([...undone.disk]).toEqual([['Notes/Mine.md', 'mine']]);
-        expect(undone.folders.has(FOLDER)).toBe(false);
         expect([undone.state.file, undone.state.saved.size]).toEqual([[], 0]);
     });
 
     it.each([3, 4, 5])('asks about a write that was cut off at step %i, and goes on once it is gone', async stopAt => {
         const book = plan();
-        const { deps, disk, state } = world();
+        const { deps, disk, folders, state } = world();
         Object.assign(state, { stopAt, cut: true });
         await importBook(deps, book);
         const path = `${FOLDER}/${book.notes[stopAt - 3].fileName}`;
@@ -193,6 +194,7 @@ describe('importing a book', () => {
         expect((await finishImport(deps, book)).kind).toBe('stopped');
         expect(disk.get(path)).toBe(cutOff);
         disk.delete(path);
+        if (stopAt === 3) folders.delete(FOLDER);
         expect((await finishImport(deps, book)).kind).toBe('done');
         expect([...disk.values()].sort()).toEqual(book.notes.map(note => note.content).sort());
     });
@@ -217,7 +219,7 @@ describe('importing a book', () => {
         expect(finished.disk.get(`${FOLDER}/01 Dawn.md`)).toContain('She came back.');
 
         const undone = await meanwhile();
-        expect(await undoImport(undone.deps, book)).toEqual({ kept: [`${FOLDER}/01 Dawn.md`, `${FOLDER}/02 Midday.md`] });
+        expect(await undoImport(undone.deps, book)).toEqual({ kept: [`${FOLDER}/01 Dawn.md`, `${FOLDER}/02 Midday.md`], hasFolder: true });
         expect([...undone.disk.keys()].sort()).toEqual([`${FOLDER}/01 Dawn.md`, `${FOLDER}/02 Midday.md`, `${FOLDER}/Ideas.md`]);
     });
 
@@ -255,7 +257,7 @@ describe('importing a book', () => {
 
             const undone = await stoppedAfter(2);
             undone.disk.set(undone.paths[at], text);
-            expect(await undoImport(undone.deps, undone.book)).toEqual({ kept: [undone.paths[at]] });
+            expect(await undoImport(undone.deps, undone.book)).toEqual({ kept: [undone.paths[at]], hasFolder: true });
             expect([...undone.disk]).toEqual([[undone.paths[at], text]]);
         }
     });
@@ -267,7 +269,7 @@ describe('importing a book', () => {
             expect(await finishImport(deps, book)).toMatchObject({ kind: 'stopped', message: expect.stringContaining('03 Dusk') });
             expect(disk.get(paths[2])).toBe(text);
             expect(state.saved.has(book.bookId)).toBe(true);
-            expect(await undoImport(deps, book)).toEqual({ kept: [paths[2]] });
+            expect(await undoImport(deps, book)).toEqual({ kept: [paths[2]], hasFolder: true });
             expect([...disk]).toEqual([[paths[2], text]]);
         }
     });
@@ -316,8 +318,9 @@ describe('importing a book', () => {
         ['Radial Timeline is turned off', state => { state.closed = true; }],
         ['Act count goes down', state => { state.shownActs = 2; }],
     ])('goes no further when %s, whichever step it comes before', async (what, change) => {
-        for (const at of await callsOf(made => finishImport(made.deps, made.book), 0)) {
-            const made = await stoppedAfter(0);
+        const beforeFolder = async () => { const made = await stoppedAfter(0); made.folders.delete(FOLDER); return made; };
+        for (const at of await callsOf(made => { made.folders.delete(FOLDER); return finishImport(made.deps, made.book); }, 0)) {
+            const made = await beforeFolder();
             const { result, then } = await changedAt(made, at, () => change(made.state, made.book), () => finishImport(made.deps, made.book));
             const where = `${what}, before call ${at}`;
             // The call under way can't be taken back. Nothing comes after it.
@@ -377,10 +380,11 @@ describe('importing a book', () => {
                     const { result } = await changedAt(made, at, () => { throw new Error('closed'); }, () => run(made.deps, made.book));
                     const left = await unfinishedImport(made.deps);
                     if (!left) { expect(made.state.registering || result instanceof Error === false || made.disk.size === 0).toBe(true); continue; }
+                    if (then === finishImport && made.disk.size === 0) made.folders.delete(FOLDER);
                     const after = await then(made.deps, left);
                     const where = `${run.name} stopped at ${at}, then ${then.name}`;
                     if (then === finishImport) expect([after, [...made.disk].sort()], where).toEqual([{ kind: 'done', plan: made.book }, made.book.notes.map(note => [`${FOLDER}/${note.fileName}`, note.content])]);
-                    else expect([after, made.disk.size, made.folders.size, made.state.saved.size], where).toEqual([{ kept: [] }, 0, 0, 0]);
+                    else expect([after, made.disk.size, made.state.saved.size], where).toEqual([{ kept: [], hasFolder: true }, 0, 0]);
                 }
             }
         }
@@ -400,11 +404,12 @@ describe('importing a book', () => {
     });
 
     it('takes no copy that Sync made of a saved import for one', async () => {
-        const { deps, state, book } = await stoppedAfter(2);
+        const { deps, folders, state, book } = await stoppedAfter(2);
         state.saved.set(`${book.bookId} 2`, state.saved.get(book.bookId) ?? '');
         expect(await unfinishedImport(deps)).toEqual(book);
         await undoImport(deps, book);
         expect(await unfinishedImport(deps)).toBeNull();
+        folders.delete(FOLDER);
         expect((await importBook(deps, plan())).kind).toBe('done');
     });
 
@@ -489,17 +494,43 @@ describe('importing a book', () => {
         expect(await unfinishedImport(deps)).toEqual(book);
     });
 
-    it('takes back only a folder it made, and leaves an empty one of the author’s', async () => {
-        const ours = await stoppedAfter(0);
-        expect(ours.folders.has(FOLDER)).toBe(true);
-        await undoImport(ours.deps, ours.book);
-        expect(ours.folders.has(FOLDER)).toBe(false);
-        const theirs = world();
-        const book = plan();
-        theirs.state.saved.set(book.bookId, JSON.stringify(book));
-        theirs.folders.add(FOLDER);
-        expect(await undoImport(theirs.deps, book)).toEqual({ kept: [] });
-        expect([theirs.folders.has(FOLDER), theirs.state.saved.size]).toEqual([true, 0]);
+    it('neither writes into an empty folder that may be the author’s, nor takes it away', async () => {
+        for (const stopped of [
+            // The folder was never made, or was moved elsewhere, and the author made one of that name.
+            async () => { const made = world(); const book = plan(); made.state.saved.set(book.bookId, JSON.stringify(book)); made.folders.add(FOLDER); return { ...made, book }; },
+            async () => { const made = await stoppedAfter(2); made.disk.clear(); return made; },
+        ]) {
+            const { deps, disk, folders, state, book } = await stopped();
+            expect(await finishImport(deps, book)).toMatchObject({ kind: 'stopped', message: expect.stringContaining(FOLDER) });
+            expect([disk.size, state.file]).toEqual([0, []]);
+            expect(await undoImport(deps, book)).toEqual({ kept: [], hasFolder: true });
+            expect([folders.has(FOLDER), state.saved.size]).toEqual([true, 0]);
+        }
+    });
+
+    it('names every note before it takes a yes for them', async () => {
+        const { deps, disk, state, book, paths } = await stoppedAfter(2);
+        const away = Array.from({ length: 8 }, (_, index) => `Diary/Day ${index}.md`);
+        for (const path of away) disk.set(path, 'x');
+        disk.set('Harbor/Dawn.md', `${disk.get(paths[0])}More.`);
+        disk.delete(paths[0]);
+        for (const path of [...away, 'Harbor/Dawn.md']) state.offline.add(path);
+        const asked = await finishImport(deps, book);
+        if (asked.kind !== 'stopped') throw new Error(asked.kind);
+        for (const path of asked.goAhead!.allowed.unread) expect(asked.message).toContain(path);
+        expect(asked.goAhead!.allowed.unread).toHaveLength(9);
+    });
+
+    it('names every short note before it takes a yes for them', async () => {
+        const book = plan(Array.from({ length: 10 }, (_, index) => proposal(`Day ${index}`, 'She left the harbor.')));
+        const { deps, disk, folders } = world();
+        folders.add(FOLDER);
+        for (const note of book.notes) disk.set(`${FOLDER}/${note.fileName}`, note.content.slice(0, -5));
+        await deps.saved.write(book.bookId, JSON.stringify(book));
+        const asked = await finishImport(deps, book);
+        if (asked.kind !== 'stopped') throw new Error(asked.kind);
+        expect(asked.goAhead!.allowed.short).toHaveLength(10);
+        for (const { path } of asked.goAhead!.allowed.short) expect(asked.message).toContain(path.slice(FOLDER.length + 1, -3));
     });
 
     it('names a note in the folder that can’t be read, and goes on once it can', async () => {
@@ -517,7 +548,7 @@ describe('importing a book', () => {
         deps.saved.remove = async () => { throw new Error('disk busy'); };
         await expect(undoImport(deps, book)).rejects.toThrow('disk busy');
         deps.saved.remove = remove;
-        expect(await undoImport(deps, book)).toEqual({ kept: [] });
+        expect(await undoImport(deps, book)).toEqual({ kept: [], hasFolder: true });
         expect(state.saved.size).toBe(0);
     });
 

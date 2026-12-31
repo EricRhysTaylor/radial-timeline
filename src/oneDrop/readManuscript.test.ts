@@ -21,18 +21,27 @@ async function reasonFor(files: Record<string, string>, project = false) {
 }
 
 describe('reading a dropped manuscript', () => {
-    it('keeps a scene named Notes, and names Scrivener’s own notes it leaves out', async () => {
+    it('leaves out files named as Scrivener names its notes, and names every one that may be a scene', async () => {
         for (const type of ['md', 'txt']) {
             const read = await scenesOf({ [`Book/01 Opening.${type}`]: 'a', [`Book/02 Field Notes.${type}`]: 'b', [`Book/03 Ending.${type}`]: 'c' });
-            expect(read.titles).toEqual(['Opening', 'Field Notes', 'Ending']);
-            expect(read.warnings.join()).not.toContain('Notes');
+            expect(read.titles).toEqual(['Opening', 'Ending']);
+            expect(read.warnings.join()).toMatch(new RegExp(`02 Field Notes\\.${type}.*If one is a scene`));
         }
+        const alone = Object.fromEntries(Array.from({ length: 12 }, (_, index) => [`Draft/${index + 3} Art Notes.txt`, 'n']));
+        const { warnings } = await scenesOf({ 'Draft/1 One.txt': 'a', 'Draft/2 Two.txt': 'b', ...alone });
+        for (const path of Object.keys(alone)) expect(warnings.join()).toContain(path.slice(6));
         const beside = await scenesOf({ 'Draft/1 One.txt': 'a', 'Draft/1 One Notes.txt': 'n', 'Draft/1 One MetaData.txt': 'm', 'Draft/2 Two.txt': 'b' });
         expect(beside.titles).toEqual(['One', 'Two']);
-        expect(beside.warnings.join()).toMatch(/1 One Notes\.txt.*1 One MetaData\.txt/);
-        const outlined = await scenesOf({ 'Draft/1 One.txt': 'a', 'Draft/2 Two.txt': 'b', 'Draft/3 Art Notes.txt': 'n', 'Draft/Draft.csv': 'Title,Synopsis\nOne,x\nTwo,y' });
-        expect(outlined.titles).toEqual(['One', 'Two']);
-        expect(outlined.warnings.join()).toContain('3 Art Notes.txt');
+        expect(beside.warnings.join()).toMatch(/1 One Notes\.txt, 1 One MetaData\.txt/);
+        expect(beside.warnings.join()).not.toContain('If one is a scene');
+    });
+
+    it('reads one whole book with notes beside it, and names them; and a book that is named Notes', async () => {
+        const book = '# One\n\na\n\n# Two\n\nb';
+        const read = await scenesOf({ 'Novel/My Novel.md': book, 'Novel/Character Notes.md': 'n', 'Novel/My Novel Notes.md': 'n' });
+        expect(read.titles).toEqual(['One', 'Two']);
+        expect(read.warnings.join()).toMatch(/Character Notes\.md.*My Novel Notes\.md/);
+        expect((await scenesOf({ 'Field Notes.md': book })).titles).toEqual(['One', 'Two']);
     });
 
     it('reads a Scrivener export in number order, folders and all, with its outline beside it', async () => {

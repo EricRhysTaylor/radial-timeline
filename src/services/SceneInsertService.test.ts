@@ -137,15 +137,24 @@ describe('a scene added at the end of a book', () => {
         expect(planBookEnd([scene('Book/1 One.md', 1), scene('Book/Arrival.md', 2)])).toEqual({ prefix: null, actNumber: 2 });
     });
 
-    it('writes the synopsis where the timeline reads it, also beside the author’s own name for it', () => {
+    it('writes one synopsis, where both the timeline and the Timetable’s column read it', () => {
         const sceneYamlTemplates = DEFAULT_SETTINGS.sceneYamlTemplates!;
-        const mapped = { frontmatterMappings: { Blurb: 'Synopsis' }, enableCustomMetadataMapping: true };
-        for (const order of ['Synopsis:\nBlurb:', 'Blurb:\nSynopsis:', 'Blurb:']) {
+        const write = (frontmatterMappings: Record<string, string>, order: string, synopsis = 'She left.') => {
             const base = `Class: Scene\nAct: {{Act}}\n${order}\nSubplot:\n{{SubplotList}}`;
-            const { frontmatter } = newSceneFrontmatter(settings({ ...mapped, sceneAdvancedPropertiesEnabled: false, sceneYamlTemplates: { ...sceneYamlTemplates, base } }), { prefix: '1', actNumber: 1, when: '', subplots: ['Main Plot'], synopsis: 'She left.' });
-            const values = frontmatterValues(readFrontmatterText(`---\n${frontmatter}\n---\n`)!);
-            expect(normalizeFrontmatterKeys(values, mapped.frontmatterMappings).Synopsis).toBe('She left.');
+            const { frontmatter } = newSceneFrontmatter(settings({ frontmatterMappings, enableCustomMetadataMapping: true, sceneAdvancedPropertiesEnabled: false, sceneYamlTemplates: { ...sceneYamlTemplates, base } }), { prefix: '1', actNumber: 1, when: '', subplots: ['Main Plot'], synopsis });
+            return frontmatterValues(readFrontmatterText(`---\n${frontmatter}\n---\n`)!);
+        };
+        for (const order of ['Synopsis:\nBlurb:', 'Blurb:\nSynopsis:', 'Synopsis:', 'Blurb: |\n  Old\n  words', 'Status: Todo']) {
+            for (const synopsis of ['She left.', 'Dawn: she left #1', 'One.\nTwo.']) {
+                const values = write({ Blurb: 'Synopsis' }, order, synopsis);
+                expect(values, order).toMatchObject({ Blurb: synopsis, Subplot: ['Main Plot'] });
+                expect(values).not.toHaveProperty('Synopsis');
+                expect(normalizeFrontmatterKeys(values, { Blurb: 'Synopsis' }).Synopsis).toBe(synopsis);
+            }
         }
+        // The author's Synopsis means something else.
+        const other = write({ Synopsis: 'Summary', Blurb: 'Synopsis' }, 'Synopsis:');
+        expect(other).toMatchObject({ Blurb: 'She left.', Synopsis: null });
     });
 
     it('writes the synopsis into the template’s own line, whatever it holds', () => {

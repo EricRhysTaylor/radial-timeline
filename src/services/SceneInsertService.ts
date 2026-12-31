@@ -5,13 +5,14 @@ import { generateSceneContent } from '../utils/sceneGenerator';
 import { ensureSceneTemplateFrontmatter } from '../utils/sceneIds';
 import { compareNatural, comparePrefixTokens, extractPrefixToken } from '../utils/prefixOrder';
 import { getActiveBeatPaths } from '../utils/gossamer';
-import { getActiveFrontmatterMappings, propertyReadAs } from '../utils/frontmatter';
+import { authorKeyFromMappings, canonicalNamesIn, getActiveFrontmatterMappings } from '../utils/frontmatter';
 import { formatLocalDateKey, formatWhenDate, formatWhenForYaml } from '../utils/date';
 import { escapeRegExp } from '../utils/regex';
 import { fileStem } from '../utils/paths';
 import { getMainPlotName } from '../utils/mainPlot';
-import { yamlScalar } from '../utils/frontmatterText';
+import { applyFrontmatterEdits, formatYamlField, frontmatterValues, insertFieldEdits, readFrontmatterText, removeFieldEdit } from '../utils/frontmatterText';
 import { timelineItemAct } from '../utils/acts';
+import { t } from '../i18n';
 
 export interface SceneInsertOptions {
     app: App;
@@ -363,16 +364,25 @@ export function newSceneFrontmatter(
     });
     const made = ensureSceneTemplateFrontmatter(content);
     if (!scene.synopsis) return made;
-    // A template can hold Synopsis and the author's own name for it. Only the one that is read counts.
-    const names = Object.fromEntries([...made.frontmatter.matchAll(/^([^\s:#-][^:\n]*?)[ \t]*:/gm)].map(([, name]) => [name, '']));
-    const key = propertyReadAs(names, 'Synopsis', getActiveFrontmatterMappings(settings));
-    const line = `${key ?? 'Synopsis'}: ${yamlScalar(scene.synopsis)}`; // SAFE: a template without a synopsis gains one
-    return {
-        ...made,
-        frontmatter: key
-            ? made.frontmatter.replace(new RegExp(`^${escapeRegExp(key)}[ \\t]*:.*$`, 'm'), () => line)
-            : `${made.frontmatter}\n${line}`,
-    };
+    return { ...made, frontmatter: withSynopsis(made.frontmatter, scene.synopsis, getActiveFrontmatterMappings(settings)) };
+}
+
+/**
+ * One synopsis, under the author's own name for it: the Timetable's column goes by
+ * that name, and the timeline by the first property that means Synopsis. Throws
+ * rather than return broken YAML.
+ */
+function withSynopsis(frontmatter: string, synopsis: string, mappings: Record<string, string> | undefined): string {
+    const text = readFrontmatterText(`---\n${frontmatter}\n---\n`);
+    if (!text) throw new Error(t('ui.timetable.timelineDropComplexProperty'));
+    const key = authorKeyFromMappings('Synopsis', mappings);
+    const names = canonicalNamesIn(frontmatterValues(text), mappings);
+    const lines = formatYamlField(key, synopsis);
+    const [first, ...others] = text.fields.filter(field => field.key === key || names.get(field.key) === 'Synopsis');
+    const edits = first
+        ? [{ ...removeFieldEdit(first, text.raw), text: `${lines}\n` }, ...others.map(field => removeFieldEdit(field, text.raw))]
+        : insertFieldEdits(text, [{ key, lines }]);
+    return applyFrontmatterEdits(text, edits).slice('---\n'.length, -'\n---\n'.length);
 }
 
 /**

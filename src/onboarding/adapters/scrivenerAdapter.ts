@@ -484,15 +484,14 @@ function listNames(names: string[]): string {
  * Ingest a Scrivener export — scene files plus an optional Outliner CSV — into
  * a single-chapter Manuscript Model. Files are read once. Only an export with
  * no scene text cannot be imported (`empty`). Anything that doesn't line up
- * comes back as `problems` for the author to fix in Scrivener; with `isChosen`
- * the caller has already told scenes named “… Notes” from Scrivener's notes; with
+ * comes back as `problems` for the author to fix in Scrivener; with
  * `importAnyway` the import goes ahead and each problem's consequence rides
  * along as a warning.
  */
 export async function ingestScrivenerFolder(
   source: ScrivenerSource,
   folderPath: string,
-  options: { importAnyway?: boolean; isChosen?: boolean } = {}
+  options: { importAnyway?: boolean } = {}
 ): Promise<ScrivenerIngestResult> {
   const listed = await source.listSceneFiles(folderPath);
   // Real exports are messy: per-doc MetaData/Notes sidecars, snapshot folders,
@@ -500,7 +499,7 @@ export async function ingestScrivenerFolder(
   // prose survives; everything else is export furniture, not manuscript.
   const files = listed.filter(
     (file) =>
-      (options.isChosen || !isScrivenerAuxiliaryFile(file.fileName)) &&
+      !isScrivenerAuxiliaryFile(file.fileName) &&
       !/ Snapshots\//i.test(file.path) &&
       stripLeadingYaml(file.content).trim().length > 0
   );

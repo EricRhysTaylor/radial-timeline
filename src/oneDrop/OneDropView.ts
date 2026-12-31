@@ -178,8 +178,8 @@ export class OneDropView extends ItemView {
             if (writing) { this.showWriting(writing); return; }
             const undo = undoImport(this.deps, plan);
             undoing = undo.catch(() => undefined);
-            void undo.then(({ kept }) => {
-                new Notice(kept.length > 0 ? t('ui.oneDrop.undoneKept', { names: nameList(kept.map(basename)) }) : t('ui.oneDrop.undone', { title: plan.title }), 10000);
+            void undo.then(({ kept, hasFolder }) => {
+                new Notice(kept.length > 0 ? t('ui.oneDrop.undoneKept', { names: nameList(kept.map(basename)) }) : t(hasFolder ? 'ui.oneDrop.undoneFolderLeft' : 'ui.oneDrop.undone', { title: plan.title, folder: plan.folder }), 10000);
                 if (screen === this.screen) this.showStart();
             }, (error: unknown) => {
                 if (screen === this.screen) void this.showUnfinished(plan, t('ui.oneDrop.undoFailed', { message: error instanceof Error ? error.message : String(error) }));

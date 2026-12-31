@@ -22,14 +22,9 @@ export function fileExtension(name: string): string {
   return name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toLowerCase() : '';
 }
 
-/** Text by name, and not a TOC. */
-export function isTextFileName(name: string): boolean {
-  return PROSE_EXTENSIONS.has(fileExtension(name)) && name.toLowerCase() !== 'toc.md';
-}
-
 /** Manuscript text by name: not a per-document Scrivener sidecar, not a TOC. */
 export function isProseFileName(name: string): boolean {
-  return isTextFileName(name) && !isScrivenerAuxiliaryFile(name);
+  return PROSE_EXTENSIONS.has(fileExtension(name)) && name.toLowerCase() !== 'toc.md' && !isScrivenerAuxiliaryFile(name);
 }
 
 /** Null when there is no manuscript text to read. */

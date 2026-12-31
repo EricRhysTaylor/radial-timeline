@@ -212,6 +212,21 @@ export function changeBookSetup(settings: BookSetupSettings, bookId: string | un
     settings.bookSetups = { ...record, books: { ...record.books, [id]: normalizeSetup({ ...bookSetup(settings, id), ...change }) } };
 }
 
+/**
+ * Take back the setup of a book that was added and could not be saved, once it is off the list. `before` is the record
+ * from before it was added: with no book left, it holds what the next one starts with.
+ */
+export function takeBackBookSetup(settings: BookSetupSettings, bookId: string, before: BookSetupSettings['bookSetups']): void {
+    const record = recordOf(settings);
+    if (!record) return;
+    if (!settings.books?.length) {
+        settings.bookSetups = before;
+        return;
+    }
+    const others = (setups: Record<string, BookSetup>): Record<string, BookSetup> => Object.fromEntries(Object.entries(setups).filter(([id]) => id !== bookId));
+    settings.bookSetups = { ...record, books: others(record.books), ...(record.started ? { started: others(record.started) } : {}) };
+}
+
 /** True when every book has these parts just as this book does. */
 export function setupSameInAllBooks(settings: BookSetupSettings, bookId: string, parts: ReadonlyArray<keyof BookSetup>): boolean {
     const read = (id: string): string => JSON.stringify(parts.map(part => bookSetup(settings, id)[part]));

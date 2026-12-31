@@ -11,7 +11,7 @@
 
 import { getFrontMatterInfo, parseYaml, TFile, TFolder, type App } from 'obsidian';
 import { DocxParseError, extractDocxText } from '../onboarding/adapters/docxAdapter';
-import { flattenScenes, type ManuscriptModel, type ManuscriptScene } from '../onboarding/adapters/manuscriptModel';
+import { flattenScenes, isListedInToc, type ManuscriptModel, type ManuscriptScene } from '../onboarding/adapters/manuscriptModel';
 import { collectCustomFields, ingestMarkdownFolder, noteToScene, stripFrontmatter, type MarkdownNote } from '../onboarding/adapters/mdAdapter';
 import {
     deriveSourceAct,
@@ -332,24 +332,33 @@ async function readNestedNotes(notes: MarkdownNote[], source: ManuscriptFiles): 
 /**
  * Scrivener exports a document's notes beside it, as “Dawn Notes.txt” for “Dawn.txt”.
  * They are left out of its export, and out of a folder with one whole book in it.
- * In a folder of two or more Markdown scenes every .md is one, whatever its name.
+ * A folder of Markdown scenes can have a chapter named so. TOC.md settles it. Without
+ * one it is a chapter, unless text notes lie beside it and it has a scene's own name.
  */
-function splitOffNotes(source: ManuscriptFiles, hasOutline: boolean): { scenes: ManuscriptFile[]; notes: string[] } {
+async function splitOffNotes(source: ManuscriptFiles, hasOutline: boolean): Promise<{ scenes: ManuscriptFile[]; notes: string[] }> {
     const isText = (file: ManuscriptFile): boolean => fileExtension(file.path) === 'txt';
     const isNotes = (file: ManuscriptFile): boolean => isScrivenerAuxiliaryFile(fileName(file.path));
     const files = source.files.filter(file => !inSnapshots(file.path) && (isProseFileName(fileName(file.path)) || isNotes(file)));
     const named = files.filter(file => !isNotes(file));
-    const isMarkdown = !hasOutline && named.length !== 1 && !named.some(isText) && files.filter(file => !isText(file)).length > 1;
+    const isExport = hasOutline || named.some(isText) || files.some(file => / MetaData\.txt$/i.test(file.path));
+    const toc = await source.files.find(file => fileName(file.path).toLowerCase() === 'toc.md')?.text();
+    const isOfScene = (file: ManuscriptFile): boolean => named.some(scene => scene.path === file.path.replace(/ Notes(?=\.md$)/i, ''));
+    const isBook = named.length !== 1 && (files.length === 1 || files.filter(file => !isText(file)).length > 1);
+    const isChapter = (file: ManuscriptFile): boolean => {
+        if (isText(file) || isExport) return false;
+        if (toc !== undefined && isListedInToc(fileName(file.path), toc)) return true;
+        return isBook && !(files.some(isText) && (toc !== undefined || isOfScene(file)));
+    };
     // A document the author chose by itself is the manuscript, whatever its name.
     const isDocument = files.length === 1 && source.name === fileName(files[0].path);
-    const isLeftOut = (file: ManuscriptFile): boolean => isNotes(file) && !isDocument && (!isMarkdown || isText(file));
+    const isLeftOut = (file: ManuscriptFile): boolean => isNotes(file) && !isDocument && !isChapter(file);
     return { scenes: files.filter(file => !isLeftOut(file)), notes: files.filter(isLeftOut).map(file => fileName(file.path)) };
 }
 
 /** Read the chosen files into a manuscript. */
 export async function readManuscript(source: ManuscriptFiles, options: { importAnyway?: boolean } = {}): Promise<ManuscriptReading> {
     const outline = await source.outline();
-    const { scenes: prose, notes: scrivenerNotes } = splitOffNotes(source, !!outline);
+    const { scenes: prose, notes: scrivenerNotes } = await splitOffNotes(source, !!outline);
     // One of them may be a scene, so every one is named.
     const leftOut = scrivenerNotes.length > 0 ? [t('ui.oneDrop.scrivenerNotesLeftOut', { names: scrivenerNotes.join(', ') })] : [];
     if (prose.length === 0) {

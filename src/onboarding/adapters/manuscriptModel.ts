@@ -136,6 +136,11 @@ function extractTocReferences(tocContent: string): string[] {
   return tokens;
 }
 
+/** True when a TOC names this note, the way it names the notes it puts in order. */
+export function isListedInToc(fileName: string, tocContent: string): boolean {
+  return extractTocReferences(tocContent).some((token) => matchFileName(token, new Set([fileName])) !== null);
+}
+
 /** Match a TOC token to one of the remaining file names (with/without `.md`, case-insensitive). */
 function matchFileName(token: string, remaining: Set<string>): string | null {
   const candidates = [token, `${token}.md`];

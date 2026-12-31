@@ -33,6 +33,7 @@ import { basename } from '../onboarding/paths';
 import type { SceneProposal } from '../onboarding/OnboardingService';
 import { importedSceneNote } from '../timetable/sceneIntakeTemplate';
 import type { BookProfile, RadialTimelineSettings } from '../types/settings';
+import { takeBackBookSetup } from '../utils/bookSetup';
 import { createBookId, getOverlappingBook } from '../utils/books';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { readSceneId } from '../utils/sceneIds';
@@ -410,7 +411,7 @@ export function obsidianImportDeps(plugin: RadialTimelinePlugin): ImportDeps {
         books: () => plugin.settings.books ?? [], // SAFE: a new vault has no books
         booksOnDisk,
         register: async plan => {
-            const { activeBookId, timelineScope } = plugin.settings;
+            const { activeBookId, timelineScope, bookSetups } = plugin.settings;
             let problem = new Error(t('ui.oneDrop.bookNotSaved'));
             try {
                 await addBookToManager(plugin, { id: plan.bookId, title: plan.title, sourceFolder: plan.folder, homeTimeZone: thisComputerZoneName() }, plan.actCount);
@@ -421,6 +422,7 @@ export function obsidianImportDeps(plugin: RadialTimelinePlugin): ImportDeps {
             if ((await booksOnDisk())?.some(book => book.id === plan.bookId)) return;
             // A book in memory alone would look added, and be gone after a restart.
             plugin.settings.books = (plugin.settings.books ?? []).filter(book => book.id !== plan.bookId); // SAFE: no list means nothing was added
+            takeBackBookSetup(plugin.settings, plan.bookId, bookSetups);
             if (plugin.settings.activeBookId === plan.bookId) Object.assign(plugin.settings, { activeBookId, timelineScope });
             throw problem;
         },

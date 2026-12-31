@@ -40,8 +40,6 @@ export interface ImportEdits {
     scenes: Record<number, SceneEdit>;
     /** Subplots the author added, kept while no scene is on them. */
     addedSubplots: string[];
-    createCharacterNotes: boolean;
-    createPlaceNotes: boolean;
 }
 
 export interface DraftScene {
@@ -91,7 +89,6 @@ export function startingMapping(model: ManuscriptModel, fromScrivener: boolean):
 export function startingEdits(model: ManuscriptModel, start: Pick<ImportEdits, 'title' | 'mapping'>): ImportEdits {
     return {
         ...start, stage: 'Zero', actCount: null, spread: 'length', order: flattenScenes(model).map((_, id) => id), scenes: {}, addedSubplots: [],
-        createCharacterNotes: false, createPlaceNotes: false,
     };
 }
 

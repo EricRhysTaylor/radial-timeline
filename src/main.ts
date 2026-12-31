@@ -1141,12 +1141,16 @@ export default class RadialTimelinePlugin extends Plugin {
     }
 
     /** Absolute vault-relative path of this plugin's data.json. */
-    private getSettingsFilePath(): string {
+    /** The folder Obsidian loaded this plugin from, where data.json is. */
+    pluginFolder(): string {
         // manifest.dir is optional in the Obsidian API surface; the config-dir
         // plugin folder is the only location Obsidian ever loads a plugin from,
         // so it is the correct reconstruction rather than a guess.
-        const dir = this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`; // SAFE: manifest.dir is typed optional; this is the canonical plugin folder Obsidian loaded us from
-        return `${dir}/data.json`;
+        return this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`; // SAFE: manifest.dir is typed optional; this is the canonical plugin folder Obsidian loaded us from
+    }
+
+    private getSettingsFilePath(): string {
+        return `${this.pluginFolder()}/data.json`;
     }
 
     /**

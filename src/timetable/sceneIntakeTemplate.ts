@@ -7,13 +7,14 @@
  * settings select, filled by the same generator, placed in template order.
  */
 
+import { stringifyYaml } from 'obsidian';
 import type { RadialTimelineSettings } from '../types';
 import { computeCanonicalOrder, getSceneTemplate } from '../utils/yamlTemplateNormalize';
 import { splitTemplateFields } from '../utils/templateMerge';
 import { authorKeyFromMappings, canonicalNamesIn, canonicalizeFrontmatterKey, findMissingTemplateKeys, getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { formatLocalDateKey } from '../utils/date';
 import { generateSceneContent } from '../utils/sceneGenerator';
-import { generateSceneId } from '../utils/sceneIds';
+import { generateSceneId, sceneIdKey } from '../utils/sceneIds';
 import { applyFrontmatterEdits, frontmatterValues, insertFieldEdits, isBlankFrontmatterValue, readFrontmatterText, replaceValueEdit, yamlKey, type FrontmatterField, type FrontmatterText, type TextEdit } from '../utils/frontmatterText';
 import { reorderFrontmatterContent } from '../utils/yamlManager';
 import { buildScenePropertyDefinitions } from '../sceneProperties/scenePropertyAdapter';
@@ -55,6 +56,20 @@ export function completeImportedScene(content: string, settings: RadialTimelineS
     if (!text || hasDuplicateProperty(text, mappings)) return filled;
     const expected = resolveSceneExpectedKeys(settings, buildScenePropertyDefinitions(settings), resolveScenePropertyPolicy(settings));
     return reorderFrontmatterContent(filled, expected.canonicalOrder, sceneDynamicKeys(settings, expected), mappings);
+}
+
+/**
+ * A whole scene note as manuscript import writes it: its properties, finished,
+ * then the author's text. An ID the source had is kept as "Source ID", because
+ * two halves of a split note, or the note it came from, would share it.
+ */
+export function importedSceneNote(frontmatter: Record<string, unknown>, body: string, settings: RadialTimelineSettings): string {
+    const fields = { ...frontmatter };
+    for (let key = sceneIdKey(fields); key; key = sceneIdKey(fields)) {
+        fields[`Source ${key}`] = fields[key];
+        delete fields[key];
+    }
+    return completeImportedScene(`---\n${stringifyYaml(fields).trimEnd()}\n---\n\n${body ? `${body}\n` : ''}`, settings);
 }
 
 /** Add missing configured scene fields without reserializing the original note. */

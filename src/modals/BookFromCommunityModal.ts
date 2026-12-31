@@ -39,10 +39,10 @@ import {
     obsidianBookTransferDeps,
     runBookTransfer,
     settleUnreadableTransfer,
-    takenInVault,
     type BookTransferProgress,
 } from '../communityShare/bookTransferWriter';
 import { t, tCount } from '../i18n';
+import { takenInVault } from '../onboarding/newBookVault';
 import { ERT_CLASSES } from '../ui/classes';
 import { ErtModal } from '../ui/ErtModal';
 import { getOverlappingBook } from '../utils/books';

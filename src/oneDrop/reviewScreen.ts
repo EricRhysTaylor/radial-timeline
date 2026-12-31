@@ -8,11 +8,10 @@
  * Drawing only. Each control hands its change to `commit`; the view redraws.
  */
 
-import { ButtonComponent, DropdownComponent, setIcon, TextComponent, ToggleComponent, type Component } from 'obsidian';
+import { ButtonComponent, DropdownComponent, setIcon, TextComponent, type Component } from 'obsidian';
 import { missingOutlineText, renderTargetSelect, truncate } from '../modals/OnboardingScrivenerReview';
 import { flattenScenes } from '../onboarding/adapters/manuscriptModel';
 import { bareFieldName, isDerivedOutlineField, mappingConflicts } from '../onboarding/adapters/scrivenerAdapter';
-import { summarizeImport } from '../onboarding/importSummary';
 import { t, tCount } from '../i18n';
 import { STAGE_ORDER, type Stage } from '../utils/constants';
 import { setAccessibleLabel } from '../utils/domTooltip';
@@ -187,7 +186,6 @@ function renderSubplots(host: ReviewHost, panel: HTMLElement): void {
 function renderColumns(host: ReviewHost, panel: HTMLElement): void {
     const { edits, reading } = host;
     const columns = columnsOf(reading);
-    const summary = summarizeImport(host.book.proposals);
     if (columns.length > 0) {
         const fold = panel.createEl('details', { cls: 'ert-one-drop__fold' });
         fold.open = host.folds.columns;
@@ -206,17 +204,6 @@ function renderColumns(host: ReviewHost, panel: HTMLElement): void {
             if (select) keep(select, `column-${field}`);
         }
         for (const key of mappingConflicts(edits.mapping)) fold.createDiv({ cls: 'ert-onb-warn', text: t('ui.onboardingScrivenerReview.mappingConflict', { field: key }) });
-    }
-    const notes = [
-        { names: summary.characters, text: t('ui.onboardingScrivenerReview.createCharacterNotesCount', { count: summary.characters.length }), key: 'createCharacterNotes' as const },
-        { names: summary.places, text: t('ui.onboardingScrivenerReview.createPlaceNotesCount', { count: summary.places.length }), key: 'createPlaceNotes' as const },
-    ].filter(note => note.names.length > 0);
-    for (const note of notes) {
-        const row = panel.createDiv({ cls: 'ert-onb-check' });
-        const toggle = new ToggleComponent(row).setValue(edits[note.key]).onChange(on => host.commit({ ...host.edits, [note.key]: on }));
-        keep(toggle.toggleEl, note.key);
-        setAccessibleLabel(toggle.toggleEl, note.text);
-        row.createSpan({ cls: 'ert-one-drop__muted', text: note.text });
     }
 }
 

@@ -4,9 +4,8 @@
  * Licensed under the Radial Timeline Source-Available License. See LICENSE file for details.
  *
  * One drop: a manuscript becomes a timeline in one tab. The drop screen, then
- * the review beside the book's own timeline. It works in memory and stops
- * before the import: writing the notes waits for the file reader Community and
- * the plugin will share.
+ * the review beside the book's own timeline. The review works in memory.
+ * Import writes the notes (importBook.ts), and the timeline opens on the book.
  */
 
 import { ButtonComponent, Component, ItemView, Notice, setIcon, type WorkspaceLeaf } from 'obsidian';
@@ -19,6 +18,7 @@ import type { BookProfile } from '../types/settings';
 import { parseActLabels, resolveActLabel } from '../utils/acts';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import { draftBook, EditHistory, startingEdits, startingMapping, type DraftBook } from './importDraft';
+import { countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type PlannedImport } from './importBook';
 import { draftSubplotColors, drawImportWheel, type ImportWheel } from './importWheel';
 import { renderDropPanel, renderDropWheel } from './dropScreen';
 import { readManuscript, titleFromSource, type ManuscriptChoice, type ManuscriptFiles, type ManuscriptReading } from './readManuscript';
@@ -40,9 +40,40 @@ interface Review {
 /** The review as it was left. Closing the tab by mistake loses nothing; choosing another manuscript lets it go. */
 let keptReview: Review | null = null;
 
+/** The import being written. Closing the tab doesn't stop it, and opening it again shows this one. */
+interface Writing {
+    title: string;
+    written: number;
+    total: number;
+    onProgress: () => void;
+    outcome: Promise<ImportOutcome>;
+}
+let writing: Writing | null = null;
+
+/** Write a book, or the rest of one. When it is whole, the timeline opens on it. */
+function startWriting(plugin: RadialTimelinePlugin, plan: PlannedImport, write: typeof importBook): Writing {
+    const job: Writing = { title: plan.title, written: 0, total: plan.notes.length, onProgress: () => {}, outcome: Promise.resolve({ kind: 'done', plan }) };
+    job.outcome = write(obsidianImportDeps(plugin), plan, written => { job.written = written; job.onProgress(); })
+        .catch((error: unknown): ImportOutcome => {
+            console.error('One drop: the import stopped:', error);
+            return { kind: 'stopped', plan, message: t('ui.oneDrop.importStopped', { message: error instanceof Error ? error.message : String(error) }) };
+        })
+        .then(async outcome => {
+            writing = null;
+            if (outcome.kind !== 'done') return outcome;
+            keptReview = null;
+            new Notice(t('ui.onboardingModal.importedNotice', { count: outcome.plan.notes.length, folder: outcome.plan.folder }));
+            await plugin.getTimelineService().activateView();
+            return outcome;
+        });
+    writing = job;
+    return job;
+}
+
 export class OneDropView extends ItemView {
     navigation = false;
     private readonly service: OnboardingService;
+    private readonly deps: ImportDeps;
     /** Listeners of the screen on show. */
     private screen = new Component();
     /** Listeners inside the review panel, let go each time it is redrawn. */
@@ -53,6 +84,7 @@ export class OneDropView extends ItemView {
     constructor(leaf: WorkspaceLeaf, private readonly plugin: RadialTimelinePlugin) {
         super(leaf);
         this.service = new OnboardingService(plugin);
+        this.deps = obsidianImportDeps(plugin);
     }
 
     getViewType(): string { return ONE_DROP_VIEW_TYPE; }
@@ -61,9 +93,79 @@ export class OneDropView extends ItemView {
 
     onOpen(): Promise<void> {
         this.contentEl.addClasses(['ert-ui', 'ert-one-drop']);
+        // A tab Obsidian reopens at startup comes before the vault's file list, which says what an import wrote.
+        this.app.workspace.onLayoutReady(() => { void this.start(); });
+        return Promise.resolve();
+    }
+
+    private async start(): Promise<void> {
+        if (writing) { this.showWriting(writing); return; }
+        const screen = this.screen;
+        try {
+            const unfinished = await unfinishedImport(this.deps);
+            if (screen !== this.screen) return; // The author closed the tab.
+            if (unfinished) await this.showUnfinished(unfinished, null);
+            else this.showStart();
+        } catch (error) {
+            if (screen === this.screen) this.showDrop({ message: error instanceof Error ? error.message : String(error), showExportHelp: false });
+        }
+    }
+
+    /** The review as it was left, or a new drop. */
+    private showStart(): void {
         if (keptReview) this.showReview(keptReview);
         else this.showDrop(null);
-        return Promise.resolve();
+    }
+
+    private showWriting(job: Writing): void {
+        const { wheel } = this.frame(t('ui.onboardingModal.importTitle'), t('ui.onboardingModal.importBadge'));
+        const screen = this.screen;
+        const { center } = drawImportWheel(this.plugin, wheel, null, { title: '', stage: 'Zero', openScene: null, label: t('ui.oneDrop.starterLabel') });
+        center.createDiv({ cls: 'ert-one-drop-hub__title', text: job.title });
+        const line = center.createDiv({ cls: 'ert-one-drop-hub__line', attr: { role: 'status' } });
+        job.onProgress = () => line.setText(t('ui.oneDrop.writing', { written: job.written, total: job.total }));
+        job.onProgress();
+        void job.outcome.then(async outcome => {
+            if (outcome.kind === 'done') { this.leaf.detach(); return; }
+            if (screen !== this.screen) return; // The author closed the tab.
+            if (outcome.kind === 'stopped') { await this.showUnfinished(outcome.plan, outcome.message); return; }
+            new Notice(outcome.message, 10000);
+            this.showStart();
+        });
+    }
+
+    /** An import that stopped partway: write the rest, or take back what it made. */
+    private async showUnfinished(plan: PlannedImport, trouble: string | null): Promise<void> {
+        const before = this.screen;
+        const written = await countWritten(this.deps, plan);
+        if (before !== this.screen) return; // The author closed the tab.
+        const { wheel, panel, foot } = this.frame(t('ui.onboardingModal.importTitle'), t('ui.onboardingModal.importBadge'));
+        const screen = this.screen;
+        drawImportWheel(this.plugin, wheel, null, { title: '', stage: 'Zero', openScene: null, label: t('ui.oneDrop.starterLabel') })
+            .center.createDiv({ cls: 'ert-one-drop-hub__title', text: plan.title });
+        const intro = panel.createDiv({ cls: 'ert-one-drop__intro' });
+        setIcon(intro.createDiv({ cls: 'ert-one-drop__intro-icon' }), 'import');
+        intro.createDiv({ cls: 'ert-one-drop__heading', text: t('ui.oneDrop.unfinishedTitle', { title: plan.title }) });
+        intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.unfinishedCount', { written, scenes: tCount('scene', plan.notes.length), folder: plan.folder }) });
+        const canUndo = !this.deps.registered(plan.folder);
+        intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.finishMeans') });
+        if (canUndo) intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.undoMeans') });
+        if (trouble) intro.createDiv({ cls: 'ert-onb-warn', text: trouble, attr: { role: 'alert' } });
+        const buttons: ButtonComponent[] = [];
+        const act = (run: () => void) => () => { buttons.forEach(button => button.setDisabled(true)); run(); };
+        if (canUndo) {
+            buttons.push(new ButtonComponent(foot).setButtonText(t('ui.oneDrop.undoImport')).onClick(act(() => {
+                void undoImport(this.deps, plan).then(({ kept }) => {
+                    new Notice(kept.length > 0 ? t('ui.oneDrop.undoneKept', { folder: plan.folder, names: kept.map(basename).join(', ') }) : t('ui.oneDrop.undone', { title: plan.title }), 10000);
+                    if (screen === this.screen) this.showStart();
+                }, (error: unknown) => {
+                    if (screen === this.screen) void this.showUnfinished(plan, t('ui.oneDrop.undoFailed', { message: error instanceof Error ? error.message : String(error) }));
+                });
+            })));
+        }
+        foot.createDiv({ cls: 'ert-one-drop__spacer' });
+        buttons.push(new ButtonComponent(foot).setButtonText(t('ui.oneDrop.finishImport')).setCta()
+            .onClick(act(() => this.showWriting(startWriting(this.plugin, plan, finishImport)))));
     }
 
     onClose(): Promise<void> {
@@ -194,19 +296,24 @@ export class OneDropView extends ItemView {
             new ButtonComponent(foot).setButtonText(t('ui.onboardingModal.chooseAnotherManuscript')).onClick(() => { keptReview = null; this.showDrop(null); });
             foot.createDiv({ cls: 'ert-one-drop__spacer' });
             const target: BookProfile = { id: 'import', title: history.current.title.trim(), sourceFolder: source.vaultFolder };
+            const destination = this.service.destinationFor(target);
+            const overlap = this.deps.overlap(destination);
             const taken = this.service.destinationExists(target);
             const where = foot.createDiv({ cls: 'ert-one-drop__where' });
-            where.toggleClass('is-problem', !target.title || taken);
+            where.toggleClass('is-problem', !target.title || taken || !!overlap);
             setIcon(where.createSpan(), 'folder');
-            const destination = this.service.destinationFor(target);
             where.createSpan({ text: !target.title ? t('ui.onboardingScrivenerReview.needTitle')
                 : taken ? t('ui.onboardingScrivenerReview.folderTaken', { name: basename(destination) })
-                    : t('ui.onboardingScrivenerReview.createsDestination', { destination }) });
+                    : overlap ? t('ui.onboardingModal.containsRegisteredBook', { title: overlap })
+                        : t('ui.onboardingScrivenerReview.createsDestination', { destination }) });
             new ButtonComponent(foot).setButtonText(t('common.cancel')).onClick(() => this.leaf.detach());
-            new ButtonComponent(foot).setCta().setDisabled(!target.title || taken)
+            new ButtonComponent(foot).setCta().setDisabled(!target.title || taken || !!overlap)
                 .setButtonText(t('ui.onboardingScrivenerReview.importScenes', { scenes: tCount('scene', book.scenes.length) }))
-                // Writing the notes waits for the shared file reader. Until then this says so.
-                .onClick(() => { new Notice(t('ui.oneDrop.importNotBuilt'), 8000); });
+                .onClick(() => {
+                    if (writing) { this.showWriting(writing); return; }
+                    const plan = planImport({ title: target.title, folder: destination, actCount: book.actCount, proposals: book.proposals }, this.plugin.settings);
+                    this.showWriting(startWriting(this.plugin, plan, importBook));
+                });
         };
         const drawPanel = (): void => {
             this.screen.removeChild(this.panelEvents);

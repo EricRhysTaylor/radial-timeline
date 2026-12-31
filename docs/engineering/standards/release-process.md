@@ -42,8 +42,8 @@ already done, a tag already pushed included.
 
 ### Answers as flags (agents, no terminal)
 
-Agents pass these only after Eric's dedicated yes to that version and its
-notes (repo CLAUDE.md, "Releases"). Each flag names the approved version and
+Agents pass these only after Eric's yes to the release message for that
+version (repo CLAUDE.md, "Releases"). One yes covers both stages. Each flag names the approved version and
 refuses any other:
 
 - `npm run release -- --version 9.3.0` starts 9.3.0 (and says no to
@@ -203,9 +203,9 @@ Eric's standing rules (2026-11-20). They were added after 8.0.5 shipped the Chro
   - a What's new item whose checked line names no wiki page, or a page that hasn't changed since the last release.
   It reads `docs/releases/draft-for-release-<version>.md`, so write the draft, with its screenshots, before running `npm run release`.
 - **Eric approves the version and the notes before Step 1.**
-  - Ask with a dedicated question, not inside a report, giving the version and why it is a patch, minor or major release.
+  - Ask once, in one release message, not inside a report. Give the version and why it is a patch, minor or major release, each one-way door in a plain sentence, and what could not be tested.
   - Include a GitHub link to the pushed draft that he can open on his phone.
-  - Run the release only after his yes. Ask again if either changes. Until he answers, end each reply by naming the open release question (workspace Decision 2026-12-01, rule 11). See the repo `CLAUDE.md`, "Releases".
+  - Run the release only after his yes. A correction to the notes or a fix needs no second yes. Ask again only for a different version number, a new feature or a new one-way door. Don't repeat the question in later replies (workspace Decision 2026-12-30, "Eric is asked about three things"). See the repo `CLAUDE.md`, "Releases".
 
 ## Announce on the Obsidian forum
 

@@ -9,8 +9,8 @@ Eric works with one master conversation per provider across all three products. 
 - Fetch origin, check `git log HEAD..origin/main -- <affected paths>` and inspect overlapping PRs with `gh pr list` before editing or pushing.
 - Start each task from `origin/main` in `~/Developer/worktrees/radial-timeline/<name>` or the host's required isolated worktree. Record any alternate path. Leave the main checkout untouched. Give each task one branch per affected repo, named `<provider>/YYYY-MM-DD-<topic>` with the prefix `codex`, `claude` or `gemini`. Give each file one writer at a time.
 - Check the result, commit only task files and run `git push -u origin <branch>`. Verify the remote commit. Open the PR into `main`. End its description with `Checked by:` and `Reviewed by:` lines. Report only checks and reviews that ran.
-- When the round is complete, use the Control Board's `ready` command. Keep two independent outside reviews for code. Prose-only docs follow the board's exemption. The lead handles technical findings and the re-check. Keep prior feature decisions through routine fixes. For unresolved disputes, changed user-visible scope or irreversible actions, bring Eric one clear question with evidence. A changed disputed version still needs the current approval required by `merge-check`.
-- Eric reviews the pictures and merges. Never merge a task PR yourself or bypass review checks. Verify the merge and a clean task worktree before removing it and deleting the merged task branch locally and remotely. For unfinished work, leave the branch, worktree, progress and next step in Command Center's Agent Runs.
+- When the round is complete, use the Control Board's `ready` command. Keep two independent outside reviews for code. Prose-only docs follow the board's exemption. The lead handles technical findings and the re-check. Keep prior feature decisions through routine fixes. Ask Eric only about three things (2026-12-30, `Command Center/Decisions/2026-12-30 Eric is asked about three things.md`): a new feature or design he hasn't asked for or approved, the yes to release, and a step that can't be undone. Settle bugs, wording and small changes to approved screens yourself, and ask once. A changed disputed version still needs the current approval required by `merge-check`.
+- Once the reviews and the board's `merge-check` pass, the lead merges the task PR into `main`, which is the release queue. Eric asking for the change is his yes to it. Pictures go to him for information. Never bypass review checks. Verify the merge and a clean task worktree before removing it and deleting the merged task branch locally and remotely. For unfinished work, leave the branch, worktree, progress and next step in Command Center's Agent Runs.
 - Release questions are collected on request, with no fixed approval or release times. Feature approval, merge and public release are separate steps.
 
 Use only Obsidian Test with a copied vault and `Video/tools/capture/obsidian-bg.sh`. Never run checks in Eric's personal vaults.
@@ -72,22 +72,22 @@ fixed address: `ericrhystaylor+rt-qa@gmail.com`.
 
 ## Cloud sessions
 
-A cloud build does not update a local vault. Hand the verified branch and PR to the lead. Eric merges after review. Only a separate Mac sync of merged work updates a local installation.
+A cloud build does not update a local vault. Hand the verified branch and PR to the lead, who merges after review. Only a separate Mac sync of merged work updates a local installation.
 
 ## Releases: Eric approves the version and the notes
 
 Owner's decision, 2026-11-20. This applies to every public release an agent runs.
 
 - **Ask before Step 1 of `npm run release`.** Step 1 pushes the new version to `main`, and Obsidian sees it at once.
-- **Ask with a dedicated question** (AskUserQuestion, or the session's equivalent), never as a line inside a report. Eric must approve:
+- **Ask once, in one release message** (AskUserQuestion, or the session's equivalent), never as a line inside a report. Name any one-way door in it, and what could not be tested. One yes answers all of it. Eric must approve:
   - **the version number**, saying why it is a patch, minor or major release;
   - **the draft release notes**, with a link he can open on his phone. Push `docs/releases/draft-for-release-<v>.md` on a task branch and link it on GitHub, where its screenshots render.
-- Eric merges the reviewed PR containing the approved draft, verification record and wiki updates before the release. Verify those files on the merged commit. The release script requires a clean, current `main` and pushes a version commit. Reserve that operation for Eric or a separately authorized release process with explicit permission for that push. Task agents never commit on main.
-- **Run the release only after his yes** to that version and those notes. If either changes afterwards, ask again.
+- The lead merges the reviewed PR containing the approved draft, verification record and wiki updates before the release. Verify those files on the merged commit. The release script requires a clean, current `main` and pushes a version commit. Reserve that operation for Eric or a separately authorized release process with explicit permission for that push. Task agents never commit on main.
+- **Run the release only after his yes** to that version. A correction to the notes or a fix afterwards needs no second yes (`Command Center/Decisions/2026-12-25 One yes through publication.md`). A different version number, a new feature or a new one-way door does.
 - **"Release" from Eric starts this process; it is not the approval.**
 - **Release queues (2026-12-22):** Community and the platform batch their
   changes on a `next` branch and go live on request. This repo has no
-  `next`: Eric merges task PRs into `main`. Merged `main` is the
+  `next`: reviewed task PRs merge into `main`. Merged `main` is the
   unreleased batch. Its train is the release: one hands-on Obsidian check
   of the batch in Obsidian Test with a copied vault, then Eric's approval of version and
   notes. A plugin change that needs a Community or platform change says so in

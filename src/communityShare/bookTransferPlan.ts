@@ -61,6 +61,9 @@ export function nameProblem(name: string): 'trailing' | 'reserved' | null {
 /** A sanitized name with the periods and spaces Windows would drop from its end removed. */
 const withoutTrailingDots = (name: string): string => name.replace(/[. ]+$/, '');
 
+/** This title is longer than a file name keeps. */
+export const isTitleCut = (title: string): boolean => [...sanitizeFileName(title)].length > MAX_TITLE_IN_FILE_NAME;
+
 /** The digits every scene number is padded to: two, or as many as the last scene's number has. */
 export function sceneNumberWidth(scenes: readonly Pick<TransferScene, 'order'>[]): number {
     return Math.max(2, ...scenes.map(scene => String(scene.order).length));

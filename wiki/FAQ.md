@@ -1,3 +1,9 @@
+## Do I have to split my chapters into scenes?
+
+No. Each Markdown note with `Class: Scene` gets one place on the wheel. Use a note for a whole chapter, a scene in a novel, or a section of a nonfiction book. You can mix these choices in one book.
+
+For example, keep Chapter 1 in one note and divide Chapter 2 across three notes. Put the `Chapter` title on the first note of each chapter. The other two notes belong to Chapter 2 until the next chapter starts. If you already use chapter folders, [choose that folder level](Settings-Advanced#chapters--scene-notes) instead.
+
 ## Custom/Alien Calendars
 
 Use [Planetary Time](Chronologue-Mode#planetary-time) to convert Earth dates into your story’s calendar. Configure day length, year length, labels, and an epoch offset in Settings → Core.

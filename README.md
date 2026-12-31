@@ -48,6 +48,8 @@ Radial Timeline® captures and visualizes four core timelines, letting you see m
 - **Author time**: your scene writing progress with target due dates tracking Todo, Working, Complete, and Overdue.
 - **Progress stages**: manuscript revision stages from Zero draft through Press-ready.
 
+Each scene note gives you one place on the wheel. Use it for a scene, a section, or an entire chapter. [Group notes into chapters](https://github.com/EricRhysTaylor/radial-timeline/wiki/Settings-Advanced#chapters--scene-notes) using the Chapter property or folders.
+
 The mode buttons run in this order: Progress, Narrative, Chronologue, and Gossamer. Narrative and Chronologue keep subplot colors front-and-center so you can compare structure without workflow noise. When you need to see Todo/Working/Overdue status or progress stage colors, switch to Progress Mode, where the combined outer ring is replaced by a single-subplot view and scenes inherit the author-status and progress-stage palette.
 
 In Chronologue, **time references** point from a scene to the dates it mentions, with arrowheads that show which way each date lies; hover a scene's source circle to see every reference at once.

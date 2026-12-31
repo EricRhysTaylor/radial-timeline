@@ -5756,7 +5756,6 @@ export const zh: DeepPartial<TranslationKeys> = {
             setUpAi: '设置 AI',
             close: '关闭',
             confirmScenesTitle: '确认场景',
-            confirmScenesSubtitleManual: '每个章节都会拆分为其包含的场景。标记分隔会自动拆分；其他分隔请手动放置。',
             willCreateSceneNotes: '将从 {{chapters}}创建 {{notes}}。',
             headingMarker: '# 标题',
             publishStageLabel: '出版阶段： ',

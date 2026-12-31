@@ -6331,6 +6331,7 @@ export const en = {
             keepLabel: 'Keep as alias'
         },
         onboardingModal: {
+            sceneNoteHelp: 'A scene note can hold a single scene, a section, or an entire chapter. Organize your manuscript however you write.',
             flowSingle: 'Single manuscript file',
             flowDocx: 'Word manuscript (.docx)',
             flowScrivener: 'Scrivener export',
@@ -6395,7 +6396,7 @@ export const en = {
             close: 'Close',
             confirmScenesTitle: 'Confirm scenes',
             confirmScenesSubtitleAi: 'Check where each scene begins before AI drafts the scene notes.',
-            confirmScenesSubtitleManual: 'Each chapter is split into its scenes. Marker breaks split automatically; place any others by hand.',
+            confirmScenesSubtitleManual: 'Keep a chapter in one note or split it into scenes. Check the breaks and add or remove any you need.',
             chaptersWithoutBreaks: '{{chapters}} without scene breaks',
             keepOneScene: 'Keep it as one scene or review suggested breaks.',
             keepEachScene: 'Keep each as one scene or review suggested breaks.',

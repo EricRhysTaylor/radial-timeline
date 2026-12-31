@@ -1,5 +1,7 @@
 Onboarding imports your draft as scene notes with frontmatter. Review scene boundaries, narrative order, and metadata before creating the imported book. Your source manuscript stays untouched.
 
+A scene note can hold a single scene, a section, or an entire chapter. Organize your manuscript however you write. On **Confirm scenes**, keep a chapter together by leaving it without breaks. Add a break where you want another note to begin. A chapter split into three scenes gives you three notes.
+
 Start from **Import a manuscript** on the Welcome screen or **Radial Timeline: Manuscript import** in the Command Palette. The Welcome flow lets you choose an export directly; you do not need to configure Book Manager first.
 
 ## Import sources

@@ -380,6 +380,7 @@ export class OnboardingModal extends Modal {
     contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.onboardingModal.importSubtitle') });
 
     const panel = contentEl.createDiv({ cls: 'ert-panel ert-stack' });
+    panel.createDiv({ cls: 'ert-section-desc', text: t('ui.onboardingModal.sceneNoteHelp') });
     const found = panel.createDiv({ cls: 'ert-stack' });
     found.createDiv({ cls: 'ert-section-desc', text: t('ui.onboardingModal.lookingForExports') });
 
@@ -982,6 +983,8 @@ export class OnboardingModal extends Modal {
       // Without AI, nothing further will "decide" a chapter — it is what it is.
       const undecided = this.canSuggestBreaks(plan);
       const n = segmentCount(plan);
+      // The chapter title is enough until a break creates multiple scenes.
+      countPill.toggle(undecided || n > 1);
       countPill.setText(undecided ? t('ui.onboardingModal.pillUnsplit') : tCount('scene', n));
       countPill.toggleClass('ert-onb-pill--undecided', undecided);
     };

@@ -5754,7 +5754,6 @@ export const ko: DeepPartial<TranslationKeys> = {
             setUpAi: 'AI 설정',
             close: '닫기',
             confirmScenesTitle: '장면 확인',
-            confirmScenesSubtitleManual: '각 장은 장면 단위로 분할됩니다. 마커 구분은 자동으로 분할되며, 나머지는 직접 배치하세요.',
             willCreateSceneNotes: '{{chapters}}에서 {{notes}}을(를) 만듭니다.',
             headingMarker: '# 제목',
             publishStageLabel: 'Publish Stage: ',

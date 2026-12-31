@@ -14,6 +14,8 @@ Timeline display options, chapters and scene notes, frontmatter key remapping, r
 
 ### Chapters & scene notes
 
+A scene note can hold a scene, a section, or an entire chapter. Choose a chapter source for each book if you want to group notes. You can also write without chapter markers.
+
 *   **Show part and chapter markers**: Displays part and chapter boundaries on the Narrative all-scenes ring and reports how many active chapter markers exist in the current book.
 *   **Chapter source**: Chooses where the active book's chapters come from. Pick **Chapter property on scenes** to use the **Chapter** title you give the first scene of each chapter. Or pick a level of folders inside the book's folder, and each folder at that level becomes a chapter named after it. The list shows example folder names for each level. Chapter markers, the Timetable, [Writing Studio](Writing-Studio) and export all use this choice. Chapters follow the timeline's scene order. If another chapter's scenes fall between the scenes of one folder, the setting names that folder, so you can move the scenes or change their order. Each book keeps its own choice.
 *   **Show time margin notation ticks in scene notes**: Marks each time phrase in the margin of scene notes in editing and Reading views. Other notes never show it. Use the menu beside the switch to show **Time and clock** (the prose time on the left, such as `+2h`, and the story clock on the right, such as `11a`), **Time only**, or **Clock only**. Turn it off to hide the ticks; the time summary in the note's title bar stays visible. See [Scene Time](Scene-Time).

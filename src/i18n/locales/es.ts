@@ -5761,7 +5761,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "setUpAi": "Configurar IA",
             "close": "Cerrar",
             "confirmScenesTitle": "Confirmar escenas",
-            "confirmScenesSubtitleManual": "Cada capítulo se divide en sus escenas. Los marcadores se dividen automáticamente; Coloca cualquier otro a mano.",
             "willCreateSceneNotes": "creará {{notes}} de {{chapters}}.",
             "headingMarker": "# Título",
             "publishStageLabel": "Etapa de publicación: ",

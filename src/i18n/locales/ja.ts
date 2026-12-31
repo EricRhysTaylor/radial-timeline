@@ -5755,7 +5755,6 @@ export const ja: DeepPartial<TranslationKeys> = {
             setUpAi: 'AI を設定',
             close: '閉じる',
             confirmScenesTitle: 'シーンを確認',
-            confirmScenesSubtitleManual: '各章はシーンごとに分割されます。マーカーによる区切りは自動で分割されます。それ以外は手動で配置してください。',
             willCreateSceneNotes: '{{chapters}} から {{notes}} を作成します。',
             headingMarker: '# heading',
             publishStageLabel: 'Publish Stage： ',

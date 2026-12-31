@@ -19,6 +19,8 @@ import { bookOwnSubplotColors, subplotsWearingColor, timelineOwnSubplotColors, t
 import { getActiveBook } from '../../utils/books';
 import { bookSetup, changeBookSetup, timelineSetup } from '../../utils/bookSetup';
 import { renderBookSetupRow } from './bookSetupRow';
+import { renderColorThemeRow } from './colorThemeRow';
+import { STAGES, stageColorList, stageColorsFrom } from '../../utils/colorThemes';
 import { clearOwnSubplotColor, setOwnSubplotColor } from '../../utils/ownSubplotColors';
 
 /**
@@ -45,7 +47,7 @@ async function getTimelineSubplotColors(plugin: RadialTimelinePlugin): Promise<M
 }
 
 /** Save a subplot color change and repaint every surface that shows subplot colors. */
-async function applySubplotColorChange(plugin: RadialTimelinePlugin): Promise<void> {
+async function applyColorChange(plugin: RadialTimelinePlugin): Promise<void> {
     await plugin.saveSettings();
     plugin.setCSSColorVariables();
     plugin.onSettingChanged(IMPACT_FULL);
@@ -90,7 +92,7 @@ function renderOwnSubplotColors(container: HTMLElement, plugin: RadialTimelinePl
             const hex = completeHexColor(value);
             if (!hex) return null;
             setOwnSubplotColor(book, subplot, hex);
-            await applySubplotColorChange(plugin);
+            await applyColorChange(plugin);
             void markShared();
             return hex;
         };
@@ -114,7 +116,7 @@ function renderOwnSubplotColors(container: HTMLElement, plugin: RadialTimelinePl
                 withTooltip(button.setIcon('reset'), t('ui.colorsSection.ownColorClear'))
                     .onClick(async () => {
                         clearOwnSubplotColor(book, subplot);
-                        await applySubplotColorChange(plugin);
+                        await applyColorChange(plugin);
                         onCleared();
                     });
             });
@@ -177,7 +179,7 @@ interface CustomPatternsCardHandle {
 function renderCustomPatternsCard(
     parent: HTMLElement,
     plugin: RadialTimelinePlugin,
-    previewStageColor: string,
+    previewStageColor: () => string,
     onListChanged: () => void
 ): CustomPatternsCardHandle {
     const card = parent.createDiv({ cls: 'ert-custom-patterns-card is-hidden' });
@@ -206,7 +208,7 @@ function renderCustomPatternsCard(
             const item = list.createDiv({ cls: 'ert-custom-patterns-item' });
             const swatch = item.createSvg('svg', { attr: { viewBox: '0 0 60 24', width: '60', height: '24', preserveAspectRatio: 'none' } });
             swatch.addClass('ert-working-pattern-preview');
-            renderPatternIntoSvg(swatch, p, previewStageColor);
+            renderPatternIntoSvg(swatch, p, previewStageColor());
             item.createSpan({ cls: 'ert-custom-patterns-item-name', text: p.name });
             const removeBtn = item.createEl('button', { cls: 'clickable-icon ert-custom-patterns-remove' });
             setIcon(removeBtn, 'trash-2');
@@ -275,7 +277,7 @@ function renderCustomPatternsCard(
             name: tentativeName,
             ...result.pattern,
         };
-        renderPatternIntoSvg(previewSvg, tentative, previewStageColor);
+        renderPatternIntoSvg(previewSvg, tentative, previewStageColor());
         saveBtn.removeAttribute('disabled');
         setFeedback(t('ui.colorsSection.validFeedback'), true);
     });
@@ -343,8 +345,7 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
     applyErtHeaderLayout(patternHeading);
 
     const currentPatternId = plugin.settings.workingPatternId ?? DEFAULT_WORKING_PATTERN_ID;
-    const previewStageColor = plugin.settings.publishStageColors?.Author
-        || DEFAULT_SETTINGS.publishStageColors.Author;
+    const previewStageColor = (): string => plugin.settings.publishStageColors.Author;
 
     // Standard Obsidian setting-item row — same look as Toolbar's
     // "Check backdrop properties" row (background card, name on left,
@@ -357,7 +358,7 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
 
     const previewSvg = innerRow.controlEl.createSvg('svg', { attr: { viewBox: '0 0 120 30', width: '120', height: '30', preserveAspectRatio: 'none' } });
     previewSvg.addClass('ert-working-pattern-preview');
-    renderWorkingPatternPreview(previewSvg, currentPatternId, previewStageColor, plugin.settings.customWorkingPatterns);
+    renderWorkingPatternPreview(previewSvg, currentPatternId, previewStageColor(), plugin.settings.customWorkingPatterns);
 
     const getCustoms = (): readonly HeroPattern[] => (plugin.settings.customWorkingPatterns ?? []);
 
@@ -400,7 +401,7 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
             customCardHandle?.hide();
             plugin.settings.workingPatternId = value;
             await plugin.saveSettings();
-            renderWorkingPatternPreview(previewSvg, value, previewStageColor, getCustoms());
+            renderWorkingPatternPreview(previewSvg, value, previewStageColor(), getCustoms());
             plugin.onSettingChanged(IMPACT_FULL);
         });
     });
@@ -409,7 +410,7 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
             .onClick(async () => {
                 plugin.settings.workingPatternId = DEFAULT_WORKING_PATTERN_ID;
                 await plugin.saveSettings();
-                renderWorkingPatternPreview(previewSvg, DEFAULT_WORKING_PATTERN_ID, previewStageColor, getCustoms());
+                renderWorkingPatternPreview(previewSvg, DEFAULT_WORKING_PATTERN_ID, previewStageColor(), getCustoms());
                 dropdownRef?.setValue(DEFAULT_WORKING_PATTERN_ID);
                 customCardHandle?.hide();
                 plugin.onSettingChanged(IMPACT_FULL);
@@ -420,7 +421,7 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
     //     "Custom…" from the dropdown above. Returns null for non-Pro users.
     customCardHandle = renderCustomPatternsCard(patternSection, plugin, previewStageColor, () => {
         if (dropdownRef) populateDropdown(dropdownRef, plugin.settings.workingPatternId ?? DEFAULT_WORKING_PATTERN_ID);
-        renderWorkingPatternPreview(previewSvg, plugin.settings.workingPatternId ?? DEFAULT_WORKING_PATTERN_ID, previewStageColor, getCustoms());
+        renderWorkingPatternPreview(previewSvg, plugin.settings.workingPatternId ?? DEFAULT_WORKING_PATTERN_ID, previewStageColor(), getCustoms());
     });
 
     // --- Publishing Stage Colors ---
@@ -433,11 +434,25 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
     addWikiLink(pubHeading, 'Settings-Core#progress-stage-colors');
     pubHeading.descEl?.addClass('ert-color-section-desc');
     applyErtHeaderLayout(pubHeading);
+    // Each field below shows a stage's color; a theme fills them all at once.
+    const showStage: Array<(hex: string) => void> = [];
+    const stagesChanged = async (): Promise<void> => {
+        await applyColorChange(plugin);
+        renderWorkingPatternPreview(previewSvg, plugin.settings.workingPatternId ?? DEFAULT_WORKING_PATTERN_ID, previewStageColor(), getCustoms());
+    };
+    const updateStageTheme = renderColorThemeRow(pubSection, plugin, 'stages', () => stageColorList(plugin.settings.publishStageColors), async (colors) => {
+        plugin.settings.publishStageColors = stageColorsFrom(colors);
+        colors.forEach((hex, i) => showStage[i](hex));
+        await stagesChanged();
+    });
     const stageGrid = pubSection.createDiv({ cls: 'ert-color-grid' });
-    const stages = Object.entries(plugin.settings.publishStageColors);
-    stages.forEach(([stage, savedColor]) => {
-        const defaultColor = DEFAULT_SETTINGS.publishStageColors[stage as keyof typeof DEFAULT_SETTINGS.publishStageColors];
-        const color = savedColor || defaultColor;
+    STAGES.forEach(stage => {
+        const color = plugin.settings.publishStageColors[stage];
+        const saveStage = async (hex: string): Promise<void> => {
+            plugin.settings.publishStageColors = { ...plugin.settings.publishStageColors, [stage]: hex };
+            await stagesChanged();
+            updateStageTheme();
+        };
         const cell = stageGrid.createDiv({ cls: 'ert-color-grid-item' });
         const label = cell.createDiv({ cls: 'ert-color-grid-label' });
         label.setText(stage);
@@ -452,13 +467,14 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
             onChange: (value) => { void (async () => {
                 const hex = completeHexColor(value);
                 if (hex) {
-                    (plugin.settings.publishStageColors as Record<string, string>)[stage] = hex;
-                    await plugin.saveSettings();
-                    plugin.setCSSColorVariables();
-                    plugin.onSettingChanged(IMPACT_FULL);
+                    await saveStage(hex);
                     textInputRef?.setValue(hex);
                 }
             })(); }
+        });
+        showStage.push(hex => {
+            textInputRef?.setValue(hex);
+            swatchHandle.setValue(hex);
         });
 
         new Settings(control)
@@ -466,20 +482,13 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
                 textInputRef = textInput;
                 textInput.inputEl.classList.add('ert-hex-input');
                 textInput.setValue(color);
-                bindHexTextInput(textInput, swatchHandle, async (hex) => {
-                    (plugin.settings.publishStageColors as Record<string, string>)[stage] = hex;
-                    await plugin.saveSettings();
-                    plugin.setCSSColorVariables();
-                    plugin.onSettingChanged(IMPACT_FULL);
-                });
+                bindHexTextInput(textInput, swatchHandle, saveStage);
             })
             .addExtraButton(button => {
                 withTooltip(button.setIcon('reset'), t('ui.colorsSection.resetTooltip'))
                     .onClick(async () => {
-                        (plugin.settings.publishStageColors as Record<string, string>)[stage] = defaultColor;
-                        await plugin.saveSettings();
-                        plugin.setCSSColorVariables();
-                        plugin.onSettingChanged(IMPACT_FULL);
+                        const defaultColor = DEFAULT_SETTINGS.publishStageColors[stage];
+                        await saveStage(defaultColor);
                         textInputRef?.setValue(defaultColor);
                         swatchHandle.setValue(defaultColor);
                     });
@@ -509,21 +518,30 @@ function renderSubplotRingColors(subplotSection: HTMLElement, plugin: RadialTime
     // Each book has its own ring colors. The section is drawn again when the active book changes.
     const colorsBook = getActiveBook(plugin.settings);
     const updateColorsBookRow = renderBookSetupRow(subplotSection, plugin, colorsBook, 'colors');
-    const subplotGrid = subplotSection.createDiv({ cls: 'ert-color-grid' });
-    const subplotLabels: HTMLElement[] = [];
+    const ringColors = (): string[] => bookSetup(plugin.settings, colorsBook?.id).subplotColors;
+    const showRing: Array<(hex: string) => void> = [];
     // A palette edit can make the main plot's color match an own color below.
     let markOwnShared: () => Promise<void> = async () => {};
-    const saveRing = async (ring: number, hex: string): Promise<void> => {
-        const next = [...bookSetup(plugin.settings, colorsBook?.id).subplotColors];
-        next[ring] = hex;
-        changeBookSetup(plugin.settings, colorsBook?.id, { subplotColors: next });
-        await applySubplotColorChange(plugin);
+    const saveRings = async (colors: readonly string[]): Promise<void> => {
+        changeBookSetup(plugin.settings, colorsBook?.id, { subplotColors: [...colors] });
+        await applyColorChange(plugin);
         updateColorsBookRow();
         void markOwnShared();
     };
+    const updateRingTheme = renderColorThemeRow(subplotSection, plugin, 'rings', ringColors, async (colors) => {
+        const saved = saveRings(colors);
+        colors.forEach((hex, i) => showRing[i](hex));
+        await saved;
+    });
+    const saveRing = async (ring: number, hex: string): Promise<void> => {
+        await saveRings(ringColors().map((color, i) => i === ring ? hex : color));
+        updateRingTheme();
+    };
+    const subplotGrid = subplotSection.createDiv({ cls: 'ert-color-grid' });
+    const subplotLabels: HTMLElement[] = [];
     for (let i = 0; i < 16; i++) {
         const labelText = i === 0 ? t('ui.colorsSection.mainPlotLabel') : t('ui.colorsSection.ringLabel', { number: i + 1 });
-        const current = bookSetup(plugin.settings, colorsBook?.id).subplotColors[i];
+        const current = ringColors()[i];
         const cell = subplotGrid.createDiv({ cls: 'ert-color-grid-item' });
         const label = cell.createDiv({ cls: 'ert-color-grid-label' });
         if (i === 0) {
@@ -547,6 +565,10 @@ function renderSubplotRingColors(subplotSection: HTMLElement, plugin: RadialTime
                     inputRef?.setValue(hex);
                 }
             })(); }
+        });
+        showRing.push(hex => {
+            inputRef?.setValue(hex);
+            swatchHandle.setValue(hex);
         });
 
         new Settings(control)

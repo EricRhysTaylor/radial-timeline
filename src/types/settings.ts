@@ -609,6 +609,21 @@ export interface NewerSchemaRecord {
     [field: string]: unknown;
 }
 
+/** One of the author's own color sets. */
+export interface ColorSet {
+    id: string;
+    name: string;
+    /** The four stage colors, Zero to Press, or the 16 ring colors, outermost first. */
+    colors: string[];
+}
+
+/** The author's own color sets, those for the stages and those for a book's rings (see utils/colorThemes). */
+export interface SavedColorSetsRecord {
+    schemaVersion: 1;
+    stages: ColorSet[];
+    rings: ColorSet[];
+}
+
 /** The narration defaults migration, done (see migrateVaultNarrationDefault). */
 export interface NarrationDefaultsMigration {
     schemaVersion: 1;
@@ -1467,6 +1482,8 @@ export interface RadialTimelineSettings {
     };
     /** Shared by every book until 9.6, as actCount was. */
     subplotColors: string[];
+    /** The author's own color sets, beside the themes that ship (utils/colorThemes). */
+    savedColorSets?: SavedColorSetsRecord | NewerSchemaRecord;
     /** Hero Patterns motif id used for Working-status scene fills. */
     workingPatternId?: string;
     /**

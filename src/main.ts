@@ -92,6 +92,7 @@ import { hasSecret } from './ai/credentials/secretStorage';
 import type { AIProviderId } from './ai/types';
 import { migrateAuthorProgressSettings } from './authorProgress/authorProgressConfig';
 import { sanitizePublishStageColors, sanitizeSubplotColors } from './utils/cssColorSafety';
+import { normalizeSavedColorSets } from './utils/colorThemes';
 import { sanitizeStoredHeroPatterns } from './renderer/components/heroPatternValidator';
 import { scheduleCommunityProjectSync, cancelPendingCommunityProjectSync } from './communityShare/communityShareClient';
 import { COMMUNITY_AUTO_SYNC_INTERVAL_MS, CommunityMailbox } from './communityShare/communityMailbox';
@@ -1274,6 +1275,7 @@ export default class RadialTimelinePlugin extends Plugin {
         // custom pattern that breaks the paste rules is dropped.
         this.settings.publishStageColors = sanitizePublishStageColors(this.settings.publishStageColors, DEFAULT_SETTINGS.publishStageColors);
         this.settings.subplotColors = sanitizeSubplotColors(this.settings.subplotColors, DEFAULT_SETTINGS.subplotColors);
+        this.settings.savedColorSets = normalizeSavedColorSets(this.settings.savedColorSets);
         this.settings.customWorkingPatterns = sanitizeStoredHeroPatterns(this.settings.customWorkingPatterns);
         await waitFor(loading => this.hydrateInquirySessionsFromVault(loading));
         if (this.settings.publishStageColors?.House === '#DA7847') {

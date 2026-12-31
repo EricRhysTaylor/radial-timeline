@@ -2359,6 +2359,7 @@ export class ManuscriptOptionsModal extends Modal {
         this.selectedExportProfileId = template.id;
         this.selectedExportProfile = template;
         await saving;
+        // The preset last used anywhere waits: every save hands it to the active book when that book has nothing saved.
         if (pickId === this.presetPickId && this.getSourceBook()?.id === bookId) await this.rememberLastUsedTemplate(template.id);
         this.refreshTemplateDropdown();
         this.updateExportProfileSummary();
@@ -2428,14 +2429,12 @@ export class ManuscriptOptionsModal extends Modal {
         if (this.wordCountBookId && this.source?.kind !== 'book') {
             this.bookWordCounts ??= { computer: this.updateWordCounts, tablet: this.tabletWordCounts };
         }
-        // Remembered for the book open now, before the scenes load. The last pick wins, however long each one loads.
         const pickId = ++this.presetPickId;
         const bookId = this.getSourceBook()?.id;
-        this.rememberForBook(template.id);
         await this.applyTemplate(template);
-        // The preset last used anywhere waits: every save hands it to the active book when that book has nothing saved.
-        if (pickId === this.presetPickId && this.getSourceBook()?.id === bookId) await this.rememberLastUsedTemplate(template.id);
-        else await this.plugin.saveSettings();
+        // Another preset was picked or the author changed book while this one was loading, so it isn't the choice to remember.
+        if (pickId !== this.presetPickId || this.getSourceBook()?.id !== bookId) return;
+        await this.rememberLastUsedTemplate(template.id);
     }
 
     private async applyTemplate(

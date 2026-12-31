@@ -462,8 +462,22 @@ describe.each([['the computer', true], ['a tablet', false]] as const)('the remem
         openBook('a');
         for (let i = 0; i < 10; i += 1) { finish.shift()?.(); await Promise.resolve(); await Promise.resolve(); }
         await working;
-        const id = how === 'saved' ? settings.exportProfiles?.[0]?.id : 'on';
-        expect(settings.bookPublishingPreferences?.map(book => [book.bookId, book.lastUsedExportProfileId])).toEqual([['b', id]]);
+        // A new preset stays with the book it was saved for. A pick left before its scenes were in is not remembered.
+        const expected = how === 'saved' ? [['b', settings.exportProfiles?.[0]?.id]] : [];
+        expect(settings.bookPublishingPreferences?.map(book => [book.bookId, book.lastUsedExportProfileId])).toEqual(expected);
+    });
+
+    it('keeps a book on its preset when the author leaves it before a built-in preset has loaded', async () => {
+        const { modal, settings, remembered, openBook } = await openWindow();
+        await modal['applyTemplateById']('off');
+        const { finish, call } = slow();
+        Object.assign(modal, { loadScenesForOrder: call });
+        const picking = modal['applyTemplateById']('builtin:ai-review');
+        openBook('b');
+        finish[0]();
+        await picking;
+        expect(remembered()).toEqual(['off', undefined]);
+        expect(settings.lastUsedExportProfileId).toBe('off');
     });
 
     it('still takes the Words choice of a preset picked for the book', async () => {

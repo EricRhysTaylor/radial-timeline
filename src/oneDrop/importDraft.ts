@@ -103,7 +103,7 @@ function wordsOf(model: ManuscriptModel): number[] {
     return counts;
 }
 
-/** The highest act a file can name, unless the vault itself has more. A date in the Act column is no act, and a tab with millions of acts would never open. */
+/** The highest act a file can name, unless the vault has more or the book has that many scenes. A date in the Act column is no act, and a tab with millions of acts would never open. */
 const MAX_NAMED_ACT = 99;
 
 /** What the files say about acts, without numbers that can't be one. */
@@ -120,7 +120,7 @@ export function draftBook(model: ManuscriptModel, edits: ImportEdits, propose: P
     const mapped = applyMetadataMappingToModel(model, edits.mapping);
     const base = propose(mapped, { publishStage: edits.stage });
     const words = wordsOf(model);
-    const naming = scenesNamingActs(mapped, Math.max(MAX_NAMED_ACT, base.actCount));
+    const naming = scenesNamingActs(mapped, Math.max(MAX_NAMED_ACT, base.actCount, words.length));
     const fileActCount = Math.max(base.actCount, resolveImportActs(naming, base.actCount).highest);
     const actCount = edits.actCount ?? fileActCount; // SAFE: no number picked yet, so the book keeps the one it came with
     const named = resolveImportActs(naming, fileActCount);

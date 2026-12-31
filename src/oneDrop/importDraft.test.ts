@@ -140,6 +140,16 @@ describe('the import draft', () => {
         expect(draftBook(high.model, setColumnTarget(high.edits, setting, { target: 'rt-key', key: 'Act' }), (from, options) => many.buildStructureOnlyProposals(from, options)).scenes.map(scene => scene.act)).toEqual([1, 2, 3, 99, 100, 101]);
     });
 
+    it('keeps every act of a book that names a hundred, in a vault with three', async () => {
+        const acts = Array.from({ length: 100 }, (_, index) => index + 1);
+        const model: ManuscriptModel = { sourceKind: 'txt', customFields: ['Part'], chapters: [{ title: null, scenes: acts.map(act => ({
+            title: `Day ${act}`, rawText: 'one', knownMetadata: { Part: String(act) }, knownSynopsis: null, sourceRef: `Draft/${act} Day.txt`,
+        })) }] };
+        const book = draftBook(model, startingEdits(model, { title: 'Days', mapping: { Part: { target: 'rt-key', key: 'Act' } } }), propose);
+        expect(book.actCount).toBe(100);
+        expect(book.scenes.at(-1)?.act).toBe(100);
+    });
+
     it('keeps every property of a note under its own name, and sends an export’s columns to scene fields', () => {
         const model: ManuscriptModel = { sourceKind: 'md', chapters: [{ title: null, scenes: [{ title: 'One', rawText: 'a', knownSynopsis: null, sourceRef: 'One.md',
             knownMetadata: { Date: 'May 1', 'Story Date': 'May 2', Theme: 'Pride', Target: '900' } }] }], customFields: ['Date', 'Story Date', 'Target', 'Theme'] };

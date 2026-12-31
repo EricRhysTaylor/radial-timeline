@@ -65,6 +65,27 @@ describe('reading a dropped manuscript', () => {
         expect(await synopses({ 'Draft/A list.csv': outline('Unrelated'), 'Outline.csv': outline('New') })).toEqual(['New', 'New']);
         expect(await synopses({ 'Outline.csv': outline('New'), 'Draft/TOC.md': '- One', 'Draft/3 Placeholder.txt': ' \n' })).toEqual(['New', 'New']);
         expect(await synopses({ 'Outline.csv': outline('Another book', ['One', 'Three']) })).toEqual([null, null]);
+        expect(await synopses({ 'Draft/Export.csv': outline('New'), 'Previous.csv': outline('Old') })).toEqual(['New', 'New']);
+        expect(await synopses({ 'Draft/Outline.csv': outline('New'), 'Draft/Research/Draft outline.csv': outline('Old') })).toEqual(['New', 'New']);
+    });
+
+    it('reads loose scenes with the outline dropped beside them, and leaves their snapshots out', async () => {
+        const read = await scenesOf({ 'One Snapshots/1 Old.txt': 'x', '1 One.txt': 'a', '2 Two.txt': 'b', 'Outline.csv': 'Title,Synopsis\nOne,First\nTwo,Second' });
+        expect(flattenScenes(read.model).map(scene => [scene.title, scene.knownSynopsis])).toEqual([['One', 'First'], ['Two', 'Second']]);
+    });
+
+    it('reads folders dropped together as one book, in their order', async () => {
+        const read = await scenesOf({ 'ACT 2/1 Three.txt': 'c', 'ACT 1/1 One.txt': 'a', 'ACT 1/2 Two.txt': 'b', 'Outline.csv': 'Title,Synopsis\nOne,First\nTwo,Second\nThree,Third' });
+        expect(flattenScenes(read.model).map(scene => [scene.title, scene.sourceAct, scene.knownSynopsis])).toEqual([['One', 1, 'First'], ['Two', 1, 'Second'], ['Three', 2, 'Third']]);
+        expect((await scenesOf({ '2 Autumn/1 Three.md': 'c', '1 Spring/1 One.md': 'a' })).titles).toEqual(['One', 'Three']);
+    });
+
+    it('asks about an outline that misses a new scene, and keeps the synopses that match', async () => {
+        const files = { 'Draft/1 One.txt': 'a', 'Draft/2 Two.txt': 'b', 'Draft/3 New.txt': 'c', 'Draft.csv': 'Title,Synopsis\nOne,First\nTwo,Second' };
+        expect((await readManuscript(drop(files))).kind).toBe('problems');
+        const anyway = await readManuscript(drop(files), { importAnyway: true });
+        if (anyway.kind !== 'read') throw new Error(anyway.kind);
+        expect(flattenScenes(anyway.model).map(scene => scene.knownSynopsis)).toEqual(['First', 'Second', null]);
     });
 
     it('keeps both halves of a split note in the act its folder names', async () => {

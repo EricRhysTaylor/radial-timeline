@@ -108,31 +108,69 @@ export function vaultChoice(app: App, item: TFolder | TFile): ManuscriptChoice {
     return { name: item.name, load, canReload: true };
 }
 
+/** The folder every one of these paths sits in, or null when they don't share one. */
+function sharedFolder(paths: string[]): string | null {
+    const tops = new Set(paths.map(path => path.includes('/') ? path.slice(0, path.indexOf('/')) : ''));
+    const [only] = tops;
+    return tops.size === 1 && only ? only : null;
+}
+
 /** Files from the computer. `scrivenerProject` is set when a .scriv was dropped, which is never walked. */
 export function computerManuscript(entries: Array<{ path: string; file: File }>, scrivenerProject = false): ManuscriptFiles {
-    const files = entries.filter(({ path }) => !isScrivenerProject(path))
-        .map(({ path, file }) => ({ path, text: () => file.text(), bytes: () => file.arrayBuffer() }));
-    const top = files.map(({ path }) => path.split('/')).find(parts => parts.length > 1)?.[0];
+    const dropped = entries.filter(({ path }) => !isScrivenerProject(path));
+    const own = dropped.filter(({ path }) => !inSnapshots(path));
+    const isProse = ({ path }: { path: string }): boolean => isProseFileName(fileName(path));
+    // The folder the text is in. An outline or a snapshot dropped with it has no say.
+    const named = own.some(isProse) ? own.filter(isProse) : own.length > 0 ? own : dropped;
+    const exportFolder = sharedFolder(named.map(({ path }) => path));
+    const first = named.find(({ path }) => path.includes('/')) ?? named[0]; // SAFE: loose files carry no folder, so the first file names the book
+    const name = exportFolder ?? (first ? first.path.split('/')[0] : ''); // SAFE: scenes that share no folder take the first one's name
+    // Loose files, or several folders, are read as one folder that holds them all.
+    const files: ManuscriptFile[] = dropped.map(({ path, file }) =>
+        ({ path: exportFolder ? path : `${name}/${path}`, text: () => file.text(), bytes: () => file.arrayBuffer() }));
     return {
-        name: top ?? (files.length > 0 ? files[0].path : ''), // SAFE: loose files carry no folder, so the first file names the book
-        vaultFolder: '', files,
-        outline: async () => {
-            const own = files.filter(file => !inSnapshots(file.path));
-            const inside = own.filter(file => !top || file.path.startsWith(`${top}/`));
-            const beside = own.filter(file => !inside.includes(file));
-            const level = (from: typeof files, mustListAll: boolean): OutlineLevel =>
-                ({ files: from.map(file => ({ name: fileName(file.path), read: file.text })), mustListAll });
-            const isNamed = (file: ManuscriptFile): boolean => outlineRank(fileName(file.path), top) < 2;
-            // An outline has to list the files that become scenes, so an empty one doesn't count.
-            const scenes: string[] = [];
-            for (const file of beside.some(other => fileExtension(other.path) === 'csv') ? inside : []) {
-                const name = fileName(file.path);
-                if (isProseFileName(name) && /^(md|txt)$/.test(fileExtension(name)) && stripFrontmatter(await file.text()).trim()) scenes.push(name);
-            }
-            return pickOutline([level(inside.filter(isNamed), false), level(beside, true), level(inside.filter(file => !isNamed(file)), false)], top, scenes);
-        },
+        name, vaultFolder: '', files,
+        outline: () => computerOutline(files.filter(file => !inSnapshots(file.path)), name, exportFolder),
         scrivenerProject: scrivenerProject || entries.some(({ path }) => isScrivenerProject(path)),
     };
+}
+
+/**
+ * The export's outline among files from the computer. One that has the export's
+ * name, or "outline" in its own, comes before other lists; one in the export
+ * comes before one beside it, which has to list every scene; and one nearer the
+ * top comes before one deeper down. When none fits, a named one beside the
+ * export that lists most scenes is taken: the import then says which scenes it
+ * misses, and the author decides.
+ */
+async function computerOutline(files: ManuscriptFile[], folder: string, exportFolder: string | null): Promise<OutlineFile | null> {
+    const lists = files.filter(file => fileExtension(file.path) === 'csv');
+    if (lists.length === 0) return null;
+    // An outline has to list the files that become scenes, so an empty one doesn't count.
+    const scenes: string[] = [];
+    const inside = (file: ManuscriptFile): boolean => file.path.startsWith(`${folder}/`);
+    for (const file of files.filter(inside)) {
+        const name = fileName(file.path);
+        if (isProseFileName(name) && /^(md|txt)$/.test(fileExtension(name)) && stripFrontmatter(await file.text()).trim()) scenes.push(name);
+    }
+    const isNamed = (file: ManuscriptFile): boolean => outlineRank(fileName(file.path), exportFolder ?? undefined) < 2; // SAFE: scenes that share no folder have no export name to match
+    const level = (from: ManuscriptFile[], mustList: OutlineLevel['mustList']): OutlineLevel =>
+        ({ files: from.map(file => ({ name: fileName(file.path), read: file.text })), mustList });
+    const byDepth = (from: ManuscriptFile[], mustList: OutlineLevel['mustList']): OutlineLevel[] => {
+        const depth = (file: ManuscriptFile): number => file.path.split('/').length;
+        return [...new Set(from.map(depth))].sort((a, b) => a - b).map(at => level(from.filter(file => depth(file) === at), mustList));
+    };
+    const within = lists.filter(inside);
+    const beside = lists.filter(file => !inside(file));
+    const others = within.filter(file => !isNamed(file));
+    return pickOutline([
+        ...byDepth(within.filter(isNamed), 'any'),
+        level(beside.filter(isNamed), 'all'),
+        ...byDepth(others, 'all'),
+        level(beside, 'all'),
+        level(beside.filter(isNamed), 'most'),
+        ...byDepth(others, 'any'),
+    ], exportFolder ?? undefined, scenes); // SAFE: as above
 }
 
 function frontmatterOf(content: string): Record<string, unknown> | null {

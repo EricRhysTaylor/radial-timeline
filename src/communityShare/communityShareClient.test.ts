@@ -24,7 +24,7 @@ import { CommunityMailbox } from './communityMailbox';
 import { bookDetailsVault } from '../../tests/helpers/bookDetailsVault';
 import { computerWithFolders, openFrom } from '../../tests/helpers/vaultFolders';
 import { checkCommunityConnectionHere, warnIfCommunityNotConnectedHere } from './connectionHere';
-import { buildDefaultCommunityShareSettings, normalizeCommunityShareSettings } from './communityShareSettings';
+import { buildCommunityShareModeUpdate, buildDefaultCommunityShareSettings, normalizeCommunityShareSettings } from './communityShareSettings';
 import { COMMUNITY_DAILY_BACKFILL_VERSION, buildCommunitySharePreview } from './communitySharePreview';
 import type { CommunityDailyBackfillRecord } from '../types/settings';
 import {
@@ -877,6 +877,7 @@ describe('Community Share activation client', () => {
         vi.clearAllMocks();
         const settings = plugin.settings.communityShare;
         settings.enabled = true;
+        settings.tier = 2;
         settings.connection = {
             status: 'connected',
             connectionId: 'conn-1',
@@ -914,6 +915,7 @@ describe('Community Share activation client', () => {
         vi.clearAllMocks();
         const settings = plugin.settings.communityShare;
         settings.enabled = true;
+        settings.tier = 2;
         settings.connection = {
             status: 'connected',
             connectionId: 'conn-1',
@@ -951,6 +953,7 @@ describe('Community Share activation client', () => {
         vi.clearAllMocks();
         const settings = plugin.settings.communityShare;
         settings.enabled = true;
+        settings.tier = 2;
         settings.connection = { status: 'connected', connectionId: 'conn-1', profileId: 'profile-1', projectId: 'p-1', secretId: 'rt.community-share.connection-secret' };
         secrets.set('rt-community-share-connection-secret', 'rtcs_current-secret');
         const book = { id: 'book-1', title: 'First', publicDescription: 'New description' };
@@ -1024,7 +1027,7 @@ describe('Community Share activation client', () => {
 
         const result = await syncCommunityProjects(plugin as never);
 
-        const request = mockedRequestUrl.mock.calls[0]?.[0] as { body: string; url: string };
+        const request = mockedRequestUrl.mock.calls[1]?.[0] as { body: string; url: string };
         const body = JSON.parse(request.body) as { projects: Array<Record<string, unknown>> };
         expect(request.url).toContain('/community-project-sync');
         expect(body.projects[0]).toEqual({
@@ -1097,6 +1100,7 @@ describe('Community Share activation client', () => {
             vi.clearAllMocks();
             const settings = plugin.settings.communityShare;
             settings.enabled = true;
+            settings.tier = 2;
             // Its own connection: the client remembers the names Community showed for each.
             settings.connection = { status: 'connected', connectionId: `label-${++connection}`, profileId: 'profile-1', projectId: 'p-1', secretId: 'rt.community-share.connection-secret' };
             secrets.set('rt-community-share-connection-secret', 'rtcs_current-secret');
@@ -2038,6 +2042,44 @@ describe('standing-share exits: begin, pause, resume, session post', () => {
         expect(plugin.saveSettings).toHaveBeenCalled();
     });
 
+    it('Private Sync checks visibility every time and holds edits to public books', async () => {
+        const h = createPluginHarness();
+        await armReadyToPublish(h);
+        const { plugin } = h;
+        Object.assign(plugin.settings.communityShare, buildCommunityShareModeUpdate('private'));
+        Object.assign(plugin.settings, { books: [
+            { id: 'public-id', title: 'Edited title', publicDescription: 'Edited', sourceFolder: 'Public' },
+            { id: 'private-id', title: 'Draft', sourceFolder: 'Private' }
+        ] });
+        const sent: string[][] = [];
+        const request = vi.spyOn(obsidian, 'requestUrl').mockReset().mockImplementation(async input => {
+            const { url, body } = input as { url: string; body: string };
+            if (url.endsWith('community-share-context')) return { status: 200, text: JSON.stringify({
+                ok: true, projects: [{ plugin_book_key: 'public-id', visibility: 'public' }, { plugin_book_key: 'private-id', visibility: 'private' }]
+            }) } as never;
+            sent.push(JSON.parse(body).projects.map((row: { book_key: string }) => row.book_key));
+            return { status: 200, text: JSON.stringify({ ok: true, created: 0, updated: 1, projects: [] }) } as never;
+        });
+        await syncCommunityProjects(plugin as never);
+        expect(sent).toEqual([['private-id']]);
+        request.mockResolvedValueOnce({ status: 503, text: '{}' } as never);
+        await expect(syncCommunityProjects(plugin as never)).rejects.toThrow();
+        expect(sent).toHaveLength(1);
+    });
+
+    it('resuming after leaving Private Sync cannot start publishing', async () => {
+        const h = createPluginHarness();
+        await armReadyToPublish(h);
+        const { plugin } = h;
+        Object.assign(plugin.settings.communityShare, buildCommunityShareModeUpdate('private'));
+        const request = vi.spyOn(obsidian, 'requestUrl').mockReset().mockResolvedValue({ status: 200, text: '{"ok":true}' } as never);
+        await pauseCommunitySharing(plugin as never);
+        Object.assign(plugin.settings.communityShare, buildCommunityShareModeUpdate('progress'));
+        await resumeCommunitySharing(plugin as never);
+        expect(plugin.settings.communityShare.scheduledPublishEnabled).toBe(false);
+        expect(request.mock.calls.map(([input]) => (input as { url: string }).url).join(' ')).not.toMatch(/community-(share-publish|daily-sync)/);
+    });
+
     it('pauseCommunitySharing freezes every exit and records the pause', async () => {
         const harness = createPluginHarness();
         await armReadyToPublish(harness);
@@ -2057,6 +2099,7 @@ describe('standing-share exits: begin, pause, resume, session post', () => {
         const harness = createPluginHarness();
         await armReadyToPublish(harness);
         const { plugin } = harness;
+        plugin.settings.communityShare.scheduledPublishEnabled = true;
         await pauseCommunitySharing(plugin as never);
         const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({ status: 200, text: JSON.stringify(publishedBody) } as never);
 
@@ -2143,6 +2186,7 @@ describe('Community Share activation without a book', () => {
         const { plugin, secrets } = harness;
         const settings = plugin.settings.communityShare;
         settings.enabled = true;
+        settings.tier = 2;
         settings.connection = {
             status: 'connected',
             connectionId: 'conn-1',

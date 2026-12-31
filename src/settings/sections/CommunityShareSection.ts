@@ -358,14 +358,14 @@ function renderSharingAction(
                 idleText, busyText: t('ui.communityShareSection.resumingButton'), enabled: true,
                 failed: t('ui.communityShareSection.resumeFailed'),
                 work: () => resumeCommunitySharing(plugin),
-                done: () => { new Notice(t('ui.communityShareSection.resumedNotice')); redraw(); },
+                done: () => { new Notice(t(deriveCommunityShareMode(normalizeCommunityShareSettings(plugin.settings.communityShare)) === 'private' ? 'ui.communityShareSection.syncResumedNotice' : 'ui.communityShareSection.resumedNotice')); redraw(); },
             }));
         } else if (state.action === 'pause') {
             const idleText = t(deriveCommunityShareMode(normalizeCommunityShareSettings(plugin.settings.communityShare)) === 'private' ? 'ui.communityShareSection.pauseSync' : 'ui.communityShareSection.pauseButton');
             button.setButtonText(idleText).onClick(() => runSharingButton(plugin, button, {
                 idleText, enabled: true, failed: t('ui.communityShareSection.pauseFailed'),
                 work: () => pauseCommunitySharing(plugin),
-                done: () => { new Notice(t('ui.communityShareSection.pausedNotice')); redraw(); },
+                done: () => { new Notice(t(deriveCommunityShareMode(normalizeCommunityShareSettings(plugin.settings.communityShare)) === 'private' ? 'ui.communityShareSection.syncPausedNotice' : 'ui.communityShareSection.pausedNotice')); redraw(); },
             }));
         } else {
             const idleText = t('ui.communityShareSection.beginButton');

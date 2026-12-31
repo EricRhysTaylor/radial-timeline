@@ -103,7 +103,7 @@ export function transferNotePath(folder: string, fileName: string): string {
  * when that name is taken or is one Windows keeps for a device.
  */
 export function suggestTransferFolder(title: string, activeBookFolder: string | undefined, isTaken: (folder: string) => boolean): string {
-    const folder = activeBookFolder?.trim() ?? '';
+    const folder = normalizePath(activeBookFolder?.trim() ?? '');
     const parent = /\/scenes$/i.test(folder) ? dirname(dirname(folder)) : dirname(folder);
     const base = withoutTrailingDots(sanitizeFileName(title)) || 'Book'; // SAFE: a title with no characters a folder name can hold still needs a folder name
     // "CON 2" is a name Windows keeps as written; "nul.txt 2" is still the device NUL, so its number goes before the period.

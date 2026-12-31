@@ -1383,10 +1383,10 @@ async function syncCommunityProjectsNow(
  * under a guessed name. Returns this request's own answers: null for a book
  * with no card, nothing for one it didn't ask about.
  */
-export async function loadBookCards(plugin: RadialTimelinePlugin, books: BookProfile[], { beyondList = true, askAgain = false } = {}): Promise<Map<string, BookCard | null>> {
+export async function loadBookCards(plugin: RadialTimelinePlugin, books: BookProfile[], { beyondList = true, askAgain = false, checkVisibility = false } = {}): Promise<Map<string, BookCard | null>> {
     const answers = new Map<string, BookCard | null>();
     if (!expectsBookListSync(normalizeCommunityShareSettings(plugin.settings.communityShare))) return answers; // SAFE: with no connection to send on there is no card to read; every sender checks that itself
-    if (!books.some(book => needsCardName(plugin, book, beyondList) && (askAgain || !communityBookFor(plugin, book.id)))) return answers;
+    if (!checkVisibility && !books.some(book => needsCardName(plugin, book, beyondList) && (askAgain || !communityBookFor(plugin, book.id)))) return answers;
     const before = new Map(books.filter(book => askAgain || !communityBookFor(plugin, book.id)).map(book => [book.id, communityBooks.get(book.id)]));
     const { connectionId } = plugin.settings.communityShare!.connection; // SAFE: expectsBookListSync is false without a connection
     const { projects } = await fetchCommunityShareContext(plugin);
@@ -1531,14 +1531,25 @@ async function postCommunityProjects(plugin: RadialTimelinePlugin, edits: Map<st
 
     const listNow = () => (plugin.settings.books ?? []).slice(0, 50); // SAFE: no books configured means nothing to sync; the empty-list branch below returns early
     const overLabel = (book: BookProfile) => (titleOverLabel?.bookId === book.id && book.publicLabel?.trim() === titleOverLabel.label ? readerName(titleOverLabel.title) : undefined);
-    const noCards = await loadBookCards(plugin, listNow().filter(book => overLabel(book) === undefined), { beyondList: false })
+    const privateSync = () => deriveCommunityShareMode(normalizeCommunityShareSettings(plugin.settings.communityShare)) === 'private';
+    // Visibility can change on the site. Never send cached or unchecked edits in Private Sync.
+    const cards = privateSync() && listNow().length
+        ? await loadBookCards(plugin, listNow(), { askAgain: true, checkVisibility: true })
+        : undefined;
+    const noCards = cards ? undefined : await loadBookCards(plugin, listNow().filter(book => overLabel(book) === undefined), { beyondList: false })
         .then(() => undefined, (error: unknown) => (error instanceof Error ? error : new Error(String(error))));
     if (titleOverLabel) await assertChoiceHolds(plugin, titleOverLabel, options.connectionId);
     assertInTime();
     // Read again: another computer's settings can have replaced the books while Community was asked.
     const listed = listNow();
     // From here to the request nothing waits, so each name is the one the book has as it is sent.
-    const books = listed.filter(book => (overLabel(book) ?? nameToSend(plugin, book)) !== undefined);
+    const books = listed.filter(book => {
+        if (privateSync() || cards) {
+            const card = cards?.get(book.id);
+            if (card !== null && card?.visibility !== 'private') return false;
+        }
+        return (overLabel(book) ?? nameToSend(plugin, book)) !== undefined;
+    });
     // Without the cards, only the books that need one stay behind.
     if (noCards && !books.length) throw noCards;
     leftOut = { connectionId, bookIds: new Set(listed.filter(book => !books.includes(book)).map(book => book.id)) };
@@ -1741,6 +1752,7 @@ export async function pauseCommunitySharing(plugin: RadialTimelinePlugin): Promi
     plugin.settings.communityShare = normalizeCommunityShareSettings({
         ...current,
         scheduledPublishEnabled: false,
+        resumePublishing: current.sharingPaused ? current.resumePublishing : current.scheduledPublishEnabled,
         // Hard freeze: block report sync, daily aggregates, project shell sync,
         // APR uploads, session feed posts and timeline updates until the author
         // resumes. The one exception is the notice below: that it paused, and when.
@@ -1768,7 +1780,7 @@ export async function resumeCommunitySharing(plugin: RadialTimelinePlugin): Prom
         sharingPaused: false,
         sharingPausedAt: undefined,
         sharingNoticeOwed: hasCommunityConnection(current) ? { action: 'resume', ...(untoldPause ? { pausedAt: untoldPause } : {}) } : undefined,
-        scheduledPublishEnabled: deriveCommunityShareMode(current) !== 'private',
+        scheduledPublishEnabled: current.resumePublishing === true && deriveCommunityShareMode(current) !== 'private',
         publishHistory: appendHistory(current, {
             id: `resume-${at}`,
             action: 'resume',
@@ -1781,8 +1793,10 @@ export async function resumeCommunitySharing(plugin: RadialTimelinePlugin): Prom
     await tellOwedSharingNotice(plugin);
     // Push anything that changed while paused so the website catches up, then
     // refresh the daily aggregate companion. Both handle their own failures.
-    await syncCommunityShareIfDue(plugin);
-    await syncCommunityDailyIfEligible(plugin);
+    if (plugin.settings.communityShare.scheduledPublishEnabled) {
+        await syncCommunityShareIfDue(plugin);
+        await syncCommunityDailyIfEligible(plugin);
+    }
     await syncCommunityTimelinesIfDue(plugin);
 }
 
@@ -2370,13 +2384,6 @@ async function pushTimeline(plugin: RadialTimelinePlugin, asked: Pick<BookProfil
     const profileId = connection.profileId;
     if (!profileId) throw new CommunityShareError('connection_required', t('ui.communityShareClient.connectBeforeSync'));
 
-    // Keep timeline updated turned back on: Community hears that first, since a
-    // push does not end a stop. Turning it on (create) is the moment it is owed.
-    const stopped = timelineShareFor(normalizeCommunityShareSettings(plugin.settings.communityShare), book.id);
-    if (create && stopped && !stopped.enabled && resumeAfterStop(stopped).updatesNoticeOwed) {
-        await saveTimelineRecord(plugin, book.id, profileId, record => ({ ...record, ...resumeAfterStop(record), updatesStoppedAt: undefined }));
-    }
-
     const hold = timelineScanHold(plugin, book);
     if (hold) {
         throw new CommunityShareError(TIMELINE_SCAN_HELD, t(hold.kind === 'folder'
@@ -2422,7 +2429,7 @@ async function pushTimeline(plugin: RadialTimelinePlugin, asked: Pick<BookProfil
     if (payload.items.length === 0) {
         throw new CommunityShareError('empty_timeline', t('ui.communityShareClient.timelineNoScenes'));
     }
-    if (previous?.updatesNoticeOwed?.action === 'resume') await tellOwedUpdatesNotice(plugin, book.id);
+    const retryResume = previous?.updatesNoticeOwed?.action === 'resume';
 
     const hash = await sha256Hex(timelinePayloadFingerprint(payload));
     // Community holds a changed send from a computer it hasn't seen with the
@@ -2436,7 +2443,7 @@ async function pushTimeline(plugin: RadialTimelinePlugin, asked: Pick<BookProfil
     const standingKey = await standingHereStorageKey(currentSecret);
     const checkIn = !create && previous?.lastSentHash === hash
         && needsCheckIn(readStandingHere(plugin, standingKey), book.id, previous.documentRevision);
-    if (!create && previous?.lastSentHash === hash && !checkIn) {
+    if (!create && previous?.lastSentHash === hash && !checkIn && !retryResume) {
         // Nothing the website reads changed, but a note that holds an id may have
         // been renamed: remember it under its new path, or a later duplicate could
         // take the id from it.
@@ -2460,6 +2467,19 @@ async function pushTimeline(plugin: RadialTimelinePlugin, asked: Pick<BookProfil
         if (status.shared && status.share?.status !== 'private') {
             throw new CommunityShareError('timeline_live', t('ui.communityShareSection.privateLiveTimeline'));
         }
+        if (!canShareTimelineToCommunity(assertStillSendable(plugin, connection))) {
+            throw new CommunityShareError('sharing_level_required', t('ui.communityShareClient.timelineLevelRequired'));
+        }
+    }
+    // Keep timeline updated turned back on: Community hears that first, since a
+    // push does not end a stop. Turning it on (create) is the moment it is owed.
+    const stopped = timelineShareFor(normalizeCommunityShareSettings(plugin.settings.communityShare), book.id);
+    if (create && stopped && !stopped.enabled && resumeAfterStop(stopped).updatesNoticeOwed) {
+        await saveTimelineRecord(plugin, book.id, profileId, record => ({ ...record, ...resumeAfterStop(record), updatesStoppedAt: undefined }));
+    }
+
+    if (retryResume || (create && stopped && !stopped.enabled && resumeAfterStop(stopped).updatesNoticeOwed)) {
+        await tellOwedUpdatesNotice(plugin, book.id);
         if (!canShareTimelineToCommunity(assertStillSendable(plugin, connection))) {
             throw new CommunityShareError('sharing_level_required', t('ui.communityShareClient.timelineLevelRequired'));
         }

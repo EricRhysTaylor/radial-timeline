@@ -214,6 +214,7 @@ export function canShareTimelineToCommunity(settings: CommunityShareSettings): b
 export function buildCommunityShareModeUpdate(mode: CommunityShareMode): Partial<CommunityShareSettings> {
     return {
         enabled: true,
+        resumePublishing: false,
         ...(mode === 'private' ? { scheduledPublishEnabled: false } : {}),
         tier: COMMUNITY_SHARE_MODE_TIERS[mode],
         audience: mode === 'private' ? 'private_draft' : 'public',
@@ -508,6 +509,7 @@ export function normalizeCommunityShareSettings(raw?: Partial<CommunityShareSett
         // Hard-freeze flag: absent in pre-existing data normalizes to false,
         // so an untouched connection keeps its current behavior.
         sharingPaused: input?.sharingPaused === true,
+        resumePublishing: input?.sharingPaused === true && input.resumePublishing === true,
         sharingPausedAt: input?.sharingPaused === true && isTime(input.sharingPausedAt) ? input.sharingPausedAt : undefined,
         sharingNoticeOwed: normalizeSharingNotice(input?.sharingNoticeOwed),
         sceneTextLevel: input?.sceneTextLevel === true,

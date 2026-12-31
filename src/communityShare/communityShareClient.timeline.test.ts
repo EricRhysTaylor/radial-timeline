@@ -125,7 +125,7 @@ function respondToProjectSyncAndTimeline(timeline: unknown) {
     request.mockReset();
     request.mockImplementation((async (options: { url: string }) => isRecognize(options) ? RECOGNIZE_NONE : ({
         status: 200,
-        text: JSON.stringify(options.url.endsWith('community-project-sync')
+        text: JSON.stringify(options.url.endsWith('community-share-context') ? { ok: true, projects: [] } : options.url.endsWith('community-project-sync')
             ? { ok: true, created: 0, updated: 1, projects: [] }
             : timeline)
     })) as never);
@@ -1171,6 +1171,21 @@ describe('Pause and Resume tell Community who paused, and when', () => {
 
 describe('Keep timeline updated off and on tell Community, and when', () => {
     beforeEach(() => vi.clearAllMocks());
+
+    it('leaves a live timeline stopped while using Private Sync', async () => {
+        const h = harness();
+        await started(h);
+        respondByAction({ 'timeline-share-sync:stop_updates': { body: bookState } });
+        await stopTimelineSharing(h.plugin as never, 'book-1');
+        const settings = h.plugin.settings.communityShare;
+        const stoppedAt = timelineShareFor(settings, 'book-1')?.updatesStoppedAt;
+        expect(stoppedAt).toBeTruthy();
+        Object.assign(settings, { enabled: true, tier: 0, audience: 'private_draft' });
+        const request = respondToProjectSyncAndTimeline(answer('active'));
+        await expect(startTimelineSharing(h.plugin as never, h.book as never)).rejects.toMatchObject({ code: 'timeline_live' });
+        expect(timelineCalls(request).map(call => call.action)).toEqual(['status']);
+        expect(timelineShareFor(h.plugin.settings.communityShare, 'book-1')?.updatesStoppedAt).toBe(stoppedAt);
+    });
 
     it('a stop Community did not hear rides the resume, which goes before the push', async () => {
         const h = harness();

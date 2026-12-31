@@ -4168,6 +4168,8 @@ export const en = {
             notSentLiveDesc: "Your previous choices are still visible. Begin sharing applies {{level}}.",
             privateSyncOff: "Sync off",
             pauseSync: "Pause sync",
+            syncPausedNotice: "Private Sync paused.",
+            syncResumedNotice: "Private Sync resumed.",
             resumeSync: "Resume sync",
             enablePrivateSync: "Enable Private Sync",
             privateLiveTimeline: "This timeline is live. Take it offline in My Books before syncing privately.",

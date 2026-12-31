@@ -1231,6 +1231,7 @@ export interface CommunityShareSettings {
      * disconnect.
      */
     sharingPaused: boolean;
+    resumePublishing?: boolean;
     /** When this vault paused sharing; kept only while paused. */
     sharingPausedAt?: string;
     /** The Pause or Resume notice Community has not heard yet. */

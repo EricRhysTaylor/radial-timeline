@@ -10,7 +10,7 @@ Start from **Import a manuscript** on the Welcome screen or **Radial Timeline: M
 * **Word document:** use one `.docx` for the manuscript. Heading 1–3 and Title styles supply its chapter structure. Combine per-scene Word files before importing.
 * **One big file:** use a text, Markdown, or HTML manuscript. Its divisions and scene markers supply the starting structure. Convert PDFs before importing.
 
-In a Word document or one big file, prose before the first chapter heading becomes a scene named **Opening**. A title page or contents list there is left out. Chapters that share a heading, such as two chapters named for the same character, each become their own scene.
+In a Word document or one big file, chapters that share a heading, such as two chapters named for the same character, each become their own scene. Text before the first chapter heading is left out, so give a prologue its own heading.
 
 Onboarding detects the source type; you can override it during **Prepare**.
 

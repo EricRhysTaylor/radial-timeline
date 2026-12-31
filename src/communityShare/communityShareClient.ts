@@ -10,7 +10,7 @@ import { checkBookRecognitionQuietly, recognitionHoldFor } from './bookRecogniti
 import { clearKeyRefusedHere, recordKeyRefusedHere, warnIfCommunityNotConnectedHere } from './connectionHere';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
-import { deleteSecret, getSecret, isSecretStorageAvailable, setSecret } from '../ai/credentials/secretStorage';
+import { deleteSecret, getSecret, isSecretStorageAvailable, lookUpSecret, setSecret } from '../ai/credentials/secretStorage';
 import { COMMUNITY_UUID_RE, canShareAprToCommunity, canShareSceneText, canShareTimelineToCommunity, deriveCommunityShareMode, expectsBookListSync, modeIncludesActivity, hasActiveCommunityConnection, hasCommunityConnection, isCommunityVaultId, normalizeCommunityShareSettings, timelineShareFor } from './communityShareSettings';
 import { buildTimelineSharePayload, hasAmbiguousSceneIdHolders, sceneIdHolders, timelinePayloadFingerprint } from './timelineSharePayload';
 import type { SceneTextProblem } from './sceneReleaseText';
@@ -439,17 +439,39 @@ async function getOrCreateInstallationId(plugin: RadialTimelinePlugin): Promise<
  *   the settings don't hold names it once more as `former`, and Community puts
  *   what was sent under it together with the rest.
  */
-async function vaultIdToSend(plugin: RadialTimelinePlugin): Promise<{ id: string; former?: string }> {
-    const copy = await getSecret(plugin.app, VAULT_ID_SECRET_ID);
-    const kept = isCommunityVaultId(copy) ? copy : undefined;
-    const inSettings = normalizeCommunityShareSettings(plugin.settings.communityShare).vaultId;
-    if (inSettings) return { id: inSettings, former: kept === inSettings ? undefined : kept };
+async function vaultIdToSend(plugin: RadialTimelinePlugin): Promise<{ id: string; former?: string } | null> {
+    const { id: inSettings, copy: kept, copyUnreadable } = await vaultIdsHere(plugin);
+    if (inSettings) {
+        if (!kept && !copyUnreadable) await keepVaultId(plugin, inSettings);
+        return { id: inSettings, former: kept === inSettings ? undefined : kept };
+    }
+    // The copy may be there: a new ID would take its place. The next sync tries again.
+    if (copyUnreadable) return null;
 
-    const id = kept ?? `rtv_${randomBase64Url(24)}`;
+    const id = kept ?? newVaultId();
     commitCommunityShare(plugin, live => ({ ...live, vaultId: id }));
     if (!kept) await keepVaultId(plugin, id);
     await plugin.saveSettings();
     return { id };
+}
+
+function newVaultId(): string {
+    return `rtv_${randomBase64Url(24)}`;
+}
+
+async function vaultIdsHere(plugin: RadialTimelinePlugin): Promise<{ id?: string; copy?: string; copyUnreadable: boolean }> {
+    const { entry, failed } = await lookUpSecret(plugin.app, VAULT_ID_SECRET_ID);
+    return {
+        id: normalizeCommunityShareSettings(plugin.settings.communityShare).vaultId,
+        copy: isCommunityVaultId(entry?.value) ? entry.value : undefined,
+        copyUnreadable: failed
+    };
+}
+
+/** This computer still has to name the ID its vault gave up. */
+async function hasFormerVaultId(plugin: RadialTimelinePlugin): Promise<boolean> {
+    const { id, copy } = await vaultIdsHere(plugin);
+    return id !== undefined && copy !== undefined && copy !== id;
 }
 
 async function keepVaultId(plugin: RadialTimelinePlugin, id: string): Promise<void> {
@@ -481,12 +503,13 @@ async function cleanupUnstoredConnection(plugin: RadialTimelinePlugin, connectio
  * Use a code from My Books. With `joinConnectionId` (Pick your vault: the
  * vault the author picked, or the one this vault's settings name), this
  * computer joins that vault with its own key and the vault's other computers
- * keep theirs. Without it, the code connects the vault as before.
+ * keep theirs. Without it, the code connects the vault as before; `newVault`
+ * is the author's answer that it is none of the vaults listed.
  */
 export async function confirmCommunityShareActivation(
     plugin: RadialTimelinePlugin,
     activationToken: string,
-    options: { joinConnectionId?: string } = {}
+    options: { joinConnectionId?: string; newVault?: boolean } = {}
 ): Promise<ActivationConfirmSuccess> {
     const token = activationToken.trim();
     if (token.length < 16) {
@@ -580,8 +603,13 @@ export async function confirmCommunityShareActivation(
     const timelineShares = current.timelineShares
         ? Object.fromEntries(Object.entries(current.timelineShares).map(([bookId, record]) => [bookId, { ...record, lastError: undefined }]))
         : undefined;
+    // The author said this is a new vault. One made by copying another vault's
+    // folder came with that vault's ID, so it gets its own.
+    const vaultId = options.newVault ? newVaultId() : current.vaultId;
+    if (options.newVault && vaultId) await keepVaultId(plugin, vaultId);
     plugin.settings.communityShare = normalizeCommunityShareSettings({
         ...current,
+        vaultId,
         enabled: true,
         sharingPaused: false,
         // A notice owed to the old connection is not this one's to tell.
@@ -1818,6 +1846,7 @@ export async function syncCommunityDailyIfEligible(plugin: RadialTimelinePlugin)
         if (!currentSecret) return;
 
         const vault = await vaultIdToSend(plugin);
+        if (!vault) return;
         // An ID this vault gave up: every day sent under it is sent again, not the last two weeks only.
         const backfillDue = isDailyBackfillDue(current) || vault.former !== undefined;
         // Resolves to what was delivered (null when nothing was sent).
@@ -1950,7 +1979,8 @@ async function runShareSync(plugin: RadialTimelinePlugin): Promise<'synced' | 's
             // not wait for new writing (a paused author would never get it).
             // syncCommunityDailyIfEligible applies its own pause/tier/connection
             // gates and records the marker only on server success.
-            if (isDailyBackfillDue(current)) await syncCommunityDailyIfEligible(plugin);
+            // The same goes for an ID this vault gave up: another computer may be the one that sends the reports.
+            if (isDailyBackfillDue(current) || await hasFormerVaultId(plugin)) await syncCommunityDailyIfEligible(plugin);
             return 'skipped';
         }
         // A Pause or Disconnect that landed while the preview was building is

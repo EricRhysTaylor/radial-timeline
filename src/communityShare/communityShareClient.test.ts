@@ -2622,6 +2622,46 @@ describe('Community daily season backfill', () => {
             expect(plugin.saveSettings).not.toHaveBeenCalled();
         });
 
+        it('is kept on that computer too, which can then give it back', async () => {
+            const { plugin, secrets, sent } = arm(ID_A);
+            await syncCommunityDailyIfEligible(plugin as never);
+            expect(secrets.get(COPY)).toBe(ID_A);
+            plugin.settings.communityShare.vaultId = undefined;
+            await syncCommunityDailyIfEligible(plugin as never);
+            expect(plugin.settings.communityShare.vaultId).toBe(ID_A);
+            expect(sent().map(body => [body.vault_id, body.former_vault_id])).toEqual([[ID_A, undefined], [ID_A, undefined]]);
+        });
+
+        it('is not made anew while the copy can\'t be read', async () => {
+            const { plugin, secrets, sent } = arm(undefined, ID_A);
+            const storage = (plugin.app as unknown as { secretStorage: { getSecret: (id: string) => unknown } }).secretStorage;
+            const read = storage.getSecret.bind(storage);
+            let refuse = true;
+            storage.getSecret = id => {
+                if (id === COPY && refuse) throw new Error('locked');
+                return read(id);
+            };
+            await syncCommunityDailyIfEligible(plugin as never);
+            expect(sent()).toEqual([]);
+            expect(secrets.get(COPY)).toBe(ID_A);
+            refuse = false;
+            await syncCommunityDailyIfEligible(plugin as never);
+            expect(sent()[0]).toMatchObject({ vault_id: ID_A });
+        });
+
+        it('is named as given up by the scheduled sync too, when another computer sent the report', async () => {
+            const { plugin, secrets, request, sent } = arm(ID_A, ID_B);
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+            plugin.settings.communityShare.connection.lastSyncedPayloadHash = 'unchanged';
+            vi.mocked(buildCommunitySharePreview).mockResolvedValueOnce({ payloadHash: 'unchanged' } as never)
+                .mockResolvedValueOnce({ payloadHash: 'unchanged' } as never).mockResolvedValueOnce({ payloadHash: 'unchanged' } as never);
+            request.mockResolvedValueOnce({ status: 503, text: JSON.stringify({ error: { code: 'unavailable', message: 'Try later.' } }) } as never);
+            for (let i = 0; i < 3; i++) await expect(syncCommunityShareIfDue(plugin as never)).resolves.toBe('skipped');
+            expect(sent().filter(body => body.days).map(body => [body.vault_id, body.former_vault_id])).toEqual([[ID_A, ID_B], [ID_A, ID_B]]);
+            expect(secrets.get(COPY)).toBe(ID_A);
+            warn.mockRestore();
+        });
+
         it('comes back after the settings were lost', async () => {
             const { plugin, sent } = arm(undefined, ID_A);
             await syncCommunityDailyIfEligible(plugin as never);

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 // obsidian is the shared test mock (tests/mocks/obsidian.ts); each test routes requestUrl itself.
 import * as obsidian from 'obsidian';
 import { buildDefaultCommunityShareSettings } from './communityShareSettings';
-import { connectWithCode, decideVault, orderedVaults, vaultBookSceneIds, vaultChoiceLabel, type VaultLook } from './pickVault';
+import { connectWithCode, decideVault, orderedVaults, vaultBookSceneIds, vaultChoiceLabel, type VaultLook, type VaultPick } from './pickVault';
 import { communityBookKeys } from './bookKeys';
 import { requestTitleChange } from './bookTitle';
 import { fetchCommunityShareContext, fetchTimelineShareStatus, syncCommunityProjects } from './communityShareClient';
@@ -209,6 +209,23 @@ describe('Pick your vault: the requests', () => {
         const closed = vi.spyOn(obsidian, 'requestUrl').mockResolvedValueOnce(answer(200, look()));
         expect(await connectWithCode(fresh as never, TOKEN, async () => null)).toBeNull();
         expect(closed).toHaveBeenCalledTimes(1);
+    });
+
+    it('A new vault gets an ID of its own, also one copied from another vault\'s folder; a listed vault keeps its ID', async () => {
+        const COPIED = `rtv_${'a'.repeat(32)}`;
+        const connect = async (pick: VaultPick, connection: string, joined: boolean) => {
+            const { plugin } = harness();
+            plugin.settings.communityShare.vaultId = COPIED;
+            vi.spyOn(obsidian, 'requestUrl')
+                .mockResolvedValueOnce(answer(200, look()))
+                .mockResolvedValueOnce(confirmAnswer(connection, joined));
+            await connectWithCode(plugin as never, TOKEN, async () => pick);
+            return plugin.settings.communityShare.vaultId;
+        };
+        const own = await connect({ kind: 'new' }, VAULT_B, false);
+        expect(own).toMatch(/^rtv_[A-Za-z0-9_-]{32}$/);
+        expect(own).not.toBe(COPIED);
+        expect(await connect({ kind: 'join', connectionId: VAULT_A }, VAULT_A, true)).toBe(COPIED);
     });
 
     it('a Community without look yet: the code connects as it always has', async () => {

@@ -453,7 +453,7 @@ describe('importing a book', () => {
         disk.delete(paths[0]);
         state.offline.add('Harbor/Dawn.md');
         const asked = await finishImport(deps, book);
-        expect(asked).toMatchObject({ kind: 'stopped', message: expect.stringContaining('Harbor/Dawn.md'), goAhead: { label: 'Write the rest' } });
+        expect(asked).toMatchObject({ kind: 'stopped', message: expect.stringContaining('Harbor/Dawn.md'), goAhead: { label: 'Write the rest anyway' } });
         expect(disk.size).toBe(2);
         // Back online, it is a moved scene like any other.
         state.offline.clear();

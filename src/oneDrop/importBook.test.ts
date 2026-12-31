@@ -5,10 +5,12 @@ import { OnboardingService, type SceneProposal } from '../onboarding/OnboardingS
 import { flattenScenes } from '../onboarding/adapters/manuscriptModel';
 import type RadialTimelinePlugin from '../main';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
+import { getConfiguredActCount } from '../utils/acts';
+import { changeBookSetup, syncBookSetups } from '../utils/bookSetup';
 import type { BookProfile } from '../types/settings';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { draftBook, startingEdits } from './importDraft';
-import { actsProblem, countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type PlannedImport } from './importBook';
+import { countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type PlannedImport } from './importBook';
 import { computerManuscript, readManuscript } from './readManuscript';
 
 const FOLDER = 'Salt RT';
@@ -28,7 +30,7 @@ function world(files: Record<string, string> = {}) {
     const folders = new Set(Object.keys(files).map(path => path.slice(0, path.lastIndexOf('/'))));
     const state = {
         saved: new Map<string, string>(), shown: [] as BookProfile[], file: [] as BookProfile[] | null, typed: new Map<string, string>(),
-        held: false, closed: false, shownActs: 3, trash: [] as string[], registering: false, offline: new Set<string>(), writes: 0, stopAt: 0, cut: false, before: () => {},
+        held: false, closed: false, trash: [] as string[], registering: false, offline: new Set<string>(), writes: 0, stopAt: 0, cut: false, before: () => {},
     };
     const write = (): void => { state.writes++; if (state.writes === state.stopAt) throw new Error('disk full'); };
     const inside = (folder: string) => [...disk.keys()].filter(path => path.startsWith(`${folder}/`));
@@ -77,7 +79,6 @@ function world(files: Record<string, string> = {}) {
             state.shown = [...state.shown, bookOn(book.folder, book.bookId)];
             state.file = state.shown;
         },
-        shownActs: () => state.shownActs,
         settingsHeld: () => state.held,
         isClosed: () => state.closed,
     };
@@ -112,11 +113,6 @@ describe('planning the notes', () => {
         expect(notes[0].fileName).toMatch(/^001 Long/);
         expect(notes[99].fileName).toBe('100 Day 99.md');
     });
-});
-
-it('says when a book has more acts than the timeline shows, so none fold into the last', () => {
-    expect(actsProblem({ ...DEFAULT_SETTINGS, actCount: 5 }, 5)).toBeNull();
-    expect(actsProblem(DEFAULT_SETTINGS, 5)).toMatch(/5 acts.*shows 3/);
 });
 
 describe('importing a book', () => {
@@ -316,7 +312,6 @@ describe('importing a book', () => {
         ['the settings file is missing, so saves are held', state => { state.held = true; }],
         ['the saved import is gone', state => { state.saved.clear(); }],
         ['Radial Timeline is turned off', state => { state.closed = true; }],
-        ['Act count goes down', state => { state.shownActs = 2; }],
     ])('goes no further when %s, whichever step it comes before', async (what, change) => {
         const beforeFolder = async () => { const made = await stoppedAfter(0); made.folders.delete(FOLDER); return made; };
         for (const at of await callsOf(made => { made.folders.delete(FOLDER); return finishImport(made.deps, made.book); }, 0)) {
@@ -559,12 +554,6 @@ describe('importing a book', () => {
         expect([disk.size, state.saved.size]).toEqual([0, 0]);
     });
 
-    it('refuses more acts than the timeline shows', async () => {
-        const { deps, disk } = world();
-        expect(await importBook(deps, { ...plan(), actCount: 5 })).toMatchObject({ kind: 'refused', message: expect.stringContaining('5 acts') });
-        expect(disk.size).toBe(0);
-    });
-
     it('goes by the settings file on whether the book is in', async () => {
         const book = plan();
         const attempt = async (saves: boolean[]) => {
@@ -580,6 +569,18 @@ describe('importing a book', () => {
         // The book is saved. Showing it on the timeline is what failed.
         expect(await attempt([true, false])).toEqual(['in', 1, 'before', 1]);
         expect(await attempt([true, true])).toEqual(['in', 1, 'before', 1]);
+    });
+
+    it('gives a book its own acts, more or fewer than the open book has, and leaves the open book alone', async () => {
+        for (const actCount of [3, 5, 7]) {
+            const settings = { ...DEFAULT_SETTINGS, books: [bookOn('Harbor', 'open')], activeBookId: 'open' };
+            syncBookSetups(settings, 'open');
+            changeBookSetup(settings, 'open', { actCount: 4 });
+            const plugin = { settings, ...elsewhere, readPersistedSettings: async () => ({ kind: 'loaded', data: { books: settings.books } }), persistBookSettings: async () => {}, showNewBook: async () => {} } as unknown as RadialTimelinePlugin; // SAFE: register reads these alone
+            const book = { ...plan(), actCount };
+            await obsidianImportDeps(plugin).register(book);
+            expect([getConfiguredActCount(settings, book.bookId), getConfiguredActCount(settings, 'open')]).toEqual([actCount, 4]);
+        }
     });
 
     it('does not take a save that was put off for a save', async () => {

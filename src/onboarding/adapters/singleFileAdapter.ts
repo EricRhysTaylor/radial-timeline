@@ -90,9 +90,10 @@ export function isDivisionHeading(line: string): boolean {
   return HEADING_RE.test(line) || MD_HEADING_RE.test(line);
 }
 
-/** Title-case a heading, keeping Roman-numeral tokens uppercase. "BOOK IV." → "Book IV". */
+/** Title-case a heading typed in capitals, keeping Roman numerals: "BOOK IV." → "Book IV". Any other keeps the author's own letters. */
 export function normalizeHeading(line: string): string {
   const cleaned = line.replace(/^\s{0,3}#{1,3}\s+/, '').replace(/[.:]\s*$/, '').trim().replace(/^cant\.\s+/i, 'Canto ');
+  if (/\p{Ll}/u.test(cleaned)) return cleaned;
   return cleaned
     .split(/\s+/)
     .map((word) => {

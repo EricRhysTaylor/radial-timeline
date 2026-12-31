@@ -11,6 +11,7 @@ import type { RadialTimelineSettings } from '../../types/settings';
 import { bookSetup, changeBookSetup, syncBookSetups } from '../../utils/bookSetup';
 import { setOwnSubplotColor } from '../../utils/ownSubplotColors';
 import { COLOR_THEMES, savedColorSets, stageColorList, stageColorsFrom } from '../../utils/colorThemes';
+import { HERO_PATTERNS } from '../../renderer/components/HeroPatterns';
 import { DEFAULT_SETTINGS } from '../defaults';
 import { renderColorsSection } from './ColorsSection';
 
@@ -39,7 +40,18 @@ vi.mock('../../../tests/mocks/obsidian', async original => {
     return { ...await original<typeof import('../../../tests/mocks/obsidian')>(), Setting };
 });
 vi.mock('../../utils/domTooltip', () => ({ setAccessibleLabel: vi.fn(), withAccessibleLabel: (el: unknown) => el, withTooltip: (el: unknown) => el }));
-vi.mock('../../ui/ui', () => ({ colorSwatch: () => ({ setValue: vi.fn() }) }));
+interface Swatch { ariaLabel?: string; value?: string; bands?: string; onChange?: (value: string) => void }
+const swatches = vi.hoisted((): Swatch[] => []);
+vi.mock('../../ui/ui', () => ({ colorSwatch: (_slot: unknown, opts: Swatch) => {
+    const swatch: Swatch = { ...opts };
+    swatches.push(swatch);
+    return {
+        setValue: (value: string) => { swatch.value = value; swatch.bands = undefined; },
+        swatchEl: { setCssProps: (props: Record<string, string>) => { swatch.bands = props['--ert-swatch-color']; } },
+    };
+} }));
+const drawn = vi.hoisted(() => new Map<unknown, string>());
+vi.mock('../../utils/svgDom', () => ({ mountSvgMarkup: (host: unknown, svg: string) => { drawn.set(host, svg); } }));
 const typed = vi.hoisted(() => new Map<unknown, (hex: string) => Promise<void>>());
 vi.mock('../../ui/hexTextInput', () => ({ bindHexTextInput: (text: { inputEl: unknown }, _swatch: unknown, save: (hex: string) => Promise<void>) => { typed.set(text.inputEl, save); } }));
 vi.mock('../../ui/NamePromptModal', () => ({ NamePromptModal: class { constructor(_app: unknown, options: unknown) { prompts.push(options as Prompt); } open(): void { /* the test answers it */ } } }));
@@ -95,6 +107,84 @@ describe('switching books with Settings open', () => {
         expect(container.find('ert-hex-input').some(input => input.value === '#123456')).toBe(true);
         expect(container.find('ert-custom-patterns-textarea')[0]).toBe(pasted);
         expect(pasted.value).toBe('<svg>half a pattern</svg>');
+    });
+});
+
+describe('Status patterns and colors', () => {
+    const dots: NonNullable<RadialTimelineSettings['customWorkingPatterns']>[number] = {
+        id: 'custom-dots', name: 'My dots', tileW: 20, tileH: 20, fillOpacity: 0.4, shapes: [{ tag: 'circle', attrs: { cx: '3', cy: '3', r: '3' } }],
+    };
+    const open = (extra: Partial<RadialTimelineSettings> = {}) => {
+        const settings: RadialTimelineSettings = { ...DEFAULT_SETTINGS, activeBookId: 'a', books: [{ id: 'a', title: 'Emma', sourceFolder: 'Emma' }], ...extra };
+        syncBookSetups(settings, 'a');
+        const clicks = new Map<unknown, () => Promise<void>>();
+        const plugin = {
+            settings, registerDomEvent: (el: unknown, _type: string, handler: () => Promise<void>) => { clicks.set(el, handler); },
+            saveSettings: vi.fn(async () => undefined), setCSSColorVariables: vi.fn(), onSettingChanged: vi.fn(), getTimelineSceneData: async () => [],
+        } as unknown as RadialTimelinePlugin; // SAFE: the members the section reads
+        const container = new FakeElement();
+        drawSvg();
+        renderColorsSection(container as unknown as HTMLElement, plugin);
+        const row = (name: string) => {
+            const setting = container.find('ert-status-look-row').map(el => el.setting as FakeSetting & { extras: Array<{ click: () => unknown }> }).find(item => item.name === name)!; // SAFE: the names below
+            const menu = setting.dropdown!; // SAFE: each status row has a menu
+            return {
+                labels: () => menu.options.map(option => option.label),
+                shown: () => menu.options.find(option => option.value === menu.value)?.label,
+                pick: async (label: string) => { await menu.choose(menu.options.find(option => option.label === label)!.value); },
+                swatch: swatches.find(swatch => swatch.ariaLabel === `${name} color`)!, // SAFE: each status row has a swatch
+                preview: () => drawn.get(setting.controlEl.find('ert-status-look-preview')[0])!, // SAFE: drawn with the row
+                reset: () => setting.extras[0].click(),
+            };
+        };
+        return { settings, plugin, container, clicks, row, card: container.find('ert-custom-patterns-card')[0] };
+    };
+    beforeEach(() => {
+        resetFakeDom();
+        swatches.length = 0;
+        drawn.clear();
+    });
+
+    it('starts with today’s look: Wiggle for Working, no pattern for the others, and stage colors for Complete', () => {
+        const { row, plugin } = open();
+        expect(['Todo', 'Working', 'Complete', 'Overdue'].map(name => row(name).shown())).toEqual(['None', 'Wiggle', 'None', 'None']);
+        expect(row('Todo').labels()).toEqual(['None', ...HERO_PATTERNS.map(pattern => pattern.name), 'Custom…']);
+        for (const hex of stageColorList(DEFAULT_SETTINGS.publishStageColors)) {
+            expect(row('Complete').preview()).toContain(`fill="${hex}"`);
+            expect(row('Complete').swatch.bands).toContain(hex);
+        }
+        expect(row('Overdue').swatch.value).toBe('#d05e5e');
+        expect(plugin.saveSettings).not.toHaveBeenCalled();
+    });
+
+    it('saves a pattern and a color for one status, and Reset brings its first look back', async () => {
+        const { settings, plugin, row } = open();
+        await row('Complete').pick('Signal');
+        row('Complete').swatch.onChange!('#123456'); // SAFE: every swatch reports its color
+        await row('Working').pick('None');
+        expect(settings).toMatchObject({ statusPatterns: { Completed: 'signal' }, statusColors: { Completed: '#123456' }, workingPatternId: 'none' });
+        expect(row('Working').shown()).toBe('None');
+        expect(row('Complete').preview()).toContain('fill="#123456"');
+        expect(row('Complete').swatch).toMatchObject({ value: '#123456', bands: undefined });
+        expect(plugin.setCSSColorVariables).toHaveBeenCalledTimes(3);
+        await row('Complete').reset();
+        await row('Working').reset();
+        expect(settings).toMatchObject({ statusPatterns: {}, statusColors: {}, workingPatternId: 'wiggle' });
+        expect([row('Complete').shown(), row('Working').shown()]).toEqual(['None', 'Wiggle']);
+        expect(row('Complete').swatch.bands).toContain(DEFAULT_SETTINGS.publishStageColors.Press);
+    });
+
+    it('offers a custom pattern to every status, and takes it off each one when it is removed', async () => {
+        const { settings, row, card, clicks, container } = open({ customWorkingPatterns: [dots], workingPatternId: dots.id, statusPatterns: { Due: dots.id, Todo: 'signal' } });
+        expect(['Todo', 'Working', 'Complete', 'Overdue'].every(name => row(name).labels().includes('★ My dots'))).toBe(true);
+        expect([row('Working').shown(), row('Overdue').shown()]).toEqual(['★ My dots', '★ My dots']);
+        await row('Overdue').pick('Custom…');
+        expect(card.hasClass('is-hidden')).toBe(false);
+        expect(row('Overdue').shown()).toBe('★ My dots');
+        await clicks.get(container.find('ert-custom-patterns-remove')[0])!(); // SAFE: the one custom pattern's button
+        expect(settings).toMatchObject({ customWorkingPatterns: [], workingPatternId: 'wiggle', statusPatterns: { Todo: 'signal' } });
+        expect(settings.statusPatterns).not.toHaveProperty('Due');
+        expect([row('Todo').shown(), row('Working').shown(), row('Overdue').shown()]).toEqual(['Signal', 'Wiggle', 'None']);
     });
 });
 

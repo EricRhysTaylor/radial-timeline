@@ -1,5 +1,5 @@
 import { completeHexColor, cssColorToHex, hexToRgb } from '../../utils/colour';
-import { STATUS_COLORS } from '../../utils/constants';
+import { readStatusTile, SHIPPED_STATUS_LOOKS, statusBase, type StatusLooks } from './statusLook';
 
 // Reuse the result across wheels and redraws. Only resolved colors belong here:
 // two pop-outs can assign different colors to the same CSS variable.
@@ -31,8 +31,15 @@ function chooseInk(color: string, doc?: Document): string {
     return ink;
 }
 
-/** One lookup per distinct paint server or token in this draw, never a style read per scene. */
-export function createSceneTitleInk(doc?: Document, mode?: string): (fill: string) => string {
+/**
+ * One lookup per distinct paint server or token in this draw, never a style read per scene.
+ * A caller that inks status fills passes the looks and stage colors they were painted with.
+ */
+export function createSceneTitleInk(
+    doc?: Document,
+    mode?: string,
+    painted: { looks: StatusLooks; stageColors: Readonly<Record<string, string>> } = { looks: SHIPPED_STATUS_LOOKS, stageColors: {} }
+): (fill: string) => string {
     // Gossamer keeps scene titles quiet against the pale wheel so beats stand out.
     if (mode === 'gossamer') return () => LIGHT;
 
@@ -40,9 +47,9 @@ export function createSceneTitleInk(doc?: Document, mode?: string): (fill: strin
     let styles: CSSStyleDeclaration | undefined;
     return fill => {
         if (!fill) return LIGHT;
-        // Working letters have a backing in the tile's base color, independent of the motif.
-        const paint = fill.startsWith('url(#plaidWorking') ? STATUS_COLORS.Working
-            : fill.startsWith('url(#plaidTodo') ? STATUS_COLORS.Todo : fill;
+        // Letters over a pattern have a backing in the tile's base color, independent of the motif.
+        const tile = readStatusTile(fill);
+        const paint = tile ? statusBase(tile.status, painted.stageColors[tile.stage] ?? '', painted.looks) : fill; // SAFE: only a Completed tile reads the stage color, and its caller passes them
         const cached = paints.get(paint);
         if (cached) return cached;
         const token = /^var\(\s*(--[\w-]+)\s*(?:,\s*(.+))?\)$/.exec(paint);

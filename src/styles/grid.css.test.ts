@@ -32,11 +32,11 @@ describe('Gossamer controls and progress grid', () => {
         expect(cascade([host, wheel, pending], ['color']).won.color).toContain('var(--text-muted');
     });
 
-    it('keeps counts transparent to pointer hits and uses the same ink for completion marks', () => {
+    it('keeps counts transparent to pointer hits, in the ink the cell chose, and completion marks black', () => {
         const count = cascadeNode('text', 'grid-cell-count');
         const icon = cascadeNode('use', 'completed-icon');
         const paint = cascade([host, wheel, count], ['fill', 'pointer-events']).won;
-        expect(paint).toEqual({ fill: 'var(--rt-legacy-black)', 'pointer-events': 'none' });
-        expect(cascade([host, wheel, icon], ['color']).won.color).toBe(paint.fill);
+        expect(paint).toEqual({ fill: 'currentColor', 'pointer-events': 'none' });
+        expect(cascade([host, wheel, icon], ['color']).won.color).toBe('var(--rt-legacy-black)');
     });
 });

@@ -4,6 +4,7 @@ import { App } from 'obsidian';
 import { t } from '../../i18n';
 import type RadialTimelinePlugin from '../../main';
 import { createAprSVG } from '../../renderer/apr/AprRenderer';
+import { statusLooks } from '../../renderer/utils/statusLook';
 import { getExportPreset } from '../../renderer/apr/aprPresets';
 import type { AuthorProgressCampaign, TeaserRevealLevel } from '../../types/settings';
 import type { TimelineItem } from '../../types/timeline';
@@ -188,8 +189,7 @@ export class AuthorProgressRenderService {
             showBranding: !ringOnly,
             centerMark: 'none',
             stageColors: this.plugin.settings.publishStageColors,
-            workingPatternId: this.plugin.settings.workingPatternId,
-            customWorkingPatterns: this.plugin.settings.customWorkingPatterns,
+            looks: statusLooks(this.plugin.settings),
             actCount: bookSetup(this.plugin.settings, report.targetBookId).actCount,
             ...renderStyle,
             publishStageLabel: progressState.displayStage,

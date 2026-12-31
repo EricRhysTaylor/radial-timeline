@@ -16,9 +16,10 @@ Scene colors show your workflow status:
 
 1.  **Author Status**:
     *   **Todo**: Solid light pink.
-    *   **Working**: Pink, with an optional Hero Patterns plaid motif overlaid on top. Choose a **Working pattern** in Settings → Core, or add a custom pattern from [Hero Patterns](https://heropatterns.com).
+    *   **Working**: Pink, with a pattern over it.
     *   **Overdue**: Red.
-    *   **Complete**: Inherits the color of the scene Progress Stage.
+    *   **Complete**: The color of the scene's Progress Stage.
+    *   Give any of the four another pattern or color in [Status patterns and colors](Settings-Core#status-patterns-and-colors).
 
 2.  **Progress Stage Colors**:
     *   Once a scene is "Complete", it displays the color of its current stage (Zero Draft, Author's Draft, House Edit, Press Ready).

@@ -83,7 +83,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
                 t('ui.settingsTab.search.pdfFonts'), t('ui.settingsTab.search.pdfLayout'), t('ui.settingsTab.search.pdfWizard'),
             ].map(name => ({ name, tab: 'publishing' as const, section: 'pdf-style' })),
             { name: t('ui.settingsTab.search.colors'), tab: 'core', section: 'colors-subplot' },
-            { name: t('ui.settingsTab.search.workingStatus'), tab: 'core', section: 'colors-working-pattern' },
+            { name: t('ui.settingsTab.search.statusLooks'), tab: 'core', section: 'colors-status' },
             { name: t('ui.settingsTab.search.publishingColors'), tab: 'core', section: 'colors-publish' },
             { name: t('ui.settingsTab.search.sceneTime'), tab: 'core', section: 'chronologue' },
             { name: t('ui.settingsTab.search.pov'), tab: 'core', section: 'pov' },
@@ -768,7 +768,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             ['pov', t('ui.settingsTab.quickLinkPov')],
             ['planetary', t('ui.settingsTab.quickLinkPlanetary')],
             ['backdrop', t('ui.settingsTab.quickLinkBackdrop')],
-            ['colors-working-pattern', t('ui.settingsTab.quickLinkColors')],
+            ['colors-status', t('ui.settingsTab.quickLinkColors')],
             ['release-notes', t('ui.settingsTab.quickLinkReleaseNotes')],
         ]);
 

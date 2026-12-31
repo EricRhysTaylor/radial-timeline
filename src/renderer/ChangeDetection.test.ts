@@ -142,6 +142,14 @@ describe('detectChanges', () => {
     expect(result.changeTypes.has(ChangeType.SEARCH)).toBe(true);
   });
 
+  it('redraws when a status gets another pattern or color', () => {
+    const snapshot = (looks: object) => createSnapshot([], new Set(), createSearchState(), 'progress', { books: [], ...looks } as never, null);
+    for (const looks of [{ statusPatterns: { Completed: 'signal' } }, { statusColors: { Due: '#101010' } }, { workingPatternId: 'none' }]) {
+      expect(detectChanges(snapshot({}), snapshot(looks)).updateStrategy).toBe('full');
+      expect(detectChanges(snapshot(looks), snapshot({ ...looks })).updateStrategy).toBe('none');
+    }
+  });
+
   it('redraws when a Time Reference changes', () => {
     const snapshot = (when: string) => createSnapshot(
       [{ path: 'scene.md', rawFrontmatter: { 'Time References': [{ Label: 'Memory', When: when }] } } as never],

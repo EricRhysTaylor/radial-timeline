@@ -25,6 +25,7 @@ import { AprProgressService } from '../../services/apr/AprProgressService';
 import { AprStyleService } from '../../services/apr/AprStyleService';
 import { getTeaserThresholds, getTeaserRevealLevel, teaserLevelToRevealOptions, TEASER_LEVEL_INFO } from '../../renderer/apr/AprConstants';
 import { createAprSVG } from '../../renderer/apr/AprRenderer';
+import { statusLooks } from '../../renderer/utils/statusLook';
 import { DEFAULT_REPORT_ID } from '../../utils/aprPaths';
 import { missingReportBook, resolveBookTitle } from '../../renderer/apr/aprHelpers';
 import type { TimelineItem } from '../../types/timeline';
@@ -1125,8 +1126,7 @@ async function renderTeaserStagesPreviews(
                 showBranding: !isRingOnly,
                 centerMark: 'none',
                 stageColors: plugin.settings.publishStageColors,
-                workingPatternId: plugin.settings.workingPatternId,
-                customWorkingPatterns: plugin.settings.customWorkingPatterns,
+                looks: statusLooks(plugin.settings),
                 actCount: bookSetup(plugin.settings, campaign.targetBookId).actCount,
                 ...styleService.buildRenderStyle(resolvedStyle),
                 publishStageLabel: progressService.getDisplayStageForPercent(stage.progress),

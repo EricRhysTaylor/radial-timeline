@@ -4,8 +4,24 @@ import type { TimelineItem } from '../../types';
 import { computeAprLayout } from './aprLayout';
 import { createAprSVG } from './AprRenderer';
 import { getExportPreset } from './aprPresets';
+import { statusLooks } from '../utils/statusLook';
 
 describe('APR renderer', () => {
+    it('paints scenes with the status patterns and colors, from the picture’s own tiles', () => {
+        const scenes = [
+            { title: 'Done', status: 'Complete', 'Publish Stage': 'Author', act: 1, actNumber: 1, subplot: 'Main Plot' },
+            { title: 'Late', status: 'Todo', due: '2001-01-01', 'Publish Stage': 'Zero', act: 1, actNumber: 1, subplot: 'Main Plot' },
+        ] as TimelineItem[];
+        const { svgString } = createAprSVG(scenes, {
+            size: 'large', bookTitle: 'Book', progressPercent: 50, stageColors: DEFAULT_SETTINGS.publishStageColors, publishStageLabel: 'Author', portableSvg: true,
+            looks: statusLooks({ statusPatterns: { Completed: 'signal' }, statusColors: { Due: '#101010' } }),
+        });
+        const id = /<path [^>]*fill="url\(#(apr-[a-z0-9]+-plaidCompletedAuthor)\)"/.exec(svgString)?.[1];
+        expect(svgString).toContain(`<pattern id="${id}"`);
+        expect(svgString).toMatch(/<path [^>]*fill="#101010"/);
+        expect(svgString).not.toContain('var(--rt-color');
+    });
+
     it('renders Ring-stage export outer border at the same thickness as the inner stage ring', () => {
         const exportPreset = getExportPreset('large', 'standard');
         const layout = computeAprLayout(exportPreset);

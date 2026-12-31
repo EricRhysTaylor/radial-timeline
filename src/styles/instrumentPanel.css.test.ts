@@ -1480,7 +1480,7 @@ describe('Instrument Panel scope and page previews', () => {
                 '--ert-setting-info-basis': 'auto', flex: '1 1 var(--ert-setting-info-basis, 240px)',
             });
         }
-        for (const kind of ['setting-item-heading', 'mod-toggle', 'mod-action', 'mod-navigable', 'ert-working-pattern-row']) {
+        for (const kind of ['setting-item-heading', 'mod-toggle', 'mod-action', 'mod-navigable', 'ert-status-look-row']) {
             expect(info('ert-settings-core-content', kind)['--ert-setting-info-basis']).toBeUndefined();
         }
         expect(info('mod-list')['--ert-setting-info-basis']).toBeUndefined();

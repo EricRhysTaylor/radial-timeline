@@ -72,7 +72,7 @@ describe('Dense scene hover shading', () => {
         const paint = (...flags: string[]) => cascade([svg, {
             ...cascadeNode('g', 'rt-scene-group', ...flags), attributes: { 'data-ert-detail': 'overview' }
         }, title], ['stroke', 'stroke-width']).won;
-        expect(paint().stroke).toBe('var(--rt-color-working)');
+        expect(paint().stroke).toBe('var(--ert-title-backing)');
         expect(paint('ert-hover-neighbor')).toEqual({ stroke: 'none', 'stroke-width': '0' });
     });
 

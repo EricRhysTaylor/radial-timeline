@@ -216,6 +216,8 @@ export interface PluginRendererFacade {
         publishStageColors: Record<string, string>;
         subplotColors: string[];
         workingPatternId?: string;
+        statusPatterns?: Partial<Record<'Todo' | 'Completed' | 'Due', string>>;
+        statusColors?: Partial<Record<'Todo' | 'Working' | 'Completed' | 'Due', string>>;
         customWorkingPatterns?: Array<{
             id: string;
             name: string;

@@ -1507,10 +1507,10 @@
 }
 
 /* Obsidian stacks ordinary rows at the nearest 400px container. In a column
-   the 240px label width becomes a height. The working pattern stays horizontal. */
+   the 240px label width becomes a height. A status's row stays horizontal. */
 @container (max-width: 400px) {
   .ert-ui.ert-scope--settings.ert-settings-root .setting-item:not(:is(.mod-toggle, .mod-navigable,
-      .mod-action, .setting-item-heading, .mod-list *, .ert-working-pattern-row)) > .setting-item-info {
+      .mod-action, .setting-item-heading, .mod-list *, .ert-status-look-row)) > .setting-item-info {
     --ert-setting-info-basis: auto;
   }
 }

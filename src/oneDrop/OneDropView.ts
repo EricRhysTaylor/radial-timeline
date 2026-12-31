@@ -12,7 +12,6 @@
 import { ButtonComponent, Component, ItemView, Notice, setIcon, type WorkspaceLeaf } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { renderScrivenerProblems } from '../modals/OnboardingScrivenerReview';
-import { proposeScrivenerAutomap } from '../onboarding/adapters/scrivenerAdapter';
 import { OnboardingService } from '../onboarding/OnboardingService';
 import { basename } from '../onboarding/paths';
 import { t, tCount } from '../i18n';
@@ -20,7 +19,7 @@ import type { BookProfile } from '../types/settings';
 import { parseActLabels, resolveActLabel } from '../utils/acts';
 import { timelineSetup } from '../utils/bookSetup';
 import { setAccessibleLabel } from '../utils/domTooltip';
-import { draftBook, EditHistory, startingEdits, type DraftBook, type ImportEdits } from './importDraft';
+import { draftBook, EditHistory, startingEdits, startingMapping, type DraftBook } from './importDraft';
 import { draftSubplotColors, drawImportWheel, importWheelSettings, type ImportWheel } from './importWheel';
 import { renderDropPanel, renderDropWheel } from './dropScreen';
 import { readManuscript, titleFromSource, type ManuscriptChoice, type ManuscriptFiles, type ManuscriptReading } from './readManuscript';
@@ -41,13 +40,6 @@ interface Review {
 
 /** The review as it was left. Closing the tab by mistake loses nothing; choosing another manuscript lets it go. */
 let keptReview: Review | null = null;
-
-/** Scrivener's own bookkeeping columns stay out. In notes the same names are the author's properties. */
-function startingMapping(reading: Review['reading']): ImportEdits['mapping'] {
-    const proposed = proposeScrivenerAutomap(reading.model.customFields);
-    if (reading.fromScrivener) return proposed;
-    return Object.fromEntries(Object.entries(proposed).map(([field, target]) => [field, target.target === 'ignore' ? { target: 'custom' } : target]));
-}
 
 export class OneDropView extends ItemView {
     navigation = false;
@@ -153,7 +145,7 @@ export class OneDropView extends ItemView {
         }
         const edits = startingEdits(reading.model, {
             title: titleFromSource(source.name),
-            mapping: startingMapping(reading),
+            mapping: startingMapping(reading.model, reading.fromScrivener),
         });
         keptReview = { source, reading, history: new EditHistory(edits), folds: { columns: false, addingSubplot: false, acts: new Set() }, openScene: null };
         this.showReview(keptReview);

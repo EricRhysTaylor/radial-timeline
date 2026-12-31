@@ -28,7 +28,13 @@ The new book keeps the number of acts you chose. Your other books keep theirs.
 * **A folder of scenes**, one text or Markdown file for each. Number the file names, such as "01 Arrival", so the order is clear.
 * **A Scrivener export.** In Scrivener, choose **File → Export → Files…** as plain text, with numbered files. To bring titles, synopses and your own columns, also choose **File → Export → Outliner Contents as CSV…**. Drop the exported folder and the CSV together. If they are already in your vault, choose the export under **Found in this vault**. **Where each column goes** shows what happens to each column, and you can change it. **How to export from Scrivener** on the drop screen has the same steps.
 
-Scrivener can also export its notes, as text files named "… Notes" and "… MetaData". They are left out, and the review names each one.
+Scrivener gives its own notes names such as "Dawn Notes" and "Dawn MetaData". A file with a name like that is left out in three cases:
+
+* The folder also holds a text file.
+* You drop the outline CSV with it.
+* Everything else in the folder is one file with the whole book.
+
+The review names each file it leaves out. If one is a scene, take "Notes" or "MetaData" off the end of its file name, then choose the manuscript again. In a folder that holds only Markdown scenes, every file is a scene.
 
 A Scrivener project itself (`.scriv`) needs to be exported first. Save a PDF as a Word or text file.
 

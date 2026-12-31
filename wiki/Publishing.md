@@ -96,17 +96,17 @@ In **Publish → Book pages**, choose **Choose pages…** to leave a generated p
 
 ### Your book's public name
 
-The **Title** in **Settings → Publish → Book details** is your book's public name. It goes on the title page, on your exports and on Community. Until you type one, Community shows the book's name from **Settings → Core → Books**.
+The **Title** in **Settings → Publish → Book details** is your book's public name. It goes on the title page, on your exports and on Radial Timeline Community. Until you type one, the website shows the book's name from **Settings → Core → Books**.
 
-Under **Title**, a line says what Community shows for the book, with **Open on Community**. If Community shows another name, choose **Send “…”** to give it this Title.
+Under **Title**, a line says what Radial Timeline Community shows for the book, with **Open on Community**. If the website shows another name, choose **Send “…”** to give it this Title.
 
-The **Description** below it shows on the book's Community page. Click away from the box to save it.
+The **Description** below it shows on the book's Radial Timeline Community page. Click away from the box to save it.
 
-A book with a **Public label** from before 9.0.0 and no Title shows the label once as a row, while your vault is connected to Community: **Use as Title** makes it the book's Title. Until then, Community shows the label.
+A book with a **Public label** from before 9.0.0 and no Title shows the label once as a row, while your vault is connected to Radial Timeline Community: **Use as Title** makes it the book's Title. Until then, the website shows the label.
 
-A book with an old Public label and a different Title keeps the name Community shows now, until you click **Use as Title** or send the Title. **Use as Title** asks first, then replaces the Title with the label. The old Title isn't kept. **Send “…”** gives Community the Title, and the label goes away. If Community doesn't list the book yet, it waits until you choose. A Title with a link in it can't be sent until you take the link out. If Community already shows the Title, the label isn't used.
+A book with an old Public label and a different Title keeps the name Radial Timeline Community shows now, until you click **Use as Title** or send the Title. **Use as Title** asks first, then replaces the Title with the label. The old Title isn't kept. **Send “…”** sends the Title to the website, and the label goes away. If the website doesn't list the book yet, it waits until you choose. A Title with a link in it can't be sent until you take the link out. If the website already shows the Title, the label isn't used.
 
-On Community, **My Books** shows the Title read-only. **Open in Radial Timeline** opens this place in your vault.
+On Radial Timeline Community, **My Books** shows the Title read-only. **Open in Radial Timeline** opens this place in your vault.
 
 Drag pages into order within each group, use the arrow buttons, or focus a row and press **Option/Alt + Up or Down**. If a copyright page uses the book’s rights details, fill in the year under **Book details → Publication details** before exporting that page.
 

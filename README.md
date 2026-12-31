@@ -60,7 +60,7 @@ Beside the timeline, the **[Timetable](https://docs.radialtimeline.com/Timetable
 
 **[Writing Studio](https://docs.radialtimeline.com/Writing-Studio/)** shows your book as one continuous text, every scene in order, so you can read it the way a reader will. In Review, mark passages with comments, questions and edits. Choose **Begin revisions** to work through them in Editorialist. Choose **Get feedback** to export them as comments in a Word copy for your editor, or to ask an AI editor for a second opinion. With Editorialist installed, you can bring the replies back to the passages they answer. A small wheel lights the scene you are reading, with the book's contents and the scene's details beside the text. Click **Open source note** to edit the scene as you read.
 
-Share a book's timeline with the **[Radial Timeline Community](https://community.radialtimeline.com/go/readme-community)** from **[Settings → Community](https://docs.radialtimeline.com/Settings-Community/#share-your-timeline)**. It arrives private, you reveal scenes one by one, and a live timeline stays up to date as you write. When a scene is ready, ask for it on Community and send it from Radial Timeline, to the readers you name or to every Community member. **Send scene to Community** shows exactly what they will read. You can update it or take it down at any time.
+Share a book's timeline on **[Radial Timeline Community](https://community.radialtimeline.com/go/readme-community)** from **[Settings → Community](https://docs.radialtimeline.com/Settings-Community/#share-your-timeline)**. It arrives private, you reveal scenes one by one, and a live timeline stays up to date as you write. When a scene is ready, request it on the website and send it from the plugin to selected readers or all members. **Send scene to Community** shows exactly what they will read. You can update it or take it down at any time.
 
 **[Inquiry](https://docs.radialtimeline.com/Inquiry/)** asks AI questions about your whole book, in three zones: Setup, Pressure and Payoff. Ask one question, or click **Ask all** to ask every question in one run, with an index note that links every brief. It pins each finding to the scenes it cites, on a glyph beside the timeline, and saves the results as briefings you can read later.
 
@@ -131,7 +131,7 @@ Shorts:
 ## Computers, Tablets and Phones
 
 - **Computer (Mac, Windows or Linux):** everything in Radial Timeline.
-- **Tablet:** the timeline, Writing Studio, Timetable, Canvas and Community. Inquiry, AI, and PDF and Word manuscripts need a computer. Tested on iPad.
+- **Tablet:** the timeline, Writing Studio, Timetable, Canvas and Radial Timeline Community. Inquiry, AI, and PDF and Word manuscripts need a computer. Tested on iPad.
 - **Phone:** the screen is too small. Radial Timeline shows a message and stays out of the way.
 
 ## Language Support
@@ -158,11 +158,11 @@ Radial Timeline may contact external services in these workflows:
 - Optional provider/model/pricing metadata refreshes governed by AI privacy settings
 - A version check against the GitHub Releases API runs once at plugin load (throttled to once a day). It carries no vault data or identity; it only compares version numbers so the timeline can show an update indicator.
 - Story Vault downloads: **Add story to this vault** downloads that story's ZIP from Radial Timeline's public storage. The request carries no vault data or identity, and the file must match a SHA-256 fingerprint shipped in the plugin before anything is added to your vault.
-- Community mailbox: on a vault connected to the Community, while a timeline is open, the plugin asks the Community about once an hour (and when Obsidian regains focus) whether you have unread replies. It sends the connection's id and secret and gets back counts. It stops when the vault is disconnected
-- Connecting to the Community: when you press **Connect** with a code from My Books, the plugin sends the code and the scene IDs of this vault's scene notes (random codes, never titles or text) so the Community can list the vaults your account can join, with the one holding those scenes first
-- Same book on the Community: on a connected vault, after each book-list sync, the plugin sends each Book Manager book's id and its scene IDs (random codes, never titles or text) so the Community can say whether a book matches one it already holds; **Yes, same book** in Settings → Community sends that answer with the same lists
-- Community Share calls: once you connect, your Book Manager book titles (or public labels), loglines, and target dates sync to your private My Books list as project shells at every level; report publishing and daily-activity sync are sent only at a sharing level above Private; and, for a book where you turn on **Keep timeline updated**, its scene order, acts, subplots, status and stage, plus titles, synopses, cast, narration and story dates, held privately until you reveal each scene, and you choose which scenes to reveal — see [Settings → Community](https://docs.radialtimeline.com/Settings-Community/)
-- Scene text: at sharing Level 4, a scene's text is sent when you press **Send** on a scene asked for on Community, in a dialog that shows exactly what is sent. See [Settings → Community](https://docs.radialtimeline.com/Settings-Community/)
+- Community mailbox: while a timeline is open in a connected vault, the plugin asks Radial Timeline Community about once an hour (and when Obsidian regains focus) whether you have unread replies. It sends the connection's id and secret and gets back counts. It stops when the vault is disconnected
+- Connecting to Radial Timeline Community: when you press **Connect** with a code from My Books, the plugin sends the code and the scene IDs of this vault's scene notes (random codes, never titles or text) so the website can list the vaults your account can join, with the one holding those scenes first
+- Same book on Radial Timeline Community: on a connected vault, after each book-list sync, the plugin sends each Book Manager book's id and its scene IDs (random codes, never titles or text) so the website can say whether a book matches one it already holds; **Yes, same book** in Settings → Community sends that answer with the same lists
+- Sharing on Radial Timeline Community: once you connect, your Book Manager book titles (or public labels), loglines, and target dates sync to your private My Books list as project shells at every level; report publishing and daily-activity sync are sent only at a sharing level above Private; and, for a book where you turn on **Keep timeline updated**, its scene order, acts, subplots, status and stage, plus titles, synopses, cast, narration and story dates, held privately until you reveal each scene, and you choose which scenes to reveal — see [Settings → Community](https://docs.radialtimeline.com/Settings-Community/)
+- Scene text: at sharing Level 4, a scene's text is sent when you press **Send** on a scene asked for on Radial Timeline Community, in a dialog that shows exactly what is sent. See [Settings → Community](https://docs.radialtimeline.com/Settings-Community/)
 
 ## Known Conflicts
 
@@ -203,10 +203,10 @@ All bundled fonts ship with their original license files in `assets/fonts/`.
 Every way to get help is on one page: **[Getting help](https://community.radialtimeline.com/help)**, also one click away from **Help** in the Radial Timeline View title bar.
 
 - **Quick answers and writers helping writers:** the [Radial Timeline Community](https://community.radialtimeline.com), where writers share setups and answer each other's questions.
-- **Private bug reports and help requests:** [Community Requests](https://community.radialtimeline.com/requests) (sign in with your Community account). A person reads every request on weekdays; expect a reply within three working days.
-- **Plugin bugs from inside Obsidian:** click the bug icon (**Report a bug**) in the Radial Timeline or Inquiry view. With the vault connected to Community, click **Send to Radial Timeline**: the report goes to your Community [Requests](https://community.radialtimeline.com/requests) page, and replies come back there. You can also click **Post on GitHub** to open the [bug report form](https://github.com/EricRhysTaylor/Radial-Timeline/issues/new/choose) with your versions filled in.
+- **Private bug reports and help requests:** [Radial Timeline Community Requests](https://community.radialtimeline.com/requests) (sign in with your account). A person reads every request on weekdays; expect a reply within three working days.
+- **Plugin bugs from inside Obsidian:** click the bug icon (**Report a bug**) in the Radial Timeline or Inquiry view. With the vault connected to Radial Timeline Community, click **Send to Radial Timeline**: the report goes to your [Requests](https://community.radialtimeline.com/requests) page, and replies come back there. You can also click **Post on GitHub** to open the [bug report form](https://github.com/EricRhysTaylor/Radial-Timeline/issues/new/choose) with your versions filled in.
 - **Step-by-step answers:** the [Guide](https://docs.radialtimeline.com/).
-- **Feature ideas:** the [feature idea form](https://github.com/EricRhysTaylor/Radial-Timeline/issues/new?template=feature_request.yml), or share it with other writers on the [Community](https://community.radialtimeline.com).
+- **Feature ideas:** the [feature idea form](https://github.com/EricRhysTaylor/Radial-Timeline/issues/new?template=feature_request.yml), or share it with other writers on the [Radial Timeline Community](https://community.radialtimeline.com).
 
 ## Author
 
@@ -218,7 +218,7 @@ Reviewed and approved for the Obsidian Community Plugins directory. Developed wi
 
 Radial Timeline® © 2025 Eric Rhys Taylor
 
-You can use Radial Timeline for free in your personal, educational, or professional creative work. You own what you write and can publish, license, and sell it.
+You can use Radial Timeline in your personal, educational, or professional creative work. You own what you write and can publish, license, and sell it.
 
 You may fork this repository on GitHub and [submit a pull request](CONTRIBUTING.md). You need written permission from Eric Rhys Taylor to redistribute the plugin, publish a separate edition, sell or host the software, or use it to build a competing product.
 

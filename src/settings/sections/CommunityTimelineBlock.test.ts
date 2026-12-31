@@ -333,10 +333,10 @@ describe('who paused this book, and when', () => {
         const historyDetails = root.all().find(el => el.tag === 'details' && el.cls.includes('ert-community-history-details'))!;
         expect(historyDetails.open).toBe(false);
         expect(historyDetails.all().find(el => el.tag === 'summary')?.text).toBe(
-            t('ui.communitySharing.historySummary', { what: 'Vault updates paused on Community', date: formatCommunityDate(AT) })
+            t('ui.communitySharing.historySummary', { what: 'Vault updates paused on Radial Timeline Community', date: formatCommunityDate(AT) })
         );
         expect(historyDetails.all().filter(el => el.tag === 'li').map(el => el.text)).toEqual([
-            t('ui.communitySharing.historyRow', { date: formatCommunityDate(AT), what: 'Vault updates paused on Community' }),
+            t('ui.communitySharing.historyRow', { date: formatCommunityDate(AT), what: 'Vault updates paused on Radial Timeline Community' }),
             t('ui.communitySharing.historyRow', { date: formatCommunityDate('2026-11-21T10:00:00Z'), what: 'Sharing paused in Radial Timeline' }),
         ]);
     });

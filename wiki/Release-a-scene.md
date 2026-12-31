@@ -1,4 +1,4 @@
-Release a scene to let readers on the [Community website](https://community.radialtimeline.com) read its text and tell you what they think. You choose who reads it: readers you name, or every signed-in member.
+Release a scene to let readers on [Radial Timeline Community](https://community.radialtimeline.com) read its text and tell you what they think. You choose who reads it: readers you name, or every signed-in member.
 
 Releasing a scene is separate from revealing it. **Revealing** shows a scene's title and synopsis on your public timeline. **Releasing** gives readers the scene itself. You can release a scene that stays a blank cell on your timeline, and reveal a scene whose text nobody can read.
 
@@ -45,7 +45,7 @@ Any signed-in member can now read the scene and see its title. Visitors who aren
 
 ## Scenes from your vault
 
-For a book in your Obsidian vault, Community asks the plugin for the text. Click **Ask Radial Timeline for this scene**. The card shows **Waiting for Radial Timeline.** until the plugin answers. Open Obsidian to send it, or click **Cancel**. An ask that nobody answers ends after 14 days.
+For a book in your Obsidian vault, Radial Timeline Community asks the plugin for the text. Click **Ask Radial Timeline for this scene**. The card shows **Waiting for Radial Timeline.** until the plugin answers. Open Obsidian to send it, or click **Cancel**. An ask that nobody answers ends after 14 days.
 
 ## After release
 

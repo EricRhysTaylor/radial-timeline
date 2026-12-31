@@ -63,7 +63,7 @@ describe('the words for who and when', () => {
         expect(serverDisconnectNote({ at: AT, by: 'community', cause: 'new_connection' })).toBe(t('ui.communitySharing.disconnectedReplaced', { date }));
         expect(serverDisconnectNote({ at: AT, by: 'system', cause: 'disconnect' })).toBe(t('ui.communitySharing.disconnectedSystem', { date }));
         expect(serverDisconnectNote({ at: null, by: null, cause: 'disconnect' })).toBe(t('ui.communitySharing.disconnectedUndated'));
-        expect(t('ui.communitySharing.disconnectedCommunity', { date })).toBe(`Disconnected on Community on ${date}. Connect again with a new connection code.`);
+        expect(t('ui.communitySharing.disconnectedCommunity', { date })).toBe(`Disconnected on Radial Timeline Community on ${date}. Connect again with a new connection code.`);
     });
 
     it('says who paused an account, and since when', () => {
@@ -76,7 +76,7 @@ describe('the words for who and when', () => {
         expect(refusalMessage('book_disconnected', undefined)).toBeNull();
         expect(refusalMessage('update_held', { held_at: AT })).toBe(t('ui.communitySharing.updateHeld', { date }));
         expect(refusalMessage('vault_updates_paused', { paused_at: AT, side: 'community', cause: 'restore' }))
-            .toBe(`Paused on Community when an earlier timeline was restored, on ${date}. Resume vault updates on the book's Share page.`);
+            .toBe(`Paused on Radial Timeline Community when an earlier timeline was restored, on ${date}. Resume vault updates on the book's Share page.`);
         expect(refusalMessage('connection_not_active', {})).toBeNull();
         expect(refusalMessage('server_error', { at: AT })).toBeNull();
     });
@@ -89,8 +89,8 @@ describe('the words for who and when', () => {
             { event: 'vault_updates_paused', side: 'community', at: '2026-11-21T10:00:00Z', cause: 'restore', sceneTitle: null },
         ]);
         expect(rows.map(row => row.text)).toEqual([
-            'A Reply in Bark taken down on Community',
-            'Vault updates paused on Community when an earlier timeline was restored',
+            'A Reply in Bark taken down on Radial Timeline Community',
+            'Vault updates paused on Radial Timeline Community when an earlier timeline was restored',
             'Sharing paused in Radial Timeline',
         ]);
     });

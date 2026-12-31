@@ -8,7 +8,7 @@ Obsidian's settings search finds Radial Timeline settings too. Search for a sect
 
 *   [Core](Settings-Core) — Books, progress and status, runtime estimation, story beats, scene properties, chronology, narration, planetary time, and ring colors.
 *   [Social](Author-Progress-Report) — Author Progress Report (APR): **Progress tracking**, then **Reports**, with a tab for **Default** and each campaign. Each report has **Delivery & schedule**, **Style** and **Teaser reveal**, and **Open publisher…** opens it to publish.
-*   [Community](Settings-Community) — The website connection, then two rows: **Vault → Community** (sharing levels 1 to 4, sharing details, your book's timeline and the scenes asked for on Community) and **Community → Vault** (books from Community to create in this vault).
+*   [Community](Settings-Community) — The website connection, then two rows: **Vault → Community** (sharing levels 1 to 4, sharing details, your book's timeline and the scenes you request there) and **Community → Vault** (books from Radial Timeline Community to create in this vault).
 *   [Inquiry](Settings-Inquiry) — **Questions** for Setup, Pressure and Payoff, and **Sources & corpus**: the books Inquiry reads, the material preset, class rules, supporting folders and corpus thresholds.
 *   [Publish](Publishing) — The active book's format checks and export buttons, then **PDF styles** (bundled layouts shown as sample spreads, and your own designs), **Book details**, **Book pages** and **Export tools** (Pandoc and LaTeX).
 *   [AI](Settings-AI) — Provider setup, model selection, local/OpenAI-compatible settings, and analysis behavior.

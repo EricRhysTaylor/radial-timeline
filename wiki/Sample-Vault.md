@@ -1,4 +1,4 @@
-A free, fully analyzed Story Vault in the Classics collection, built around Jane Austen's *Pride & Prejudice*. All 61 chapters are scene notes with full properties, alongside 15 Save the Cat beat notes, 29 character notes with portraits, 9 place notes, and saved AI analysis you can read without an API key: Pulse analysis on every chapter, four Gossamer signals, and three Inquiry sessions. It's the fastest way to see what Radial Timeline produces from a full-length novel.
+A fully analyzed Story Vault in the Classics collection, built around Jane Austen's *Pride & Prejudice*. All 61 chapters are scene notes with full properties, alongside 15 Save the Cat beat notes, 29 character notes with portraits, 9 place notes, and saved AI analysis you can read without an API key: Pulse analysis on every chapter, four Gossamer signals, and three Inquiry sessions. It's the fastest way to see what Radial Timeline produces from a full-length novel.
 
 ## How to get it
 
@@ -37,7 +37,7 @@ The download holds the book and its notes only, with no Obsidian settings or plu
 
 ## More Story Vaults
 
-[The Odyssey](Odyssey-Demo-Vault) and *Sherlock Holmes* are free Story Vaults too, added the same way from the Story Vault chooser or downloaded from their pages on radialtimeline.com. *Sherlock Holmes* collects four novels, *A Study in Scarlet*, *The Sign of the Four*, *The Hound of the Baskervilles*, and *The Valley of Fear*: 56 chapters, each novel in its own manuscript folder with three acts and its own **Mystery and Revelation** beats. A fourth card, the **Secret vault**, is in preparation.
+[The Odyssey](Odyssey-Demo-Vault) and *Sherlock Holmes* are Story Vaults too, added the same way from the Story Vault chooser or downloaded from their pages on radialtimeline.com. *Sherlock Holmes* collects four novels, *A Study in Scarlet*, *The Sign of the Four*, *The Hound of the Baskervilles*, and *The Valley of Fear*: 56 chapters, each novel in its own manuscript folder with three acts and its own **Mystery and Revelation** beats. A fourth card, the **Secret vault**, is in preparation.
 
 Each story has an edition. When a newer one is ready, the Welcome screen and **Settings → Resources** offer it as a separate download, and the copy you have stays as it is. See [Story Vaults](Resources#story-vaults).
 

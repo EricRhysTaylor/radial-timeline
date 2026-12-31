@@ -26,7 +26,7 @@ Choose **AI assisted** explicitly if you want AI splitting or generated summarie
 
 ### Cloud or Local AI for a Single File
 
-With **AI assisted** selected, choose a validated **Local model — no API cost** or your configured cloud provider under **Run AI with**. The review panel shows the model and estimated cost or **Free · local model**.
+With **AI assisted** selected, choose a validated **Local model** or your configured cloud provider under **Run AI with**. The review panel shows the model and estimated cost or **Local model**.
 
 On **Confirm scenes**, use **Suggest scene breaks with AI** beside the chapter list if you want help splitting unmarked chapters. Review or adjust the breaks, then choose **Read scenes with AI** to draft scene notes. You can skip suggestions and read the scenes as shown.
 

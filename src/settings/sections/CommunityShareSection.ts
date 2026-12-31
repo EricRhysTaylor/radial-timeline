@@ -452,9 +452,10 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
     // ─────────────────────────────────────────────────────────────────────────
     const headerHost = section.createDiv({ cls: 'ert-community-header-host' });
     const pendingMatches = isConnected ? openBookMatches(plugin) : [];
-    const hasVisibleLastError = Boolean(
-        settings.lastError && (!isConnected || settings.lastError !== t('ui.communityShareClient.secretMissing'))
-    );
+    // Older versions saved the English message itself. A healthy connection clears either warning.
+    const missingKeyWarning = settings.lastError === t('ui.communityShareClient.secretMissing')
+        || settings.lastError === 'The private connection secret is missing. Reconnect Community Share.';
+    const hasVisibleLastError = Boolean(settings.lastError && (!isConnected || !missingKeyWarning));
     let connectionUnhealthy = false;
     let accountPausedActive = false;
     let manageControl: { button: HTMLButtonElement; chevron: HTMLElement } | undefined;
@@ -744,11 +745,6 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
         }
     }
 
-    // Verbatim approved Pricing Anchor from Brand/messaging-canon.md §5.
-    activationSection.createEl('p', {
-        cls: `${ERT_CLASSES.FIELD_NOTE} ert-community-pricing-anchor`,
-        text: t('ui.communityShareSection.pricingPromise'),
-    });
     syncConnectionSurface();
     // A connected vault waits for its check, which enables Reconnect first.
     if (!isConnected) focusDrawerIfPending();

@@ -107,10 +107,6 @@ The [Timetable](Timetable) opens beside the wheel from its title-bar table butto
 
 Click the open-book button, first in the title bar, to read the active book as one continuous text. See [Writing Studio](Writing-Studio).
 
-## Scene title size
-
-Choose **Settings → Advanced → Readability size → Follow Obsidian** to enlarge scene titles with Obsidian’s font size. The desktop zoom preview also follows **Zoom level** in Obsidian’s Appearance settings. Zoom support is still in development. Narrow rings may have less room for larger text. See [Timeline display](Settings-Advanced#timeline-display).
-
 ## Long books
 
 When a book has more scenes than its numbers have room for, the timeline shows round numbers only: every 10th at 300 scenes, every 20th at 1,000. Where space allows, each scene keeps a small mark in its [Pulse](AI-Pulse-Analysis) grade color. In a crowded act the timeline hides overlapping titles, fine borders and grade marks so you can still see the shape of the story.

@@ -1754,4 +1754,24 @@ describe('each book’s own acts, with a laptop on an older version', () => {
         expect(acts(plugin.settings)).toEqual([5, 5]);
         expect(vault.files.get(DATA)).toBe(file);
     });
+
+    it('starts the next book from the last one, after both computers have no book and Obsidian restarts', async () => {
+        const { vault, plugin } = await openUpdated();
+        plugin.settings.books = plugin.settings.books.slice(0, 1);
+        await plugin.saveSettings();
+        plugin.settings.books = [];
+        plugin.settings.activeBookId = undefined;
+        await plugin.saveSettings();
+        // The laptop is updated too, and changes something else.
+        await vault.syncBrings(data => { data.sceneOpenDestination = 'current'; });
+        await plugin.onExternalSettingsChange();
+
+        const restarted = makePlugin(vault);
+        await restarted.loadSettings();
+        expect(restarted.settings.actCount).toBe(3);
+        restarted.settings.books = [{ id: 'book-3', title: 'Third', sourceFolder: 'Third' }];
+        restarted.settings.activeBookId = 'book-3';
+        await restarted.saveSettings();
+        expect(acts(vault.read())).toEqual([7]);
+    });
 });

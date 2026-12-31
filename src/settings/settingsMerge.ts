@@ -22,7 +22,7 @@
 
 import { LOCAL_KEY_SERVER_FIELD, localKeyOf } from '../ai/settings/migrateAiSettings';
 import type { BookSetup } from '../types/settings';
-import { setupsIn, setupsRecord, withSharedChanges, type FileSetups } from '../utils/bookSetup';
+import { lastBook, setupsIn, setupsRecord, withSharedChanges, type Setups } from '../utils/bookSetup';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { canonicalJson } from './externalSettingsChange';
 
@@ -217,24 +217,27 @@ function mergeBookSetups(grewFrom: GrewFrom | null, ours: SettingsRecord, theirs
         subplotColors: Array.from({ length: Math.max(own.subplotColors.length, arriving.subplotColors.length) }, (_, i) => mergeOne(setup => setup.subplotColors[i], before, own, arriving))
             .filter(color => color !== undefined),
     });
-    const beforeOf = (pick: (file: FileSetups) => BookSetup | undefined): Before<BookSetup | undefined> =>
+    const beforeOf = (pick: (file: Setups) => BookSetup | undefined): Before<BookSetup | undefined> =>
         was ? part(was, file => file ? pick(file) : undefined) : { here: undefined, there: undefined, thereToo: undefined };
     const shared = { ...both.shared, subplotColors: mergeSetup(beforeOf(file => file.shared), here.shared, there.shared).subplotColors };
     // From before the update, and nothing tells what it grew from: it says nothing about a book that has its own here.
-    if (!was && theirs.bookSetups === undefined) for (const id of here.books.keys()) there.books.delete(id);
-    const books = [...both.books].map(([id, setup]) => {
-        const [own, arriving] = [here.books.get(id), there.books.get(id)];
-        if (own && arriving) return [id, mergeSetup(beforeOf(file => file.books.get(id)), own, arriving)] as const;
-        // Removed on one side and changed on the other: as it was there.
-        if (was?.here?.books.has(id)) return [id, own ?? arriving ?? setup] as const;
+    if (!was && theirs.bookSetups === undefined) for (const id of here.own.keys()) there.own.delete(id);
+    // The arriving books last, in their order: the newest is then the arriving file's (lastBook).
+    const own = new Map([...[...here.own.keys()].filter(id => !there.own.has(id)), ...there.own.keys()].map(id => {
+        const [ourOwn, arriving] = [here.own.get(id), there.own.get(id)];
+        if (ourOwn && arriving) return [id, mergeSetup(beforeOf(file => file.own.get(id)), ourOwn, arriving)] as const;
         // New on one side: the other changed the shared setup without knowing this book.
-        return [id, own ? withSharedChanges(own, here.shared, shared) : arriving ? withSharedChanges(arriving, there.shared, shared) : setup] as const;
-    });
-    const { bookSetups: _merged, ...rest } = merged;
+        return [id, ourOwn ? withSharedChanges(ourOwn, here.shared, shared) : withSharedChanges(arriving!, there.shared, shared)] as const; // SAFE: the id is from one of the two
+    }));
+    // No book left, and neither side noted the last one: a book one of them still had open. Each may have had another
+    // open, and both computers pick the same.
+    const noted = mergeValue(was ? part(was, file => file?.last) : { here: undefined, there: undefined, thereToo: undefined }, here.last, there.last)
+        ?? [ours.activeBookId, theirs.activeBookId].filter(id => typeof id === 'string' && own.has(id)).sort()[0];
+    const last = Array.isArray(merged.books) && merged.books.length ? undefined : lastBook(own, noted as string | undefined); // SAFE: a book id, or none
     return {
-        ...rest,
+        ...merged,
         ...(Array.isArray(ours.subplotColors) && Array.isArray(theirs.subplotColors) ? { subplotColors: [...shared.subplotColors] } : {}),
-        ...(books.length ? { bookSetups: setupsRecord(books, shared) } : {}),
+        ...(own.size ? { bookSetups: setupsRecord({ shared, own, last }) } : {}),
     };
 }
 

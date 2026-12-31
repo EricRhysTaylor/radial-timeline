@@ -13,6 +13,7 @@ import {
     changeBookSetup,
     normalizeActCount,
     setupSameInAllBooks,
+    loadBookSetups,
     syncBookSetups,
     timelineSetup,
     useSetupInAllBooks,
@@ -123,18 +124,35 @@ describe('adding, copying and removing books', () => {
         expect(bookSetup(settings, 'copy')).toEqual(bookSetup(settings, 'b'));
     });
 
-    it('drops a removed book’s, and keeps the last book’s for the next one', () => {
+    it('starts the next book from the last one, once none is left', () => {
         const settings = two();
         settings.books = [book('b')];
         settings.activeBookId = 'b';
         syncBookSetups(settings, 'a');
-        expect(Object.keys(booksIn(settings))).toEqual(['b']);
         settings.books = [];
+        delete settings.activeBookId;
         syncBookSetups(settings, 'b');
-        expect(settings.bookSetups).toBeUndefined();
+        // Settings, with no book: the next one's. What older versions share stays as it was.
+        expect(getConfiguredActCount(settings, undefined)).toBe(5);
+        changeBookSetup(settings, undefined, { actLabelsRaw: 'Next' });
+        expect(settings).toMatchObject({ actCount: 4, actLabelsRaw: 'Start, Rise, Fall, End' });
+        const restarted = plain(settings);
+        loadBookSetups(restarted);
+        expect(restarted).toEqual(settings);
         settings.books = [book('next')];
         syncBookSetups(settings, undefined);
-        expect(getConfiguredActCount(settings, 'next')).toBe(5);
+        expect(bookSetup(settings, 'next')).toMatchObject({ actCount: 5, actLabelsRaw: 'Next' });
+        expect(settings.bookSetups).not.toHaveProperty('last');
+    });
+
+    it('gives a book that comes back the acts and colors it had', () => {
+        const settings = two();
+        const gone = bookSetup(settings, 'b');
+        settings.books = [book('a')];
+        syncBookSetups(settings, 'a');
+        settings.books = [book('a'), book('b')];
+        syncBookSetups(settings, 'a');
+        expect(bookSetup(settings, 'b')).toEqual(gone);
     });
 });
 
@@ -186,7 +204,7 @@ describe('two computers, before and after the update', () => {
     /** The arriving settings and this computer's as one, loaded as main.ts loads them. */
     const meet = (base: File, here: unknown, there: unknown): BookSetupSettings => {
         const merged = mergeSettings({ here: base, there: base, thereToo: base }, saved(here as BookSetupSettings), saved(there as BookSetupSettings)) as BookSetupSettings;
-        syncBookSetups(merged, merged.activeBookId);
+        loadBookSetups(merged);
         return merged;
     };
     const updated = (settings = before()): BookSetupSettings => { syncBookSetups(settings, 'a'); return settings; };
@@ -226,7 +244,7 @@ describe('two computers, before and after the update', () => {
     it('still removes a book that only one computer touched', () => {
         const removed = { ...two(), books: [book('a')] };
         syncBookSetups(removed, 'a');
-        expect(Object.keys(booksIn(meet(saved(two()), removed, two())))).toEqual(['a']);
+        expect(meet(saved(two()), removed, two()).books?.map(({ id }) => id)).toEqual(['a']);
     });
 
     it('takes a change made in an older version for the books that still had the shared one', () => {
@@ -266,9 +284,54 @@ describe('two computers, before and after the update', () => {
         expect(bookSetup(merged, 'c')).toMatchObject({ actCount: 6, subplotColors: colors('#112233') });
         // Also when Obsidian starts with that file.
         const opened = plain(older) as BookSetupSettings;
-        syncBookSetups(opened, undefined);
+        loadBookSetups(opened);
         expect(bookSetup(opened, 'c')).toEqual(bookSetup(merged, 'c'));
         expect(getConfiguredActCount(opened, 'b')).toBe(5);
+    });
+
+    it('shows a draft made in the older version with the acts it had there, not its original’s', () => {
+        const draft = book('draft', { copy: { schemaVersion: 1, kind: 'draft', sourceBookId: 'b', createdAt: '' } as BookProfile['copy'] });
+        const older = { ...saved(two()), books: [book('a'), book('b'), draft] };
+        expect(getConfiguredActCount(meet(saved(two()), two(), older), 'draft')).toBe(4);
+        const opened = plain(older) as BookSetupSettings;
+        loadBookSetups(opened);
+        expect(getConfiguredActCount(opened, 'draft')).toBe(4);
+    });
+
+    /** One book with three acts of its own, in a vault that shared five. */
+    const three = (): BookSetupSettings => {
+        const settings: BookSetupSettings = { ...before(), books: [book('a')], actCount: 5 };
+        syncBookSetups(settings, 'a');
+        changeBookSetup(settings, 'a', { actCount: 3 });
+        return settings;
+    };
+    const emptied = (settings: BookSetupSettings): BookSetupSettings => {
+        settings.books = [];
+        delete settings.activeBookId;
+        syncBookSetups(settings, 'a');
+        return settings;
+    };
+
+    it('keeps the acts a book from Community brought while the last book was removed on the other computer', () => {
+        const taken = three();
+        taken.books = [book('a'), book('c')];
+        syncBookSetups(taken, 'a');
+        changeBookSetup(taken, 'c', { actCount: 5 });
+        for (const merged of [meet(saved(three()), emptied(three()), taken), meet(saved(three()), taken, emptied(three()))]) {
+            expect(merged.books?.map(({ id }) => id)).toEqual(['c']);
+            expect(getConfiguredActCount(merged, 'c')).toBe(5);
+        }
+    });
+
+    it('starts the next book with the acts the only book was given while the other computer removed it', () => {
+        const changed = three();
+        changeBookSetup(changed, 'a', { actCount: 6 });
+        for (const merged of [meet(saved(three()), emptied(three()), changed), meet(saved(three()), changed, emptied(three()))]) {
+            expect(merged.books).toEqual([]);
+            merged.books = [book('next')];
+            syncBookSetups(merged, undefined);
+            expect(getConfiguredActCount(merged, 'next')).toBe(6);
+        }
     });
 
     it('takes one ring’s color from the older version and keeps the book’s own rings', () => {

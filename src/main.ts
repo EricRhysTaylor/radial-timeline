@@ -100,7 +100,7 @@ import { TimetableService } from './timetable/TimetableService';
 import { markTimetableRows, refreshTimetableViews } from './timetable/timetableRegistry';
 import { bindToAllDocuments, getOpenDocuments, listenOn } from './utils/documents';
 import { SUBPLOT_COLORS_CHANGED_EVENT } from './renderer/utils/subplotColors';
-import { syncBookSetups, withBookSetups } from './utils/bookSetup';
+import { loadBookSetups, syncBookSetups, withBookSetups, withSetupsWorthSaving } from './utils/bookSetup';
 import { normalizeCanvasSubplotMemory } from './timetable/canvasSubplotMemory';
 import { DEFAULT_BOOK_TITLE, createBookId, deriveBookTitleFromSourcePath, getActiveBook, getSagaBooks, getTimelineScope, isSagaScopeAvailable, migrateVaultNarrationDefault, normalizeBookProfile, recordBookNarrations, shouldSeedBookProfileFromLegacySettings } from './utils/books';
 import { adaptPandocLayoutsToPublishingModel } from './utils/publishingModel';
@@ -1424,7 +1424,7 @@ export default class RadialTimelinePlugin extends Plugin {
         // Each book's acts and ring colors. The first time, every book takes the ones they shared.
         // A book without its own came from an older version, which showed it with the shared ones. This alone saves
         // nothing: every load works out the same, and a save made only for it could write over another computer's change.
-        syncBookSetups(this.settings, undefined);
+        loadBookSetups(this.settings);
         this.bookSetupsFrom = this.settings.activeBookId;
 
         let timelineScopeMigrated = false;
@@ -2103,7 +2103,7 @@ export default class RadialTimelinePlugin extends Plugin {
         }
         // A session kept here counts too: nothing else may save it before Obsidian closes.
         const keptOwn = source === 'another-computer'
-            && (putBack || changesAuthorSettings(persistedJson(withBookSetups(plainCopy(read.data))), arriving) || !sameRunningSession(plainCopy(JSON.parse(arrivedJson)), arriving)
+            && (putBack || changesAuthorSettings(persistedJson(withSetupsWorthSaving(plainCopy(read.data))), withSetupsWorthSaving(arriving)) || !sameRunningSession(plainCopy(JSON.parse(arrivedJson)), arriving)
                 || this.settingsFileHistory.lacksOlderSave(plainCopy(JSON.parse(arrivedJson)), arriving, this.settingsComputer()));
         const liveBefore = JSON.stringify(live);
         const stored = persistedJson(arriving);

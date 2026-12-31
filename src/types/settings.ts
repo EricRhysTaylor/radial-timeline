@@ -583,12 +583,14 @@ export interface BookSetup {
     subplotColors: string[];
 }
 
-/** Each book's setup, by book id. */
+/** Each book's setup, by book id. A removed book's stays: the book can come back. */
 export interface BookSetupsRecord {
     schemaVersion: 1;
     books: Record<string, BookSetup>;
     /** The shared acts and colors as they were at the last save. A difference means an older version changed them since. */
     shared?: BookSetup;
+    /** Only while there is no book: the last one that was active. The next book starts from its setup. */
+    last?: string;
 }
 
 /**

@@ -150,11 +150,17 @@ describe('progress in Core settings', () => {
         } finally { vi.useRealTimers(); }
     });
 
-    it('says what is left past the two-year table', async () => {
-        const { root } = draw({ ...pace('fresh'), remaining: 40, rate: 0.2, labelText: '?', date: new Date(Date.now() + 1200 * 86400000) });
-        await vi.waitFor(() => expect(root.find('ert-completion-projection-bar').length).toBeGreaterThan(0));
-        expect(root.find('ert-completion-projection-row')).toHaveLength(24);
-        expect(root.content).toMatch(/\d+ more scenes after .* · estimated finish /);
+    // The horizon is 24 calendar months. Starting on Dec 31 leaves February 2027
+    // without a whole new scene, so the table skips its row but ends in the same month.
+    it.each([[15, 24], [31, 23]])('shows work beyond two years from December %i', async (day, rows) => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2026, 11, day, 12));
+        try {
+            const { root } = draw({ ...pace('fresh'), remaining: 40, rate: 0.2, labelText: '?', date: new Date(2026, 11, day + 1200, 12) });
+            await vi.waitFor(() => expect(root.find('ert-completion-projection-bar').length).toBeGreaterThan(0));
+            expect(root.find('ert-completion-projection-row')).toHaveLength(rows);
+            expect(root.content).toContain("17 more scenes after Nov '28 · estimated finish ");
+        } finally { vi.useRealTimers(); }
     });
 
     it('adds no note when the table reaches the finish', async () => {

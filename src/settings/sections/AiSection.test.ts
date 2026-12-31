@@ -380,7 +380,7 @@ describe('AI settings models table', () => {
         const capsSource = readFileSync(resolve(process.cwd(), 'src/ai/caps/computeCaps.ts'), 'utf8');
         const settingsSource = readFileSync(resolve(process.cwd(), 'src/ai/settings/aiSettings.ts'), 'utf8');
         const validateSource = readFileSync(resolve(process.cwd(), 'src/ai/settings/validateAiSettings.ts'), 'utf8');
-        expect(source.includes('import { resolveCitationsEnabled }')).toBe(true);
+        expect(source).toMatch(/import \{[^}]*\bresolveCitationsEnabled\b[^}]*\} from '\.\.\/\.\.\/ai\/caps\/computeCaps'/);
         expect(source.includes('const citationsOn = resolveCitationsEnabled(')).toBe(true);
         expect(source.includes('citationsEnabled: resolveCitationsEnabled(')).toBe(true);
         expect(capsSource.includes('export function resolveCitationsEnabled(')).toBe(true);

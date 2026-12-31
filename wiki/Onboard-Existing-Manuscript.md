@@ -6,6 +6,8 @@ A scene note can hold a single scene, a section, or an entire chapter. Organize 
 
 Click **Import a manuscript**. You'll find it on the Welcome screen, in the middle of an empty timeline, in **Settings → Core → Books**, in Book Designer, and in the Command Palette.
 
+<p align="center"><img src="images/import-drop.webp" alt="The Import a manuscript screen: an empty timeline that says Drop your book here, beside Choose a file and Choose a folder" width="780"></p>
+
 1. **Drop your book on the empty timeline.** On an iPad, or if you'd rather browse, use **Choose a file** or **Choose a folder**. You can also type a folder that is already in this vault.
 2. **Look it over.** Your book appears on the timeline, with its scenes, acts and word count. Click **Play the book** to watch it from first scene to last.
 3. **Make your changes** in the panel beside it:
@@ -14,6 +16,8 @@ Click **Import a manuscript**. You'll find it on the Welcome screen, in the midd
    * Open an act to see its scenes. Open a scene to change its title, synopsis, subplots or place in the book, or to start an act or a chapter there.
    * Add subplots.
 4. **Click Import.** Radial Timeline makes a new folder named after your book, such as "Pride and Prejudice Draft RT", with one note for each scene, and opens the book on the timeline. Your manuscript stays as it is.
+
+<p align="center"><img src="images/import-review.webp" alt="Pride and Prejudice in Review your import: 61 scenes on the timeline, with the book title, acts, subplots and word counts beside it" width="780"></p>
 
 The new book keeps the number of acts you chose. Your other books keep theirs.
 
@@ -32,7 +36,7 @@ A file with the whole book can hold text that isn't a scene: a title page, a con
 
 ### If the import stops
 
-If Obsidian closes partway, open **Import a manuscript** again. **Finish import** writes the scenes that are missing. **Undo import** moves the notes it made to the trash, and leaves any note you changed, renamed or moved.
+If Obsidian closes partway, open **Import a manuscript** again. **Finish import** writes the scenes that are missing. **Undo import** removes the notes it made, and Obsidian's **Deleted files** setting decides where they go. The folder stays, and so does a note you changed, renamed or moved.
 
 ### When to use Manuscript import
 

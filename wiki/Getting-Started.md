@@ -2,7 +2,7 @@ Radial Timeline transforms your manuscript into a live visual map of your story.
 
 You get two workspaces: the **[Radial Timeline View](Radial-Timeline-View)** for scenes, structure, and chronology, and the **[Inquiry View](Inquiry)** for corpus-level analysis. Inquiry, along with Pulse, Gossamer AI analysis, and Summary scene refresh, requires AI to be turned on first — see the optional step below.
 
-<p align="center"><img src="images/welcome.webp" alt="Radial Timeline welcome screen: Explore a finished book, Set Book Project, Import a manuscript, Visit the website" width="640"></p>
+<p align="center"><img src="images/welcome.webp" alt="Radial Timeline welcome screen: Explore a finished book, Set Book Project, Import a manuscript, Visit the website" width="780"></p>
 <p align="center"><sub>Welcome screen — quick-start guide for new vaults</sub></p>
 
 The Welcome screen offers these starting points:

@@ -41,12 +41,21 @@ describe('reading a dropped manuscript', () => {
         expect([listed.titles, listed.warnings]).toEqual([names, []]);
     });
 
+    it('reads every chapter of a Markdown folder that has text files beside it', async () => {
+        const chapters = { 'Book/Opening.md': 'a', 'Book/Field Notes.md': 'b', 'Book/Ending.md': 'c', 'Book/TOC.md': '- [[Opening]]\n- [[Field Notes]]\n- [[Ending]]' };
+        const listed = await scenesOf({ ...chapters, 'Book/Opening Notes.txt': 'n' });
+        expect([listed.titles, listed.warnings.join().includes('Opening Notes.txt'), listed.warnings.join().includes('Field Notes.md')]).toEqual([['Opening', 'Field Notes', 'Ending'], true, false]);
+        expect((await scenesOf({ 'Book/01 Field Notes.md': 'a', 'Book/02 Travel Notes.md': 'b', 'Book/Author Notes.txt': 'n' })).titles).toEqual(['Field Notes', 'Travel Notes']);
+        const exported = await scenesOf({ 'Draft/1 One.txt': 'a', 'Draft/1 One Notes.md': 'n', 'Draft/2 Two.txt': 'b' });
+        expect([exported.titles, exported.warnings.join().includes('1 One Notes.md')]).toEqual([['One', 'Two'], true]);
+    });
+
     it('reads one whole book with notes beside it, and a book that is named Notes, but no folder of Scrivener’s notes', async () => {
         const book = '# One\n\na\n\n# Two\n\nb';
         const read = await scenesOf({ 'Novel/My Novel.md': book, 'Novel/Character Notes.md': 'n' });
         expect([read.titles, read.warnings.join().includes('Character Notes.md')]).toEqual([['One', 'Two'], true]);
         for (const name of ['Field Notes.md', 'Field Notes.txt']) expect((await scenesOf({ [name]: book })).titles).toEqual(['One', 'Two']);
-        expect((await reasonFor({ 'Export/01 Art Notes.txt': 'Draw a ship.' })).message).toContain('01 Art Notes.txt');
+        for (const name of ['01 Art Notes.txt', 'Art Notes.md']) expect((await reasonFor({ [`Export/${name}`]: 'Draw a ship.' })).message).toContain(name);
     });
 
     it('reads a Scrivener export in number order, folders and all, with its outline beside it', async () => {

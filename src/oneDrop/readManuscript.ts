@@ -332,16 +332,18 @@ async function readNestedNotes(notes: MarkdownNote[], source: ManuscriptFiles): 
 /**
  * Scrivener exports a document's notes beside it, as “Dawn Notes.txt” for “Dawn.txt”.
  * They are left out of its export, and out of a folder with one whole book in it.
- * A folder of Markdown notes has none of them: there, every note is a scene.
+ * In a folder of two or more Markdown scenes every .md is one, whatever its name.
  */
 function splitOffNotes(source: ManuscriptFiles, hasOutline: boolean): { scenes: ManuscriptFile[]; notes: string[] } {
+    const isText = (file: ManuscriptFile): boolean => fileExtension(file.path) === 'txt';
     const isNotes = (file: ManuscriptFile): boolean => isScrivenerAuxiliaryFile(fileName(file.path));
     const files = source.files.filter(file => !inSnapshots(file.path) && (isProseFileName(fileName(file.path)) || isNotes(file)));
-    const scenes = files.filter(file => !isNotes(file));
-    const isMarkdown = !hasOutline && scenes.length !== 1 && !files.some(file => fileExtension(file.path) === 'txt');
+    const named = files.filter(file => !isNotes(file));
+    const isMarkdown = !hasOutline && named.length !== 1 && !named.some(isText) && files.filter(file => !isText(file)).length > 1;
     // A document the author chose by itself is the manuscript, whatever its name.
     const isDocument = files.length === 1 && source.name === fileName(files[0].path);
-    return isMarkdown || isDocument ? { scenes: files, notes: [] } : { scenes, notes: files.filter(isNotes).map(file => fileName(file.path)) };
+    const isLeftOut = (file: ManuscriptFile): boolean => isNotes(file) && !isDocument && (!isMarkdown || isText(file));
+    return { scenes: files.filter(file => !isLeftOut(file)), notes: files.filter(isLeftOut).map(file => fileName(file.path)) };
 }
 
 /** Read the chosen files into a manuscript. */

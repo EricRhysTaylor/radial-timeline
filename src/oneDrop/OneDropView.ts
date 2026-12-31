@@ -20,7 +20,7 @@ import { timelineSetup } from '../utils/bookSetup';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import { draftBook, EditHistory, startingEdits, startingMapping, type DraftBook } from './importDraft';
 import { getOverlappingBook } from '../utils/books';
-import { actsProblem, countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type Allowed, type PlannedImport } from './importBook';
+import { countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type Allowed, type PlannedImport } from './importBook';
 import { draftSubplotColors, drawImportWheel, importWheelSettings, type ImportWheel } from './importWheel';
 import { renderDropPanel, renderDropWheel } from './dropScreen';
 import { readManuscript, titleFromSource, vaultChoice, type ManuscriptChoice, type ManuscriptFiles, type ManuscriptReading } from './readManuscript';
@@ -317,7 +317,6 @@ export class OneDropView extends ItemView {
             wheel.light(lit);
             showHub();
         };
-        let shownActs: string | null = null;
         const drawFoot = (): void => {
             foot.empty();
             new ButtonComponent(foot).setButtonText(t('ui.onboardingModal.chooseAnotherManuscript')).onClick(() => { keptReview = null; this.showDrop(null); });
@@ -326,18 +325,17 @@ export class OneDropView extends ItemView {
             const destination = this.service.destinationFor(target);
             const overlap = getOverlappingBook(this.plugin.settings.books, destination)?.title;
             const taken = this.service.destinationExists(target);
-            const acts = shownActs = actsProblem(this.plugin.settings, book.actCount);
             const where = foot.createDiv({ cls: 'ert-one-drop__where' });
-            where.toggleClass('is-problem', !target.title || taken || !!overlap || !!acts);
+            where.toggleClass('is-problem', !target.title || taken || !!overlap);
             setIcon(where.createSpan(), 'folder');
             where.createSpan({ text: !target.title ? t('ui.onboardingScrivenerReview.needTitle')
                 : taken ? t('ui.onboardingScrivenerReview.folderTaken', { name: basename(destination) })
                     : overlap ? t('ui.onboardingModal.containsRegisteredBook', { title: overlap })
-                        : acts ?? t('ui.onboardingScrivenerReview.createsDestination', { destination }) });
+                        : t('ui.onboardingScrivenerReview.createsDestination', { destination }) });
             const leftOut = reading.doubts.filter(doubt => isLeftOut(history.current, doubt)).length;
             if (leftOut > 0) foot.createDiv({ cls: 'ert-one-drop__where', text: tCount('pieceLeftOut', leftOut) });
             new ButtonComponent(foot).setButtonText(t('common.cancel')).onClick(() => this.leaf.detach());
-            new ButtonComponent(foot).setCta().setDisabled(!target.title || taken || !!overlap || !!acts)
+            new ButtonComponent(foot).setCta().setDisabled(!target.title || taken || !!overlap)
                 .setButtonText(t('ui.onboardingScrivenerReview.importScenes', { scenes: tCount('scene', book.scenes.length) }))
                 .onClick(() => {
                     try {
@@ -411,10 +409,6 @@ export class OneDropView extends ItemView {
         });
         setPlay();
 
-        // The author may come back from Settings with another act count.
-        const checkActs = (): void => { if (actsProblem(this.plugin.settings, book.actCount) !== shownActs) drawFoot(); };
-        this.screen.registerDomEvent(this.contentEl, 'pointermove', checkActs);
-        this.screen.registerDomEvent(this.contentEl, 'focusin', checkActs);
         this.screen.registerDomEvent(wheelHost, 'pointermove', (event: PointerEvent) => { if (this.playing === null) light(wheel.sceneAt(event)); });
         this.screen.registerDomEvent(wheelHost, 'pointerleave', () => { if (this.playing === null) light(null); });
         this.screen.registerDomEvent(wheelHost, 'click', (event: MouseEvent) => {

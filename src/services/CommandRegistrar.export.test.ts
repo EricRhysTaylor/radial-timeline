@@ -53,6 +53,7 @@ function fixture() {
             getAbstractFileByPath: (name: string) => files.find(file => file.path === name) || (['Book', 'Exports'].includes(name) ? new TFolder(name) : null),
             cachedRead: async (file: { path: string }) => content.get(file.path) || '',
             read: async (file: { path: string }) => content.get(file.path) || '',
+            process: writes,
         },
         metadataCache: { getFileCache: () => ({ frontmatter: { Class: 'Scene' } }) },
         fileManager: { processFrontMatter: writes },
@@ -175,8 +176,8 @@ describe('manuscript export on a tablet', () => {
         writer.mockRestore();
         const old = Object.assign(new TFile(path), makeFile(path));
         const log: string[] = [];
-        const notes = new Map(files.map(file => [file.path, { Class: 'Scene', Words: 1, Synopsis: 'Kept' } as Record<string, unknown>]));
-        const { vault, fileManager } = plugin.app as unknown as { vault: Record<string, unknown>; fileManager: Record<string, unknown> };
+        const notes = new Map(files.map(file => [file.path, '---\nClass: Scene\n# my reminder\nWords: 1\nSynopsis: Kept\n---\nProse.\n']));
+        const { vault } = plugin.app as unknown as { vault: Record<string, unknown> };
         const find = vault.getAbstractFileByPath as (name: string) => unknown;
         const read = vault.read as (file: { path: string }) => Promise<string>;
         vault.getAbstractFileByPath = (name: string) => name === path ? old : find(name);
@@ -184,9 +185,9 @@ describe('manuscript export on a tablet', () => {
         vault.createFolder = async () => undefined;
         vault.create = async (name: string, text: string) => { log.push(`archive ${text.includes('My own earlier draft')}`); return new TFile(name); };
         vault.modify = async (file: { path: string }) => { log.push(`replace ${file.path === path}`); };
-        fileManager.processFrontMatter = async (file: { path: string }, change: (note: Record<string, unknown>) => void) => {
+        vault.process = async (file: { path: string }, change: (note: string) => string) => {
             log.push(`count ${file.path}`);
-            change(notes.get(file.path)!);
+            notes.set(file.path, change(notes.get(file.path)!));
         };
         expect(writes).not.toHaveBeenCalled();
         vi.mocked(confirmWithErtModal).mockResolvedValueOnce(accepted);
@@ -197,13 +198,14 @@ describe('manuscript export on a tablet', () => {
     it('archives a file it replaces, then changes only the word count of each scene note', async () => {
         const { log, notes } = await replaceExport(true);
         expect(log).toEqual(['archive true', 'replace true', 'count Book/1 First.md', 'count Book/2 Second.md']);
-        expect(notes).toEqual([{ Class: 'Scene', Words: 3, Synopsis: 'Kept' }, { Class: 'Scene', Words: 3, Synopsis: 'Kept' }]);
+        const counted = '---\nClass: Scene\n# my reminder\nWords: 3\nSynopsis: Kept\n---\nProse.\n';
+        expect(notes).toEqual([counted, counted]);
     });
 
     it('changes no file at all when the author turns the replacement down', async () => {
         const { log, notes } = await replaceExport(false);
         expect(log).toEqual([]);
-        expect(notes.every(note => note.Words === 1)).toBe(true);
+        expect(notes.every(note => note.includes('\nWords: 1\n'))).toBe(true);
     });
 });
 

@@ -122,7 +122,7 @@ describe.each(['pdf', 'docx', 'markdown'] as const)('tablet preset after a %s ex
         modal['refreshExportProfileState']();
         await modal['restoreLastUsedTemplate']();
         expect(modal['outputFormat']).toBe('markdown');
-        expect(modal['exportWordCounts']).toBe(false);
+        expect(modal['exportWordCounts']).toBe(enabled);
         modal['exportWordCounts'] = !enabled;
         await modal['saveTemplate']('Tablet draft');
         expect(modal['exportWordCounts']).toBe(!enabled);
@@ -134,7 +134,7 @@ describe.each(['pdf', 'docx', 'markdown'] as const)('tablet preset after a %s ex
     });
 });
 
-it('closing a new book on a tablet preserves the desktop word-count default without opting the tablet in', async () => {
+it('closing a new book on a tablet starts word counts on, as on the computer, and keeps the computer default', async () => {
     const { settings, save } = harness();
     Object.assign(settings, {
         manuscriptOutputFolder: 'Export', bookPublishingPreferences: [], exportProfiles: [], lastUsedExportProfileId: undefined,
@@ -147,13 +147,138 @@ it('closing a new book on a tablet preserves the desktop word-count default with
         Object.assign(modal.contentEl, { empty: vi.fn() });
         modal['refreshExportProfileState']();
         await modal['restoreLastUsedTemplate']();
-        expect(modal['exportWordCounts']).toBe(false);
+        expect(modal['exportWordCounts']).toBe(true);
+        modal['exportWordCounts'] = false;
         modal.onClose();
         expect(save).toHaveBeenCalledOnce();
         expect(settings.bookPublishingPreferences?.[0]?.lastUsedExportProfileSnapshot?.updateWordCounts).toBe(true);
     } finally {
         Object.assign(Platform, { isMobile: mobile });
     }
+});
+
+describe('the Words switch on a tablet', () => {
+    async function openOnTablet(counts: { a: boolean; b?: boolean }) {
+        const { settings, save } = harness();
+        const saved = (updateWordCounts: boolean) => normalizeExportProfile({
+            id: 'snapshot', name: 'Computer', exportType: 'manuscript', outputFormat: 'markdown', updateWordCounts,
+        });
+        Object.assign(settings, {
+            manuscriptOutputFolder: 'Export', exportProfiles: [], lastUsedExportProfileId: undefined,
+            bookPublishingPreferences: [
+                { bookId: 'a', lastUsedExportProfileSnapshot: saved(counts.a) },
+                ...(counts.b === undefined ? [] : [{ bookId: 'b', lastUsedExportProfileSnapshot: saved(counts.b) }]),
+            ],
+        });
+        const modal = new ManuscriptOptionsModal({} as App,
+            { settings, saveSettings: save } as unknown as ConstructorParameters<typeof ManuscriptOptionsModal>[1], vi.fn());
+        // Like Obsidian's own switch, setting it reports the value back.
+        const toggle = { shown: true, setValue(value: boolean) { this.shown = value; modal['exportWordCounts'] = value; return this; } };
+        Object.assign(modal, { desktop: false, loadScenesForOrder: vi.fn(), updateWordCountsToggle: toggle });
+        const layOut = modal['syncExportUi'];
+        Object.assign(modal, { syncExportUi: vi.fn() });
+        Object.assign(modal.contentEl, { empty: vi.fn() });
+        modal['refreshExportProfileState']();
+        await modal['restoreLastUsedTemplate']();
+        const openBook = (bookId: string) => {
+            Object.assign(modal, { source: { kind: 'book', bookId } });
+            modal['followBookWordCounts']();
+        };
+        return { modal, settings, toggle, openBook, layOut };
+    }
+
+    it('stays off when the author turns it off and then picks AI review', async () => {
+        const { modal, toggle } = await openOnTablet({ a: true });
+        toggle.setValue(false);
+        await modal['applyTemplateById']('builtin:ai-review');
+        expect(modal['exportWordCounts']).toBe(false);
+        expect(toggle.shown).toBe(false);
+        expect(modal['updateWordCounts']).toBe(true);
+    });
+
+    it.each([[true, false], [false, true]])('takes the next book\'s saved choice (%s, then %s)', async (a, b) => {
+        const { modal, settings, toggle, openBook } = await openOnTablet({ a, b });
+        openBook('b');
+        expect(modal['exportWordCounts']).toBe(b);
+        expect(toggle.shown).toBe(b);
+        modal.onClose();
+        expect(settings.bookPublishingPreferences?.map(book => book.lastUsedExportProfileSnapshot?.updateWordCounts)).toEqual([a, b]);
+    });
+
+    it('starts on for a next book with nothing saved, unless the author turned it off', async () => {
+        const first = await openOnTablet({ a: false });
+        first.openBook('b');
+        expect(first.modal['exportWordCounts']).toBe(true);
+        const second = await openOnTablet({ a: true, b: true });
+        second.toggle.setValue(false);
+        second.openBook('b');
+        expect(second.modal['exportWordCounts']).toBe(false);
+    });
+
+    it('keeps the controls locked until the saved choices are in, even when loading fails', async () => {
+        const { modal } = await openOnTablet({ a: true });
+        const controls = { inert: false };
+        let finish = () => {};
+        const locked: boolean[] = [];
+        const restore = modal['restoreLastUsedTemplate'].bind(modal);
+        Object.assign(modal, {
+            controlsEl: controls,
+            loadSubplots: vi.fn(),
+            loadScenesForOrder: () => new Promise<void>(done => { finish = done; }),
+            restoreLastUsedTemplate: async () => {
+                Object.assign(modal, { loadScenesForOrder: vi.fn() });
+                await restore();
+                locked.push(controls.inert);
+            },
+        });
+        const loading = modal['loadSavedChoices']();
+        await Promise.resolve();
+        expect(controls.inert).toBe(true);
+        finish();
+        await loading;
+        expect(locked).toEqual([true]);
+        expect(controls.inert).toBe(false);
+        Object.assign(modal, { loadSubplots: () => Promise.reject(new Error('unreadable')) });
+        await expect(modal['loadSavedChoices']()).rejects.toThrow('unreadable');
+        expect(controls.inert).toBe(false);
+    });
+
+    it('saves nothing when the window closes before the saved choices are in', async () => {
+        const { modal, settings } = await openOnTablet({ a: false });
+        modal['updateWordCounts'] = true;
+        let finish = () => {};
+        Object.assign(modal, { loadSubplots: () => new Promise<void>(done => { finish = done; }) });
+        const loading = modal['loadSavedChoices']();
+        modal.onClose();
+        finish();
+        await loading;
+        expect(settings.bookPublishingPreferences?.[0]?.lastUsedExportProfileSnapshot?.updateWordCounts).toBe(false);
+    });
+
+    it('does not remember a preset for a book the author switched to while it was loading', async () => {
+        const { modal, settings, openBook } = await openOnTablet({ a: true, b: false });
+        await modal['saveTemplate']('Draft');
+        const id = settings.exportProfiles?.[0]?.id ?? '';
+        let finish = () => {};
+        Object.assign(modal, { loadScenesForOrder: () => new Promise<void>(done => { finish = done; }) });
+        const applying = modal['applyTemplateById'](id);
+        openBook('b');
+        finish();
+        await applying;
+        expect(settings.bookPublishingPreferences?.map(book => book.lastUsedExportProfileId)).toEqual([id, undefined]);
+        expect(modal['exportWordCounts']).toBe(false);
+    });
+
+    it('keeps the choice and the switch together after a single file and back to the book', async () => {
+        const { modal, toggle, openBook, layOut } = await openOnTablet({ a: true });
+        Object.assign(modal, { source: { kind: 'file', path: 'Note.md', paths: ['Note.md'], title: 'Note', author: '' } });
+        Object.assign(modal, { refreshValidationSnapshot: vi.fn() });
+        layOut.call(modal);
+        expect(modal['exportWordCounts']).toBe(toggle.shown);
+        openBook('a');
+        expect(toggle.shown).toBe(true);
+        expect(modal['exportWordCounts']).toBe(true);
+    });
 });
 
 it('opens the export folder inside Obsidian on tablets without asking for a desktop path', async () => {

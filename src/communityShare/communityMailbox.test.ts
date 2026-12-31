@@ -216,10 +216,10 @@ describe('CommunityMailbox', () => {
         const mailbox = new CommunityMailbox(connectedPlugin() as never);
         mailbox.subscribe(() => {});
         await vi.waitFor(() => expect(mailbox.view().answer).not.toBeNull());
-        fetchMock.mockRejectedValueOnce(new Error('Could not check your Community mailbox.'));
+        fetchMock.mockRejectedValueOnce(new Error('Could not check your Radial Timeline Community mailbox.'));
         await vi.advanceTimersByTimeAsync(61e3);
         mailbox.onWake();
-        await vi.waitFor(() => expect(mailbox.view().error).toBe('Could not check your Community mailbox.'));
+        await vi.waitFor(() => expect(mailbox.view().error).toBe('Could not check your Radial Timeline Community mailbox.'));
         expect(mailbox.view()).toMatchObject({ visible: true, answer: null });
     });
 
@@ -295,10 +295,10 @@ describe('Community sync row', () => {
 
     it('says when the book list last reached the website while it is healthy', () => {
         expect(rowFor(share({ bookListSyncedAt: iso(NOW - 5 * MIN) })))
-            .toEqual({ text: 'Last synced with Community 5 minutes ago', warning: false, canSync: true });
-        expect(rowFor(share({ bookListSyncedAt: iso(NOW - 10e3) }))?.text).toBe('Last synced with Community just now');
-        expect(rowFor(share({ bookListSyncedAt: iso(NOW - 3 * 60 * MIN) }))?.text).toBe('Last synced with Community 3 hours ago');
-        expect(rowFor(share({ bookListSyncedAt: iso(NOW - 30 * 60 * MIN) }))?.text).toBe('Last synced with Community yesterday');
+            .toEqual({ text: 'Last synced with Radial Timeline Community 5 minutes ago', warning: false, canSync: true });
+        expect(rowFor(share({ bookListSyncedAt: iso(NOW - 10e3) }))?.text).toBe('Last synced with Radial Timeline Community just now');
+        expect(rowFor(share({ bookListSyncedAt: iso(NOW - 3 * 60 * MIN) }))?.text).toBe('Last synced with Radial Timeline Community 3 hours ago');
+        expect(rowFor(share({ bookListSyncedAt: iso(NOW - 30 * 60 * MIN) }))?.text).toBe('Last synced with Radial Timeline Community yesterday');
     });
 
     it('says why a book is left out, under when the list last synced', () => {
@@ -318,7 +318,7 @@ describe('Community sync row', () => {
         });
         expect(communitySyncState(failed, NOW, true)).toEqual({ status: 'failed', error: 'Could not reach the Community website.' });
         expect(rowFor(failed)).toEqual({
-            text: "Couldn't sync with Community",
+            text: "Couldn't sync with Radial Timeline Community",
             detail: 'Could not reach the Community website.',
             warning: true,
             canSync: true
@@ -330,31 +330,31 @@ describe('Community sync row', () => {
         const state = { status: 'failed', error: 'Falta el secreto.', keyMissing: true } as const;
         expect(communitySyncRow(state, NOW)).toEqual({
             text: 'Reconnect Community',
-            detail: 'This computer isn’t connected to Community. Click to open settings and paste a new connection code.',
+            detail: 'This computer isn’t connected to Radial Timeline Community. Click to open settings and paste a new connection code.',
             warning: true,
             canSync: false,
             reconnect: true
         });
         expect(communitySyncTooltip(state, NOW + MIN, NOW)).toBeNull();
-        expect(communitySyncNativeText(state, NOW + MIN, NOW)).toBe('Reconnect Community. This computer isn’t connected: open settings to paste a new code.');
+        expect(communitySyncNativeText(state, NOW + MIN, NOW)).toBe('Reconnect Radial Timeline Community. This computer isn’t connected: open settings to paste a new code.');
     });
 
     it('stays healthy at exactly 7 days and turns red once a sync is more than 7 days old', () => {
         const atBoundary = share({ bookListSyncedAt: iso(NOW - 7 * DAY) });
         expect(communitySyncState(atBoundary, NOW, true)?.status).toBe('healthy');
-        expect(rowFor(atBoundary)).toEqual({ text: 'Last synced with Community 7 days ago', warning: false, canSync: true });
+        expect(rowFor(atBoundary)).toEqual({ text: 'Last synced with Radial Timeline Community 7 days ago', warning: false, canSync: true });
 
         const pastBoundary = share({ bookListSyncedAt: iso(NOW - 7 * DAY - 1) });
         expect(communitySyncState(pastBoundary, NOW, true)?.status).toBe('overdue');
-        expect(rowFor(pastBoundary)).toEqual({ text: 'Last synced with Community 7 days ago', warning: true, canSync: true });
+        expect(rowFor(pastBoundary)).toEqual({ text: 'Last synced with Radial Timeline Community 7 days ago', warning: true, canSync: true });
     });
 
     it('waits calmly for a first sync, and turns red if a connection older than 7 days never synced', () => {
         expect(rowFor(share({ connectedAt: iso(NOW - DAY) })))
-            .toEqual({ text: 'Not synced with Community yet', warning: false, canSync: true });
+            .toEqual({ text: 'Not synced with Radial Timeline Community yet', warning: false, canSync: true });
         expect(communitySyncState(share({ connectedAt: iso(NOW - 7 * DAY - 1) }), NOW, true)).toEqual({ status: 'overdue', syncedAt: null });
         expect(rowFor(share({ connectedAt: iso(NOW - 8 * DAY) })))
-            .toEqual({ text: 'Not synced with Community yet', warning: true, canSync: true });
+            .toEqual({ text: 'Not synced with Radial Timeline Community yet', warning: true, canSync: true });
     });
 
     it('shows no row unless the vault syncs its book list: Private, paused, or disconnected', () => {
@@ -451,16 +451,16 @@ describe('Community sync row', () => {
 
             it('puts the action and the next sync time in the row text', () => {
                 expect(communitySyncNativeText({ status: 'healthy', syncedAt: now - 10e3 }, next, now))
-                    .toMatch(/^Last synced with Community just now · click to sync · next about 3:45\sPM$/);
+                    .toMatch(/^Last synced with Radial Timeline Community just now · click to sync · next about 3:45\sPM$/);
                 expect(communitySyncNativeText({ status: 'overdue', syncedAt: now - 8 * 24 * HOUR }, next, now))
-                    .toMatch(/^Last synced with Community 8 days ago · click to sync · next about 3:45\sPM$/);
-                expect(communitySyncNativeText({ status: 'pending' }, null, now)).toBe('Not synced with Community yet · click to sync');
-                expect(communitySyncNativeText({ status: 'syncing' }, next, now)).toBe('Syncing with Community…');
+                    .toMatch(/^Last synced with Radial Timeline Community 8 days ago · click to sync · next about 3:45\sPM$/);
+                expect(communitySyncNativeText({ status: 'pending' }, null, now)).toBe('Not synced with Radial Timeline Community yet · click to sync');
+                expect(communitySyncNativeText({ status: 'syncing' }, next, now)).toBe('Syncing with Radial Timeline Community…');
             });
 
             it('keeps a failure\'s reason first', () => {
                 expect(communitySyncNativeText({ status: 'failed', error: 'Could not reach the Community website.' }, next, now))
-                    .toMatch(/^Couldn't sync with Community: Could not reach the Community website\. · click to sync · next about 3:45\sPM$/);
+                    .toMatch(/^Couldn't sync with Radial Timeline Community: Could not reach the Community website\. · click to sync · next about 3:45\sPM$/);
             });
 
             it('shows counts as text, since the styled badge does not render', () => {
@@ -494,7 +494,7 @@ describe('Community sync row', () => {
 
             const done = mailbox.syncNow();
             expect(mailbox.view().sync).toEqual({ status: 'syncing' });
-            expect(communitySyncRow({ status: 'syncing' }, NOW)).toEqual({ text: 'Syncing with Community…', warning: false, canSync: false });
+            expect(communitySyncRow({ status: 'syncing' }, NOW)).toEqual({ text: 'Syncing with Radial Timeline Community…', warning: false, canSync: false });
             mailbox.studioChanged(); // invalidate pending reads without orphaning the project sync
             expect(mailbox.view().sync?.status).toBe('syncing');
             void mailbox.syncNow(); // a second click while one is out does nothing

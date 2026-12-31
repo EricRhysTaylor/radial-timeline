@@ -196,7 +196,7 @@ export class AuthorProgressCampaignService {
                 campaignLabel: campaign.name
             });
         } catch (error) {
-            const message = error instanceof Error ? error.message : 'Could not send the progress report to Community.';
+            const message = error instanceof Error ? error.message : 'Could not send the progress report to Radial Timeline Community.';
             campaign.lastCommunityUploadError = message;
             await this.plugin.saveSettings();
             throw error;

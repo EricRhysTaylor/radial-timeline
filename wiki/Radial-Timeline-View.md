@@ -48,13 +48,13 @@ The title bar fits the pane you give it. When the right side needs room, the mod
 
 ## Getting Help
 
-**Help** in the title bar opens the Community help page: how-to answers, the Guide, private requests to the Radial Timeline team, and known issues, all in one place.
+**Help** in the title bar opens the Radial Timeline Community help page: how-to answers, the Guide, private requests to the Radial Timeline team, and known issues, all in one place.
 
 ## Bug Reports
 
 The title bar bug icon opens the **Report a bug** window. Describe the issue, and capture, attach or paste one screenshot.
 
-*   **Send to Radial Timeline** files the report from inside Obsidian when this vault is connected to Community. It sends what you wrote, the screenshot, the view you were in, your Radial Timeline and Obsidian versions, and your operating system. The report appears on your **Requests** page in Community, and replies come back there and show on the **Mailbox** button.
+*   **Send to Radial Timeline** files the report from inside Obsidian when this vault is connected to Radial Timeline Community. It sends what you wrote, the screenshot, the view you were in, your Radial Timeline and Obsidian versions, and your operating system. The report appears on your **Requests** page on the website, and replies come back there and show on the **Mailbox** button.
 *   **Post on GitHub** opens the GitHub bug form with your versions and current view already filled in.
 *   **Email client** opens an email instead, if you have no GitHub account.
 
@@ -70,15 +70,15 @@ The title bar also includes the compact count/session button used for Sessions.
 
 ## Community Mailbox
 
-On a vault connected to the Community, at any sharing level (Private included), a **Mailbox** button (a mail icon and the word Mailbox) sits just right of the writing-session control. It works like your account menu on the Community website, in the same colors:
+On a vault connected to Radial Timeline Community, at any sharing level (Private included), a **Mailbox** button (a mail icon and the word Mailbox) sits just right of the writing-session control. It works like your account menu on the website, in the same colors:
 
 *   **A gold number** counts conversations with new replies (your requests the team has answered, plus your questions someone has replied to) and [Desk Lamp](Desk-Lamps) invites waiting for you.
-*   **Click it** to open a menu like the website's: **Requests**, **New replies** (while there are some; it opens your newest question with a reply), and **Desk Lamp invites** (while some wait; it opens Desk Lamps on My Books), each with its own count. Pick one to read or answer it on the Community; that clears its number the next time the plugin checks.
+*   **Click it** to open a menu like the website's: **Requests**, **New replies** (while there are some; it opens your newest question with a reply), and **Desk Lamp invites** (while some wait; it opens Desk Lamps on My Books), each with its own count. Pick one to read or answer it on Radial Timeline Community; that clears its number the next time the plugin checks.
 *   **Community sync** shows when your book list last reached My Books and when the next sync runs. Click it to sync now. Your book list syncs each time Obsidian opens and every six hours while your vault stays open.
 *   The plugin checks about once an hour while a timeline is open, and again when you come back to Obsidian. It never marks anything as read.
 *   If a check fails, its icon dims and its tooltip says why.
 
-The Mailbox appears automatically whenever a vault is connected to Community, and does not appear on a vault that is not connected.
+The Mailbox appears automatically whenever a vault is connected to Radial Timeline Community, and does not appear on a vault that is not connected.
 
 <a name="desk-lamps"></a>
 ## Desk Lamps
@@ -106,6 +106,12 @@ The [Timetable](Timetable) opens beside the wheel from its title-bar table butto
 ## Writing Studio
 
 Click the open-book button, first in the title bar, to read the active book as one continuous text. See [Writing Studio](Writing-Studio).
+
+## Scene title size
+
+Choose **Settings → Advanced → Readability size → Follow Obsidian** to enlarge scene titles with Obsidian’s **Font size** and **Zoom level**. Each ring grows only as far as its scenes have room, so rings can have slightly different title sizes. See [Timeline display](Settings-Advanced#timeline-display).
+
+Zooming in keeps the scene titles you already see, with **Normal** too.
 
 ## Long books
 

@@ -225,7 +225,7 @@ function calculateTargetTickEnhancedData(
 export function createTimelineSVG(
     plugin: PluginRendererFacade,
     scenes: TimelineItem[],
-    options: { /** The window the timeline is in, which its colors and fonts are read from. */ doc: Document; /** The mode of the timeline being drawn. */ viewMode: string; fontPx?: number; aprNeedsRefresh?: boolean; runtimeModeActive?: boolean; alienModeActive?: boolean; compressedTime?: boolean; pendingNoteMigrations?: PendingNoteMigrations }
+    options: { /** The window the timeline is in, which its colors and fonts are read from. */ doc: Document; /** The mode of the timeline being drawn. */ viewMode: string; fontPx?: number; aprNeedsRefresh?: boolean; runtimeModeActive?: boolean; alienModeActive?: boolean; compressedTime?: boolean; pendingNoteMigrations?: PendingNoteMigrations; /** The wheel alone, without the center grid or the version and report marks: a book being imported. */ wheelOnly?: boolean }
 ): { svgString: string; maxStageColor: string } {
     const stopTotalPerf = startPerfSegment(plugin, 'timeline.total');
     const size = SVG_SIZE;
@@ -659,7 +659,7 @@ export function createTimelineSVG(
 
 
 
-    if (hasSceneItems) svg += renderCenterGrid({
+    if (hasSceneItems && !options.wheelOnly) svg += renderCenterGrid({
         statusesForGrid,
         stagesForGrid,
         gridCounts,
@@ -812,7 +812,7 @@ export function createTimelineSVG(
     // Returns computed X position for aligning APR indicator above it
     // Priority: Settings Alert > Update Available > Bug Report
     let versionIndicatorX: number | undefined;
-    try {
+    if (!options.wheelOnly) try {
         const versionService = getVersionCheckService();
         // The same pending note migrations Settings lists (pendingNoteMigrations).
         const hasSettingsAlert = hasActiveAlerts(settings, options.pendingNoteMigrations);

@@ -285,6 +285,14 @@ export function chapterAt(book: StudioBook, sceneIndex: number): StudioChapter |
     return scene && scene.chapter !== null ? book.chapters[scene.chapter] ?? null : null;
 }
 
+/** Use the whole chapter, never the visible part of an act or a reading selection. */
+export function chapterIsSceneLabel(chapter: StudioChapter | null, scene: StudioScene): boolean {
+    if (!chapter || chapter.firstScene !== scene.index || chapter.lastScene !== scene.index) return false;
+    const title = chapter.title.trim();
+    const name = scene.name.trim();
+    return name === title || name === 'Scene 1' || name === `${title} — Scene 1`;
+}
+
 /**
  * The chapter's title already names it as a numbered chapter ("Chapter 1",
  * "CHAPTER III.", "Chapter Twelve"), so a "Chapter n" label beside it would

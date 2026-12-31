@@ -41,7 +41,7 @@ There are four audiences. They take different shapes. Do not collapse them.
 | `desk lamps` | The accepted Desk Lamps the author ticked for this session | A live state: lit or on a break, mode, session start floored to 5 minutes | only while that session is open, at any sharing level |
 | `named readers` | The readers the author names on the website for a released scene, signed in | That scene's cleaned text: paragraphs, italics, scene breaks | only when the author presses Release or Update for that scene |
 
-Community **never** sees per-session rows. Forcing community to aggregates
+Radial Timeline Community **never** sees per-session rows. Forcing community to aggregates
 removes the spoiler surface entirely; it is the privacy lever, not a
 presentation choice. Desk Lamps never see a session row either: they see
 that a session is open right now, and nothing about it survives the session.
@@ -52,7 +52,7 @@ released to them, and the public never sees that text.
 
 ## What leaves the device, and when
 
-Everything below is gated on the vault being **connected** to a Community
+Everything below is gated on the vault being **connected** to a Radial Timeline Community
 profile. Nothing leaves before that.
 
 ### While connected, until the author chooses Private: project shells
@@ -63,13 +63,13 @@ moment the vault connects (a fresh connection reads as Private in settings
 but has not been set to it, and does sync shells) and at Levels 2 and 3.
 Shells stop when the author **chooses Private** in Settings, pauses sharing,
 or disconnects (Eric, 2026-10-03: choosing Private means nothing about the
-books leaves). The gate is `hasActiveCommunityConnection` (Community on);
-choosing Private turns Community off. Shells already on the website stay
+books leaves). The gate is `hasActiveCommunityConnection` (Radial Timeline Community on);
+choosing Private turns Radial Timeline Community off. Shells already on the website stay
 there as they were; the plugin never deletes them (below).
 
 - the book's public label, or its **working title** when no public label is set
-- The Description from Settings → Publish → Book details (`publicDescription`, up to 500 characters). Community displays it when the book is public. An ordinary sync sends `initial_description` to fill a new book or an unconfirmed blank website book on first connection. An empty value on refresh cannot clear a saved description.
-- Only a deliberate edit on this computer sends `description_edit` to replace an existing description. An explicit clear sends null. While connected, the plugin stores the pending text and a random edit ID locally for this vault, Community profile and book. The ID stays on this computer. The matching acknowledgement retires the edit, including a refusal, which the plugin shows to the author. A changed local value invalidates an old request. The plugin also drops a request for a book Community reports as disconnected.
+- The Description from Settings → Publish → Book details (`publicDescription`, up to 500 characters). Radial Timeline Community displays it when the book is public. An ordinary sync sends `initial_description` to fill a new book or an unconfirmed blank website book on first connection. An empty value on refresh cannot clear a saved description.
+- Only a deliberate edit on this computer sends `description_edit` to replace an existing description. An explicit clear sends null. While connected, the plugin stores the pending text and a random edit ID locally for this vault, Radial Timeline Community profile and book. The ID stays on this computer. The matching acknowledgement retires the edit, including a refusal, which the plugin shows to the author. A changed local value invalidates an old request. The plugin also drops a request for a book the website reports as disconnected.
 - Book Manager order
 - the four stage target dates (Zero / Author / House / Press), value or null
 - the vault-global zero-draft flag, on the active book only
@@ -142,6 +142,28 @@ gated separately and never introduces a setting.
 
 Both are sent by `communityShareClient.syncCommunityDailyIfEligible`.
 
+The same call carries `vault_id`, the vault's own random ID (`rtv_` and 24
+random bytes, base64url), so the server counts one vault's days once. It is
+made with the first daily sync and kept in plugin settings as
+`communityShare.vaultId`, which Sync gives to the vault's other computers.
+Each computer keeps a copy in secret storage: it restores the ID if the
+settings are lost, and no new ID is made while that copy can't be read. A
+vault made by copying another vault's folder gets its own ID, in two cases:
+
+- The first folder is still on the same Mac or PC. All vaults on a computer
+  share a list of which folder has which ID (`vaultFolders.ts`, in the app's
+  local storage). The list never leaves the computer.
+- The author connects it as **A new vault**, or connects while Community lists no
+  vault for the account, and the ID in the settings is not the one this computer
+  keeps for the vault. A vault's own second computer can meet the last case too.
+  It gets a new ID, and the two join once Sync has brought the settings together
+  and the first computer sends its days again.
+
+When Sync brings a different ID than the copy, the sync also sends the copy
+as `former_vault_id`, with its usual days, until the server confirms; then the
+copy becomes the settings' ID. The server joins every day sent under either, so
+no older day is sent again. The server stores only the hash of either.
+
 ### Level 2 and above, Pro, per campaign: the APR image
 
 `communityShareClient.uploadAprToCommunity` sends the rendered Author
@@ -197,7 +219,7 @@ the vault turns it off and stops every Desk Lamps call. The server refuses a lam
 with any other key, keeps one live row per connection, deletes it when the
 lamp goes off or after 5 minutes without a refresh, and keeps no history.
 Friends see the author's display name and the short label of the broad
-public place on their Community profile, both already public; the plugin
+public place on their Radial Timeline Community profile, both already public; the plugin
 never reads device location.
 
 Lamp off bulletins (a friend's lamp that went off since the last check) are
@@ -324,7 +346,7 @@ points are pure of identity concerns and one less thing can leak.
 
 ## Defaults
 
-- Every session record is `private` by default. The per-session scene time ledger is stored locally in the plugin folder and never sent to Community. Its scene paths and approved before/after totals are private.
+- Every session record is `private` by default. The per-session scene time ledger is stored locally in the plugin folder and never sent to Radial Timeline Community. Its scene paths and approved before/after totals are private.
 - The standing share is per vault connection and off until the author
   chooses a level and presses **Begin sharing**.
 - The `note` field never leaves the device passively; its only exit is the

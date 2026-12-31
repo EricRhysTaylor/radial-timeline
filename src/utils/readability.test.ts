@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeReadability, timelineTextSizes } from './readability';
+import { normalizeReadability, timelineTextSizes, windowZoom } from './readability';
 import { SVG_SIZE } from '../renderer/layout/LayoutConstants';
 import { renderNarrativeChapterMarkers } from '../renderer/components/ChapterMarkers';
 
@@ -27,6 +27,16 @@ describe('timeline readability', () => {
         expect(at19.title).toBeLessThan(22.8);
         expect(timelineTextSizes('follow', 20)).toEqual({ title: 22.8, labelScale: 1.15 });
         expect(timelineTextSizes('follow', 36)).toEqual(timelineTextSizes('follow', 20));
+    });
+
+    it('reads each window\'s own zoom, and nothing below normal or on iPad', () => {
+        const zoomed = (factor: number) => ({ electronWindow: { webContents: { getZoomFactor: () => factor } } }) as unknown as Window; // SAFE: only the zoom is read
+        expect(windowZoom(zoomed(1.728))).toBe(1.728);
+        expect(windowZoom(zoomed(0.8))).toBe(1);
+        expect(windowZoom({} as Window)).toBe(1); // SAFE: an iPad window has no Electron window
+        // Font size and zoom multiply under one limit.
+        expect(timelineTextSizes('follow', 17 * windowZoom(zoomed(1.095))).title).toBeCloseTo(22.1, 1);
+        expect(timelineTextSizes('follow', 18 * windowZoom(zoomed(1.728))).title).toBe(22.8);
     });
 
     it('limits the title band on a crowded wheel without shrinking the dates', () => {

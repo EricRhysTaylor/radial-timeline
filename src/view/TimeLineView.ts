@@ -1,6 +1,6 @@
 import { QuickTour } from '../quickTour/QuickTour';
 import { timelineSteps } from '../quickTour/tourSteps';
-import { timelineTextSizes } from '../utils/readability';
+import { timelineTextSizes, windowZoom } from '../utils/readability';
 import { SceneDetails } from '../synopsis/SceneDetailsPanel';
 import { compressedRingLayout } from '../chronologue/compressedRingLayout';
 import { buildChronologueSceneSequence } from '../utils/sceneHelpers';
@@ -45,6 +45,7 @@ import { BugReportModal } from '../modals/BugReportModal';
 import { ModeInteractionController, createInteractionController } from '../modes/ModeInteractionController';
 import { renderWelcomeScreen } from './WelcomeScreen';
 import { shouldShowWelcomeScreen, welcomeBookKey } from './welcomeScreenState';
+import { applySubplotLabelSizes } from '../renderer/dom/subplotLabelSizes';
 import { ZERO_STATE_CENTER_HALF } from '../renderer/layout/LayoutConstants';
 import {
     MONTH_LABEL_RADIUS,
@@ -3631,16 +3632,19 @@ export class RadialTimelineView extends ItemView {
             if (this.plugin.settings.readabilityScale === 'follow') {
                 // Observe the resolved font in this pane. The native size controls
                 // can change it without resizing the pane or reloading the theme.
+                // Zoom leaves the font as it is and resizes the window instead.
                 const probe = container.createSpan({ cls: 'ert-timeline-font-probe' });
-                const readSize = () => parseFloat(doc.win.getComputedStyle(probe).fontSize);
+                const readSize = () => parseFloat(doc.win.getComputedStyle(probe).fontSize) * windowZoom(doc.win);
                 fontPx = readSize();
                 const drawn = timelineTextSizes('follow', fontPx);
-                const observer = new ResizeObserver(() => {
+                const redrawWhenChanged = () => {
                     if (!probe.isConnected || timelineTextSizes('follow', readSize()).title === drawn.title) return;
                     this.lastSnapshot = null;
                     this.refreshTimeline();
-                });
+                };
+                const observer = new ResizeObserver(redrawWhenChanged);
                 observer.observe(probe);
+                this.renderScope.registerDomEvent(doc.win, 'resize', redrawWhenChanged);
                 this.renderScope.register(() => observer.disconnect());
             }
             const { svgString, maxStageColor: calculatedMaxStageColor } = renderer.renderTimeline(scenes, { doc, viewMode: this.currentMode, fontPx, runtime: this.narrativeState.runtime, alien: this.chronologueState.alien, compressedTime: this.compressedTime && this.currentMode === 'chronologue' });
@@ -3698,14 +3702,7 @@ export class RadialTimelineView extends ItemView {
 
                     // Setup interactions based on current mode
                     this.setupInteractionsForMode(svgElement);
-                // Set CSS variables for subplot labels based on data attributes
-                const subplotLabelGroups = svgElement.querySelectorAll('.subplot-label-group[data-font-size]');
-                subplotLabelGroups.forEach((group) => {
-                    const fontSize = group.getAttribute('data-font-size');
-                    if (fontSize) {
-                        (group as SVGElement).style.setProperty('--rt-subplot-font-size', `${fontSize}px`);
-                    }
-                });
+                applySubplotLabelSizes(svgElement);
                 
                 // Attach mode toggle behavior
                 setupModeToggleController(this, svgElement);

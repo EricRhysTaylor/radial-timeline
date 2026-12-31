@@ -39,7 +39,7 @@ import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { assignSubplotColors, bookOwnSubplotColors, subplotColorCss, subplotColorOn } from '../renderer/utils/subplotColors';
 import { createSceneTitleInk } from '../renderer/utils/sceneTitleInk';
 import { WRITING_STUDIO_VIEW_TYPE } from './constants';
-import { actStarts, beatAt, beatsInScene, buildOutline, buildStudioBook, chapterAt, chapterTitleIsNumber, scopeRange, stepTarget, type OutlineLeaf, type StudioBook, type StudioScene, type StudioScope, type StudioUnit } from './studioModel';
+import { actStarts, beatAt, beatsInScene, buildOutline, buildStudioBook, chapterAt, chapterIsSceneLabel, chapterTitleIsNumber, scopeRange, stepTarget, type OutlineLeaf, type StudioBook, type StudioScene, type StudioScope, type StudioUnit } from './studioModel';
 import { buildStudioWheel, wheelSubplotOrder, type StudioWheelHandle } from './studioWheel';
 import { closeCuePopover, liveSceneSource, openCuePopover } from '../sceneTime/SceneTimePopover';
 import { quoteRange } from '../sceneTime/readingRuler';
@@ -537,7 +537,8 @@ export class WritingStudioView extends ItemView {
             const link = list.createEl('li').createEl('button', { cls: 'ert-studio__contents-link', attr: { type: 'button' } });
             link.dataset.sceneIndex = String(scene.index);
             link.createSpan({ cls: 'ert-studio__contents-num', text: scene.prefix ?? String(scene.index + 1) });
-            link.createSpan({ cls: 'ert-studio__contents-name', text: scene.name });
+            const chapter = chapterAt(book, scene.index);
+            link.createSpan({ cls: 'ert-studio__contents-name', text: chapter && chapterIsSceneLabel(chapter, scene) ? chapter.title : scene.name });
         };
         for (const act of buildOutline(book)) {
             const section = this.contentsEl.createEl('section', { cls: 'ert-studio__toc-act' });
@@ -546,6 +547,10 @@ export class WritingStudioView extends ItemView {
             for (const entry of act.entries) {
                 if (entry.kind !== 'chapter') { leaf(list, entry); continue; }
                 const chapter = book.chapters[entry.chapter];
+                if (chapterIsSceneLabel(chapter, book.scenes[chapter.firstScene])) {
+                    for (const child of entry.children) leaf(list, child);
+                    continue;
+                }
                 const item = list.createEl('li', { cls: 'ert-studio__toc-chapter' });
                 item.dataset.chapterIndex = String(chapter.index);
                 item.toggleClass('is-folded', this.foldedChapters.has(chapter.index));
@@ -636,7 +641,8 @@ export class WritingStudioView extends ItemView {
         });
         this.captionEl.createSpan({ cls: 'ert-studio__caption-num', text: scene.prefix ?? String(scene.index + 1) });
         const body = this.captionEl.createSpan({ cls: 'ert-studio__caption-body' });
-        body.createSpan({ cls: 'ert-studio__caption-title', text: scene.name });
+        const chapter = chapterAt(book, scene.index);
+        body.createSpan({ cls: 'ert-studio__caption-title', text: chapter && chapterIsSceneLabel(chapter, scene) ? chapter.title : scene.name });
         const when = [actLabel(scene.act), scene.when ? formatExportWhen(scene.when) : ''].filter(Boolean).join(' · ');
         body.createSpan({ cls: 'ert-studio__caption-quiet', text: when });
         body.createSpan({ cls: 'ert-studio__caption-quiet', text: scene.subplots.join(', ') });
@@ -691,8 +697,10 @@ export class WritingStudioView extends ItemView {
             } else if (index !== this.range.first) {
                 section.createDiv({ cls: 'ert-studio__break', attr: { 'aria-hidden': 'true' } });
             }
-            const label = section.createDiv({ cls: 'ert-studio__scene-label' });
-            label.setText(scene.prefix ? `${scene.prefix} · ${scene.name}` : scene.name);
+            if (!chapterIsSceneLabel(chapter, scene)) {
+                const label = section.createDiv({ cls: 'ert-studio__scene-label' });
+                label.setText(scene.prefix ? `${scene.prefix} · ${scene.name}` : scene.name);
+            }
             const prose = section.createDiv({ cls: 'ert-studio__prose markdown-rendered' });
             this.rendered.set(index, { section, prose, component: null, words: null, source: null, strip: null, stamp: null });
         }
@@ -986,7 +994,10 @@ export class WritingStudioView extends ItemView {
         if (chapter && !chapterTitleIsNumber(chapter.title)) {
             location.createSpan({ cls: 'ert-studio__kicker-quiet', text: t('ui.writingStudio.chapterNumber', { n: String(chapter.index + 1) }) });
         }
-        location.createSpan({ cls: 'ert-studio__kicker', text: t('ui.writingStudio.sceneOf', { n: String(this.current + 1), total: String(book.scenes.length) }) });
+        const singleLabel = chapterIsSceneLabel(chapter, scene);
+        if (!singleLabel) {
+            location.createSpan({ cls: 'ert-studio__kicker', text: t('ui.writingStudio.sceneOf', { n: String(this.current + 1), total: String(book.scenes.length) }) });
+        }
         identity.createDiv({ cls: 'ert-studio__title', text: chapter ? chapter.title : scene.name });
 
         const tools = top.createDiv({ cls: 'ert-studio__tools' });
@@ -1039,8 +1050,8 @@ export class WritingStudioView extends ItemView {
 
         // The folded navigator already sits above the location. Keep the scene name
         // there only when a chapter occupies the main heading.
-        this.stripKickerEl.setText(chapter ? this.bookTitle : '');
-        this.stripTitleEl.setText(chapter ? scene.name : this.bookTitle);
+        this.stripKickerEl.setText(chapter && !singleLabel ? this.bookTitle : '');
+        this.stripTitleEl.setText(chapter && !singleLabel ? scene.name : this.bookTitle);
         if (focusedControl) this.headEl.querySelector<HTMLElement>(`[data-studio-control="${focusedControl}"]`)?.focus({ preventScroll: true });
     }
 

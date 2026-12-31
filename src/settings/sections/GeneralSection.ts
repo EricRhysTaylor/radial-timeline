@@ -2,6 +2,7 @@ import { DEFAULT_MARKER_FOLDER } from '../../markers/markerFolder';
 import { requestBooksRename } from '../../communityShare/bookTitle';
 import { setAccessibleLabel, setTooltip, withAccessibleLabel, withTooltip } from '../../utils/domTooltip';
 import type { App } from 'obsidian';
+import { redrawAfterTyping } from '../redrawAfterTyping';
 import { Setting as ObsidianSetting, normalizePath, Notice, ButtonComponent, ExtraButtonComponent, TextComponent, setIcon, TFile, TFolder } from 'obsidian';
 import { OnboardingModal, candidateParts } from '../../modals/OnboardingModal';
 import { OnboardingService } from '../../onboarding/OnboardingService';
@@ -192,6 +193,13 @@ export function renderGeneralSection(params: {
             }, 0);
         });
     };
+
+    /** The list, once the author is out of its fields. A folder typed but not taken stays for them to correct. */
+    const renderBooksManagerAfterTyping = () => redrawAfterTyping([booksPanel], renderBooksManager, () =>
+        (plugin.settings.books ?? []).some(book => { // SAFE: no books, no folders typed
+            const typed = folderInputs.get(book.id)?.value.trim();
+            return typed !== undefined && (typed ? normalizePath(typed) : '') !== book.sourceFolder;
+        }));
 
     const renderBooksManager = () => {
         booksPanel.empty();
@@ -630,7 +638,7 @@ export function renderGeneralSection(params: {
                         // kept, and the hint offers the import for the author to decide.
                         if (sceneCount === 0 && holdsManuscriptExport(app, normalizedValue)) showExportHint(normalizedValue);
                         inputEl.addClass('ert-setting-input-success');
-                        window.setTimeout(() => { inputEl.removeClass('ert-setting-input-success'); renderBooksManager(); }, 1000);
+                        window.setTimeout(() => { inputEl.removeClass('ert-setting-input-success'); renderBooksManagerAfterTyping(); }, 1000);
                     } else {
                         inputEl.addClass('ert-setting-input-error');
                         window.setTimeout(() => inputEl.removeClass('ert-setting-input-error'), 2000);
@@ -640,7 +648,7 @@ export function renderGeneralSection(params: {
                     await plugin.persistBookSettings();
                     updateAddBtnPulse();
                     inputEl.addClass('ert-setting-input-success');
-                    window.setTimeout(() => { inputEl.removeClass('ert-setting-input-success'); renderBooksManager(); }, 1000);
+                    window.setTimeout(() => { inputEl.removeClass('ert-setting-input-success'); renderBooksManagerAfterTyping(); }, 1000);
                 }
             };
 

@@ -2356,8 +2356,9 @@ export default class RadialTimelinePlugin extends Plugin {
         this.settingsAsLoaded = null;
         this.unloadableJson = null;
         this.saveOwed = false;
-        // Reading the file back tells Obsidian this write was ours, so it doesn't redraw Settings for it. It also
-        // marks a file Sync wrote just after as seen, so that one is handed back here.
+        // Reading the file back tells Obsidian this write was ours. If Obsidian looks before that, it asks about our own
+        // write: `isKnownSettingsFile` answers, and an open Settings page stays as it is (`update` in SettingsTab). The
+        // read also marks a file Sync wrote just after as seen, so that one is handed back here.
         for (let tries = 0; tries < 3; tries++) {
             if (tries) await waitForSettingsFile();
             const now = parseSettingsText(JSON.stringify(await this.loadData().catch(() => null) ?? null)); // SAFE: a file that can't be read is looked at again, then the save fails

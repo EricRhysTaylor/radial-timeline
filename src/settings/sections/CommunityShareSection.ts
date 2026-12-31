@@ -32,7 +32,7 @@ import {
 import { buildCommunitySharePreview } from '../../communityShare/communitySharePreview';
 import { COMMUNITY_MY_BOOKS_URL, COMMUNITY_PLUGIN_CONNECTION_URL } from '../../communityShare/communityMailbox';
 import type { CommunityShareFieldKey, CommunityShareSettings } from '../../types/settings';
-import { ERT_CLASSES } from '../../ui/classes';
+import { ERT_CLASSES, ERT_DATA } from '../../ui/classes';
 import { renderInstrumentHeader, type ErtModalHeaderOptions } from '../../ui/ErtModal';
 import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
 import { addVideoLinkToElement } from '../wikiLink';
@@ -556,6 +556,7 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
             .setName(t('ui.communityShareSection.connectionCodeName'))
             .addText(text => {
                 text.setPlaceholder(t('ui.communityShareSection.connectionCodePlaceholder'));
+                text.inputEl.setAttribute(ERT_DATA.DRAFT, 'true');
                 text.onChange(value => {
                     tokenValue = value.trim();
                     refreshButton();

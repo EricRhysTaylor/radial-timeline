@@ -37,6 +37,7 @@ import { tooltipForComponent } from '../../utils/tooltip';
 import { computeCanonicalOrder, extractKeysInOrder, getBaseKeys, getCustomKeys, getTemplateParts, RESERVED_OBSIDIAN_KEYS, safeParseYaml } from '../../utils/yamlTemplateNormalize';
 import { confirmPropertyReset, DEFAULT_HOVER_ICON, renderPropertyTable, type PropertyRowSpec } from '../propertyRows';
 import { IMPACT_FULL } from '../SettingImpact';
+import { redrawAfterTyping } from '../redrawAfterTyping';
 import { addHeadingIcon, addVideoLink, addWikiLink, applyErtHeaderLayout } from '../wikiLink';
 import { getBeatSystemCopy as getBuiltInBeatSystemCopy } from './beats/beatSystemCopy';
 import { dirtyState, type InnerStage } from './beats/dirtyState';
@@ -56,6 +57,10 @@ function isMeaningfulFrontmatterValue(value: unknown): boolean {
 // ── Module-level UI state (survives re-renders within the same plugin session) ──
 
 let _currentInnerStage: InnerStage = 'preview';
+
+/** Which beat a row of the list shows, and the fields a row has: how a redrawn list finds the author's field again. */
+const BEAT_ID = 'data-beat-id';
+const BEAT_FIELDS = ['.ert-beat-name-input', '.ert-beat-range-input', '.ert-beat-act-select'];
 const isBeatLibraryMode = (): boolean => _currentInnerStage === 'library';
 
 export function renderBeatPropertiesSection(params: {
@@ -1050,7 +1055,7 @@ export function renderBeatPropertiesSection(params: {
             }
             getBeatStructuralStatus(system, { refresh: allowFetch, loadedTab: getActiveBeatWorkspaceTab() ?? null });
             renderDesignStatus();
-            renderList();
+            renderListAfterTyping();
             updateTemplateButton(templateSetting, getActiveBeatWorkspaceName(system));
             refreshBusy = false;
             if (refreshQueued) {
@@ -1059,7 +1064,30 @@ export function renderBeatPropertiesSection(params: {
             }
         };
 
+        /** The beat set the rows show. Another set is drawn at once: a waiting row would save into it. */
+        let listedSet: string | undefined;
+        const renderListAfterTyping = () => {
+            if (listedSet === getActiveDirtyKey()) redrawAfterTyping([listContainer], renderList);
+            else renderList();
+        };
+
+        /** A renamed beat draws the list again as the author moves on: the field they moved to keeps the cursor. */
+        const renderListAsFocusMoves = () => window.setTimeout(() => {
+            if (!listContainer.isConnected) return;
+            const field = listContainer.ownerDocument.activeElement;
+            const beatId = field?.closest('.ert-custom-beat-row')?.getAttribute(BEAT_ID);
+            const kind = beatId ? BEAT_FIELDS.find(selector => field?.matches(selector)) : undefined;
+            const { selectionStart: start = null, selectionEnd: end = null } = (field ?? {}) as Partial<HTMLInputElement>; // SAFE: read only where the field is a text input
+            renderList();
+            if (!beatId || !kind) return;
+            const row = Array.from(listContainer.querySelectorAll<HTMLElement>('.ert-custom-beat-row')).find(el => el.getAttribute(BEAT_ID) === beatId);
+            const next = row?.querySelector<HTMLInputElement>(kind);
+            next?.focus({ preventScroll: true });
+            if (start !== null) next?.setSelectionRange(start, end);
+        }, 0);
+
         const renderList = () => {
+            listedSet = getActiveDirtyKey();
             listContainer.empty();
             const maxActs = getActCount();
             const actLabels = buildActLabels(maxActs, actRanges);
@@ -1170,7 +1198,7 @@ export function renderBeatPropertiesSection(params: {
                     const matchedPrefix = activeMatches
                         .map((match) => extractPrefixToken(match.basename))
                         .find((token): token is string => !!token);
-                    const row = listContainer.createDiv({ cls: 'ert-custom-beat-row' });
+                    const row = listContainer.createDiv({ cls: 'ert-custom-beat-row', attr: { [BEAT_ID]: beatLine.id ?? `at-${index}` } });
                     row.draggable = true;
 
                     // Drag handle
@@ -1282,7 +1310,7 @@ export function renderBeatPropertiesSection(params: {
                         const updated = [...orderedBeats];
                         updated[index] = { ...orderedBeats[index], name: newName, act: parseInt(act, 10) || 1 };
                         void saveBeats(updated);
-                        renderList();
+                        renderListAsFocusMoves();
                     });
 
                     // Range input
@@ -1374,15 +1402,15 @@ export function renderBeatPropertiesSection(params: {
 
             // Add row at bottom (single line, matches advanced YAML add row)
             const defaultAct = orderedBeats.length > 0 ? clampBeatAct(orderedBeats[orderedBeats.length - 1].act, maxActs) : 1;
-            const addRow = listContainer.createDiv({ cls: 'ert-custom-beat-row ert-custom-beat-add-row' });
+            const addRow = listContainer.createDiv({ cls: 'ert-custom-beat-row ert-custom-beat-add-row', attr: { [BEAT_ID]: 'new' } });
 
             addRow.createDiv({ cls: ['ert-drag-handle', 'ert-drag-placeholder'] });
             addRow.createDiv({ cls: 'ert-beat-row-info ert-beat-row-info--empty' });
             addRow.createDiv({ cls: 'ert-beat-ordinal ert-beat-ordinal--empty', text: '' });
             addRow.createDiv({ cls: 'ert-beat-index ert-beat-add-index', text: '' });
 
-            const addNameInput = addRow.createEl('input', { type: 'text', cls: 'ert-beat-name-input ert-input', placeholder: t('settings.beats.design.newBeatPlaceholder') });
-            const addRangeInput = addRow.createEl('input', { type: 'text', cls: 'ert-beat-range-input ert-input', placeholder: t('ui.beatPropertiesSection.rangePlaceholder') });
+            const addNameInput = addRow.createEl('input', { type: 'text', cls: 'ert-beat-name-input ert-input', placeholder: t('settings.beats.design.newBeatPlaceholder'), attr: { [ERT_DATA.DRAFT]: 'true' } });
+            const addRangeInput = addRow.createEl('input', { type: 'text', cls: 'ert-beat-range-input ert-input', placeholder: t('ui.beatPropertiesSection.rangePlaceholder'), attr: { [ERT_DATA.DRAFT]: 'true' } });
             setTooltip(addRangeInput, t('settings.beats.design.rangeTooltip'));
             const addActSelect = addRow.createEl('select', { cls: 'ert-beat-act-select ert-input' });
             Array.from({ length: maxActs }, (_, i) => i + 1).forEach(n => {
@@ -1424,7 +1452,7 @@ export function renderBeatPropertiesSection(params: {
             });
         };
 
-        refreshCustomBeatList = renderList;
+        refreshCustomBeatList = renderListAfterTyping;
         renderList();
         refreshCustomBeats = (allowFetch: boolean) => { void refreshCustomBeatsData(allowFetch); };
         void refreshCustomBeatsData(true);

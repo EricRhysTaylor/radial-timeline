@@ -55,7 +55,11 @@ afterEach(() => {
 });
 
 function fakePanel(isConnected = true) {
-    return { isConnected, empty: vi.fn(), querySelector: () => null };
+    return {
+        isConnected, empty: vi.fn(), querySelector: () => null, querySelectorAll: () => [] as unknown[], contains: () => true,
+        ownerDocument: { activeElement: null as { tagName: string; type: string } | null },
+        addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    };
 }
 
 function mountPanels(settings: { activeBookId?: string } = {}, isConnected = true) {
@@ -84,6 +88,66 @@ function mount() {
     tab.refreshActiveBookSections();
     return { tab, listeners, cleanups };
 }
+
+describe('panels that follow the active book, while the author types in one', () => {
+    function typing() {
+        const settings = { activeBookId: 'book-1', books: [{ id: 'book-1', sourceFolder: 'First' }, { id: 'book-2', sourceFolder: 'Second' }] };
+        const mounted = mountPanels(settings);
+        mounted.tab.refreshActiveBookSections();
+        mounted.beatsWrapper.empty.mockClear();
+        mounted.beatsWrapper.ownerDocument.activeElement = { tagName: 'INPUT', type: 'text' };
+        return { settings, ...mounted };
+    }
+
+    it('waits when the same book is saved', () => {
+        const { tab, beatsWrapper } = typing();
+        tab.refreshActiveBookSections();
+        expect(beatsWrapper.empty).not.toHaveBeenCalled();
+    });
+
+    it('draws at once when the book changes, so no field writes to the other book', () => {
+        const { tab, beatsWrapper, settings } = typing();
+        settings.activeBookId = 'book-2';
+        tab.refreshActiveBookSections();
+        expect(beatsWrapper.empty).toHaveBeenCalledOnce();
+    });
+
+    it('draws at once when the book’s folder changes', () => {
+        const { tab, beatsWrapper, settings } = typing();
+        settings.books[0].sourceFolder = 'Moved';
+        tab.refreshActiveBookSections();
+        expect(beatsWrapper.empty).toHaveBeenCalledOnce();
+    });
+});
+
+describe('an open Settings page while data.json changes', () => {
+    function open(isConnected: boolean) {
+        const { tab } = mountPanels();
+        // SAFE: the page Obsidian hands the dashboard, and the private draw the test counts.
+        const internal = tab as unknown as { renderDashboard(): void; dashboardEl: unknown };
+        internal.dashboardEl = { isConnected };
+        return { tab, draw: vi.spyOn(internal, 'renderDashboard').mockImplementation(() => {}), list: vi.spyOn(tab, 'getSettingDefinitions') };
+    }
+
+    it('is not drawn again when Obsidian takes a save made here for another computer’s change', () => {
+        const { tab, draw, list } = open(true);
+        tab.update();
+        expect(list).not.toHaveBeenCalled();
+        expect(draw).not.toHaveBeenCalled();
+    });
+
+    it('is drawn again when another computer’s settings are in', () => {
+        const { tab, draw } = open(true);
+        tab.redrawIfOpen();
+        expect(draw).toHaveBeenCalledOnce();
+    });
+
+    it('is listed for Obsidian while it is closed', () => {
+        const { tab, list } = open(false);
+        tab.update();
+        expect(list).toHaveBeenCalledOnce();
+    });
+});
 
 describe('settings-owned beat render lifetime', () => {
     it('opens a searchable destination in the existing dashboard and disposes it on close', () => {

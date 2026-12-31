@@ -81,6 +81,8 @@ export type ErtVariant = string | undefined;
 
 export const ERT_DATA = {
   SECTION: 'data-ert-section',
+  /** A field whose text a button beside it saves. */
+  DRAFT: 'data-ert-draft',
   ROW: 'data-ert-row',
   STACK: 'data-ert-stack',
   INLINE: 'data-ert-inline',

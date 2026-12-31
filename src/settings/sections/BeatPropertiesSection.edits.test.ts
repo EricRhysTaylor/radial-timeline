@@ -176,6 +176,18 @@ describe('Story beats Design tab', () => {
         expect(otherSet.relinkLine('Birlstone')).toBe('');
     });
 
+    it('keeps the cursor in the field the author moves to after a rename', async () => {
+        const view = mount();
+        await settle();
+        const range = view.row('Birlstone').find('ert-beat-range-input')[0];
+        view.rename('Birlstone', '3.01 The Birlstone Murder at the Manor');
+        range.focus();
+        await settle();
+        const drawn = view.row('Birlstone').find('ert-beat-range-input')[0];
+        expect(drawn).not.toBe(range);
+        expect(FakeElement.focused).toBe(drawn);
+    });
+
     it('keeps the first note through a second rename', async () => {
         const view = mount();
         view.rename('Birlstone', '3.01 The Birlstone Murder at the Manor');

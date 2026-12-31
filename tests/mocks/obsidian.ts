@@ -248,6 +248,9 @@ export class PluginSettingTab {
     this.containerEl = {} as HTMLElement;
   }
   
+  getSettingDefinitions(): unknown[] { return []; }
+  /** Obsidian reads the definitions again, then draws the open page from them. */
+  update(): void { this.getSettingDefinitions(); }
   display(): void {}
   hide(): void {}
 }

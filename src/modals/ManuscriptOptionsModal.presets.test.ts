@@ -281,6 +281,237 @@ describe('the Words switch on a tablet', () => {
     });
 });
 
+describe.each([['the computer', true], ['a tablet', false]] as const)('the remembered preset on %s', (_device, desktop) => {
+    /** Two books and two presets of the author's own: `on` updates word counts, `off` does not. */
+    async function openWindow(source: Record<string, unknown> = { kind: 'book', bookId: 'a' }) {
+        const { settings, save } = harness();
+        const profile = (id: string, updateWordCounts: boolean) => normalizeExportProfile({
+            id, name: id, exportType: 'manuscript', outputFormat: 'markdown', updateWordCounts,
+        });
+        Object.assign(settings, {
+            manuscriptOutputFolder: 'Export', exportProfiles: [profile('on', true), profile('off', false)], lastUsedExportProfileId: undefined,
+            bookPublishingPreferences: [
+                { bookId: 'a', lastUsedExportProfileSnapshot: profile('snapshot', true) },
+                { bookId: 'b', lastUsedExportProfileSnapshot: profile('snapshot', true) },
+            ],
+        });
+        const modal = new ManuscriptOptionsModal({} as App,
+            { settings, saveSettings: save } as unknown as ConstructorParameters<typeof ManuscriptOptionsModal>[1], vi.fn());
+        Object.assign(modal, { desktop, source, syncExportUi: vi.fn(), loadScenesForOrder: vi.fn() });
+        modal['refreshExportProfileState']();
+        await modal['restoreLastUsedTemplate']();
+        const remembered = () => settings.bookPublishingPreferences?.map(book => book.lastUsedExportProfileId);
+        const openBook = (bookId: string) => {
+            Object.assign(modal, { source: { kind: 'book', bookId } });
+            modal['followBookWordCounts']();
+        };
+        const openFile = () => Object.assign(modal, { source: { kind: 'file', path: 'Note.md', paths: ['Note.md'], title: 'Note', author: '' } });
+        return { modal, settings, remembered, openBook, openFile };
+    }
+
+    /** Each call waits until its own `finish` is called. */
+    function slow() {
+        const finish: (() => void)[] = [];
+        return { finish, call: () => new Promise<void>(done => { finish.push(done); }) };
+    }
+
+    it('keeps a new preset with the book it was saved for when the author changes book meanwhile', async () => {
+        const { modal, settings, remembered, openBook } = await openWindow();
+        const { finish, call } = slow();
+        Object.assign(modal['plugin'], { saveSettings: call });
+        const saving = modal['saveTemplate']('Draft');
+        openBook('b');
+        while (finish.length) { finish.shift()?.(); await Promise.resolve(); await Promise.resolve(); }
+        await saving;
+        const id = settings.exportProfiles?.[0]?.id;
+        expect(settings.exportProfiles?.[0]?.name).toBe('Draft');
+        expect(remembered()).toEqual([id, undefined]);
+    });
+
+    it('stays on a preset picked while a new one is still being saved', async () => {
+        const { modal, settings, remembered } = await openWindow();
+        const { finish, call } = slow();
+        Object.assign(modal['plugin'], { saveSettings: call });
+        const saving = modal['saveTemplate']('Draft');
+        const picking = modal['applyTemplateById']('off');
+        while (finish.length) { finish.shift()?.(); await Promise.resolve(); await Promise.resolve(); }
+        await Promise.all([saving, picking]);
+        expect(modal['selectedExportProfileId']).toBe('off');
+        expect(remembered()).toEqual(['off', undefined]);
+        expect(settings.lastUsedExportProfileId).toBe('off');
+    });
+
+    it('remembers the preset picked last when the first one takes longer to load', async () => {
+        const { modal, settings, remembered } = await openWindow();
+        const { finish, call } = slow();
+        Object.assign(modal, { loadScenesForOrder: call });
+        const first = modal['applyTemplateById']('on');
+        const second = modal['applyTemplateById']('off');
+        finish[1]();
+        await second;
+        finish[0]();
+        await first;
+        expect(modal['selectedExportProfileId']).toBe('off');
+        expect(remembered()).toEqual(['off', undefined]);
+        expect(settings.lastUsedExportProfileId).toBe('off');
+    });
+
+    it('leaves the scene range to the preset picked last', async () => {
+        const { modal } = await openWindow();
+        const { finish, call } = slow();
+        Object.assign(modal, {
+            totalScenes: 10, rangeStart: 3, rangeEnd: 8, updateRangeUI: vi.fn(), updateBadgeSceneCount: vi.fn(),
+            loadScenesForOrder: () => { modal['sourceLoadId'] += 1; return call(); },
+        });
+        const first = modal['applyTemplateById']('builtin:ai-review');
+        const second = modal['applyTemplateById']('off');
+        // Loading a preset puts the range back to the whole book.
+        Object.assign(modal, { rangeStart: 1, rangeEnd: 10 });
+        finish[1]();
+        await second;
+        finish[0]();
+        await first;
+        expect([modal['rangeStart'], modal['rangeEnd']]).toEqual([1, 10]);
+    });
+
+    it('gives the book its own Words choice back after a preset picked for a single file', async () => {
+        const { modal, settings, openBook, openFile } = await openWindow();
+        openFile();
+        await modal['applyTemplateById']('off');
+        // Update preset with the file open keeps the preset's own choice, not the book's.
+        await modal['saveTemplate']('off', 'off');
+        expect(settings.exportProfiles?.find(preset => preset.id === 'off')?.updateWordCounts).toBe(false);
+        openBook('a');
+        expect(modal['exportWordCounts']).toBe(true);
+        expect(modal['updateWordCounts']).toBe(true);
+    });
+
+    it('gives back a Words switch the author turned off', async () => {
+        const { modal, openBook, openFile } = await openWindow();
+        modal['exportWordCounts'] = false;
+        openFile();
+        await modal['applyTemplateById']('on');
+        await modal['applyTemplateById']('on');
+        openBook('a');
+        expect(modal['exportWordCounts']).toBe(false);
+        expect(modal['updateWordCounts']).toBe(!desktop);
+    });
+
+    it('does not put the scene range of one book on the next', async () => {
+        const { modal, openBook } = await openWindow();
+        const { finish, call } = slow();
+        Object.assign(modal, {
+            totalScenes: 10, rangeStart: 3, rangeEnd: 8, updateRangeUI: vi.fn(), updateBadgeSceneCount: vi.fn(),
+            loadScenesForOrder: () => { modal['sourceLoadId'] += 1; return call(); },
+        });
+        const picking = modal['applyTemplateById']('builtin:ai-review');
+        openBook('b');
+        const loading = modal['loadScenesForOrder']();
+        Object.assign(modal, { rangeStart: 1, rangeEnd: 10 });
+        finish[1]();
+        await loading;
+        finish[0]();
+        await picking;
+        expect([modal['rangeStart'], modal['rangeEnd']]).toEqual([1, 10]);
+    });
+
+    it('still restores the scene range of a built-in preset once its scenes are in', async () => {
+        const { modal } = await openWindow();
+        Object.assign(modal, {
+            totalScenes: 10, rangeStart: 3, rangeEnd: 8, updateRangeUI: vi.fn(), updateBadgeSceneCount: vi.fn(),
+            loadScenesForOrder: async () => { modal['sourceLoadId'] += 1; Object.assign(modal, { rangeStart: 1, rangeEnd: 10 }); },
+        });
+        await modal['applyTemplateById']('builtin:ai-review');
+        expect([modal['rangeStart'], modal['rangeEnd']]).toEqual([3, 8]);
+    });
+
+    it('keeps a preset\'s own Words choice when it is updated with a file open, after a visit to the book', async () => {
+        const { modal, settings, openBook, openFile } = await openWindow();
+        openFile();
+        await modal['applyTemplateById']('off');
+        openBook('a');
+        expect(modal['exportWordCounts']).toBe(true);
+        openFile();
+        await modal['saveTemplate']('off', 'off');
+        expect(settings.exportProfiles?.find(preset => preset.id === 'off')?.updateWordCounts).toBe(false);
+        openBook('a');
+        await modal['saveTemplate']('off', 'off');
+        expect(settings.exportProfiles?.find(preset => preset.id === 'off')?.updateWordCounts).toBe(true);
+    });
+
+    it('does not give one book\'s Words choice to another after a file', async () => {
+        const { modal, settings, openBook, openFile } = await openWindow();
+        const saved = settings.bookPublishingPreferences?.[0]?.lastUsedExportProfileSnapshot;
+        if (saved) saved.updateWordCounts = false;
+        openBook('b');
+        expect(modal['exportWordCounts']).toBe(true);
+        openFile();
+        await modal['applyTemplateById']('off');
+        openBook('a');
+        expect(modal['exportWordCounts']).toBe(false);
+    });
+
+    it.each(['picked', 'saved'])('leaves the active book without a preset when one %s for another book is slow', async how => {
+        const { modal, settings, openBook } = await openWindow({ kind: 'book', bookId: 'b' });
+        Object.assign(settings, { activeBookId: 'a', bookPublishingPreferences: [] });
+        const save = modal['plugin'].saveSettings.bind(modal['plugin']);
+        const { finish, call } = slow();
+        if (how === 'saved') Object.assign(modal['plugin'], { saveSettings: async () => { await save(); await call(); } });
+        else Object.assign(modal, { loadScenesForOrder: call });
+        const working = how === 'saved' ? modal['saveTemplate']('Draft') : modal['applyTemplateById']('on');
+        openBook('a');
+        for (let i = 0; i < 10; i += 1) { finish.shift()?.(); await Promise.resolve(); await Promise.resolve(); }
+        await working;
+        // A new preset stays with the book it was saved for. A pick left before its scenes were in is not remembered.
+        const expected = how === 'saved' ? [['b', settings.exportProfiles?.[0]?.id]] : [];
+        expect(settings.bookPublishingPreferences?.map(book => [book.bookId, book.lastUsedExportProfileId])).toEqual(expected);
+    });
+
+    it('keeps a book on its preset when the author leaves it before a built-in preset has loaded', async () => {
+        const { modal, settings, remembered, openBook } = await openWindow();
+        await modal['applyTemplateById']('off');
+        const { finish, call } = slow();
+        Object.assign(modal, { loadScenesForOrder: call });
+        const picking = modal['applyTemplateById']('builtin:ai-review');
+        openBook('b');
+        finish[0]();
+        await picking;
+        expect(remembered()).toEqual(['off', undefined]);
+        expect(settings.lastUsedExportProfileId).toBe('off');
+    });
+
+    it('still takes the Words choice of a preset picked for the book', async () => {
+        const { modal, openBook, openFile } = await openWindow();
+        openFile();
+        await modal['applyTemplateById']('on');
+        openBook('a');
+        await modal['applyTemplateById']('off');
+        openFile();
+        openBook('a');
+        expect(modal['exportWordCounts']).toBe(false);
+    });
+});
+
+it('on the computer, a preset picked for a file still counts when no book was open before it', async () => {
+    const { settings, save } = harness();
+    Object.assign(settings, {
+        manuscriptOutputFolder: 'Export', lastUsedExportProfileId: undefined, bookPublishingPreferences: [],
+        exportProfiles: [normalizeExportProfile({ id: 'off', name: 'off', exportType: 'manuscript', outputFormat: 'markdown', updateWordCounts: false })],
+    });
+    const modal = new ManuscriptOptionsModal({} as App,
+        { settings, saveSettings: save } as unknown as ConstructorParameters<typeof ManuscriptOptionsModal>[1], vi.fn());
+    Object.assign(modal, {
+        desktop: true, syncExportUi: vi.fn(), loadScenesForOrder: vi.fn(),
+        source: { kind: 'file', path: 'Note.md', paths: ['Note.md'], title: 'Note', author: '' },
+    });
+    modal['refreshExportProfileState']();
+    await modal['restoreLastUsedTemplate']();
+    await modal['applyTemplateById']('off');
+    Object.assign(modal, { source: { kind: 'book', bookId: 'a' } });
+    modal['followBookWordCounts']();
+    expect(modal['exportWordCounts']).toBe(false);
+});
+
 it('opens the export folder inside Obsidian on tablets without asking for a desktop path', async () => {
     const folder = { path: 'Export' };
     const reveal = vi.fn();

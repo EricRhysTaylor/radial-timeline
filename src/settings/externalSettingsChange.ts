@@ -24,7 +24,6 @@
  * its own view, and an arriving file that differs only in them loads without
  * a Notice (code review 2026-11-30, item 7).
  */
-import type { BookProfile } from '../types/settings';
 
 /**
  * This computer's view: kept as this computer has it when another computer's
@@ -131,32 +130,11 @@ export function isSameAsLastPersisted(lastPersisted: string | null, data: unknow
     return lastPersisted !== null && lastPersisted === persistedJson(data);
 }
 
-/** Empty `live` and fill it from `fresh`, keeping its identity and that of every value that is the same in both. */
-function fillInPlace<T extends object>(live: T, fresh: T): T {
-    const target = live as Record<string, unknown>; // SAFE: settings are a plain object; keys are swapped wholesale
-    const held = { ...target };
-    for (const key of Object.keys(target)) delete target[key];
-    for (const [key, value] of Object.entries(fresh)) {
-        target[key] = JSON.stringify(held[key]) === JSON.stringify(value) ? held[key] : value;
-    }
-    return live;
-}
-
-/**
- * Empty `live` and fill it from `fresh`, keeping its identity. Returns `live`. A book keeps its identity too: an open
- * Settings card holds the book it shows, and an edit there has to reach the book that is saved.
- */
+/** Empty `live` and fill it from `fresh`, keeping its identity. Returns `live`. */
 export function replaceSettingsInPlace<T extends object>(live: T, fresh: T): T {
-    const booksOf = (settings: T): BookProfile[] => (settings as { books?: BookProfile[] }).books ?? []; // SAFE: settings hold their books here; a new vault has none
-    const shown = booksOf(live);
-    const held = new Map(shown.map(book => [book.id, book]));
-    const books = booksOf(fresh).map(book => {
-        const own = held.get(book.id);
-        held.delete(book.id);
-        return own && own !== book ? fillInPlace(own, book) : book;
-    });
-    fillInPlace(live, fresh);
-    if (books.length && booksOf(live) !== shown) (live as { books?: BookProfile[] }).books = books; // SAFE: as above
+    const target = live as Record<string, unknown>; // SAFE: settings are a plain object; keys are swapped wholesale
+    for (const key of Object.keys(target)) delete target[key];
+    Object.assign(target, fresh);
     return live;
 }
 

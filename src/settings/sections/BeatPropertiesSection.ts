@@ -1063,13 +1063,18 @@ export function renderBeatPropertiesSection(params: {
             }
         };
 
-        /** The beat set of the active book that the rows show. Another set is drawn at once: a waiting row would save into it. */
+        /** The beat set of the active book that the rows show, and the act count they were drawn for. */
         let listedSet: string | undefined;
+        let listedActs = 0;
         const listSet = () => JSON.stringify([plugin.settings.activeBookId, getActiveDirtyKey()]);
+        /** Another set or act count is drawn at once: a waiting row would save its old beats or acts. */
         const renderListAfterTyping = () => {
-            if (listedSet === listSet()) redrawAfterTyping([listContainer], renderList);
+            if (listedSet === listSet() && listedActs === getActCount()) redrawAfterTyping([listContainer], renderList);
             else renderList();
         };
+
+        /** The beat typed in the last row and not added yet: it stays while this list is drawn again. */
+        let newBeat: { name: string; range: string; act: string } | null = null;
 
         /** The rows on screen, top to bottom, each with its beat's place in the saved list. */
         let rows: { el: HTMLElement; saved: number }[] = [];
@@ -1099,7 +1104,9 @@ export function renderBeatPropertiesSection(params: {
         };
 
         const renderList = () => {
+            if (listedSet !== listSet()) newBeat = null;
             listedSet = listSet();
+            listedActs = getActCount();
             rows = [];
             listContainer.empty();
             const maxActs = getActCount();
@@ -1434,15 +1441,14 @@ export function renderBeatPropertiesSection(params: {
                 const opt = addActSelect.createEl('option', { value: n.toString(), text: compactActLabels[n - 1] });
                 if (defaultAct === n) opt.selected = true;
             });
-            if (newBeat?.set === listedSet) {
+            if (newBeat) {
                 addNameInput.value = newBeat.name;
                 addRangeInput.value = newBeat.range;
                 if (Number(newBeat.act) <= maxActs) addActSelect.value = newBeat.act;
             }
-            const drawnSet = listedSet;
             const keepNewBeat = () => {
                 const typed = Boolean(addNameInput.value.trim() || addRangeInput.value.trim());
-                newBeat = typed ? { set: drawnSet, name: addNameInput.value, range: addRangeInput.value, act: addActSelect.value } : null;
+                newBeat = typed ? { name: addNameInput.value, range: addRangeInput.value, act: addActSelect.value } : null;
             };
             plugin.registerDomEvent(addNameInput, 'input', keepNewBeat);
             plugin.registerDomEvent(addRangeInput, 'input', keepNewBeat);
@@ -3484,5 +3490,3 @@ export function renderBeatPropertiesSection(params: {
     return sceneEditor;
 }
 
-/** The beat typed in the list's last row and not added yet. It outlives a redraw of the list or of the page. */
-let newBeat: { set: string; name: string; range: string; act: string } | null = null;

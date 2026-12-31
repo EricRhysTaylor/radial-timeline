@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changesAuthorSettings, persistedJson, replaceSettingsInPlace, sceneTimeSettingsKey } from './externalSettingsChange';
+import { changesAuthorSettings, persistedJson, sceneTimeSettingsKey } from './externalSettingsChange';
 
 it('does not treat a pending clone restore as an author edit', () => {
     const data = { books: [] };
@@ -21,24 +21,5 @@ describe('a running writing session is not a settings change', () => {
     it('leaves the Scene time strips alone', () => {
         expect(sceneTimeSettingsKey(after)).toBe(sceneTimeSettingsKey(before));
         expect(sceneTimeSettingsKey({ ...before, sceneTimeShows: 'clock' })).not.toBe(sceneTimeSettingsKey(before));
-    });
-});
-
-describe('settings loaded while an open Settings card holds a book', () => {
-    it('fills the same book, so an edit in the card is saved', () => {
-        const first = { id: 'b1', title: 'Pride & Prejudice', sourceFolder: 'Pride' };
-        const second = { id: 'b2', title: 'Emma', sourceFolder: 'Emma' };
-        const live = { books: [first, second], actCount: 3 };
-        replaceSettingsInPlace(live, { books: [{ ...second, title: 'Emma, draft 2' }, { ...first }, { id: 'b3', title: 'Persuasion', sourceFolder: 'P' }], actCount: 4 });
-        expect(live.actCount).toBe(4);
-        expect(live.books.map(book => book.title)).toEqual(['Emma, draft 2', 'Pride & Prejudice', 'Persuasion']);
-        expect(live.books[0]).toBe(second);
-        expect(live.books[1]).toBe(first);
-    });
-
-    it('drops the books when the file has none', () => {
-        const live: { books?: { id: string }[] } = { books: [{ id: 'b1' }] };
-        replaceSettingsInPlace(live, {});
-        expect(live).toEqual({});
     });
 });

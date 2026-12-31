@@ -227,6 +227,19 @@ describe('Story beats Design tab', () => {
         expect(view.container.find('ert-custom-beat-add-row')[0].find('ert-beat-name-input')[0].value).toBe('');
     });
 
+    it('starts another beat set with an empty row, whatever was typed for this one', async () => {
+        const view = mount();
+        await settle();
+        const name = view.container.find('ert-custom-beat-add-row')[0].find('ert-beat-name-input')[0];
+        name.value = 'The Second Cipher';
+        name.dispatch('input');
+        const birlstone = view.row('Birlstone').find('ert-beat-name-input')[0];
+        view.settings.books[0].beatWorkspace.activeTabId = 'tab-b';
+        birlstone.typeAndLeave('3.01 The Birlstone Murder at the Manor');
+        await settle();
+        expect(view.container.find('ert-custom-beat-add-row')[0].find('ert-beat-name-input')[0].value).toBe('');
+    });
+
     it('keeps the first note through a second rename', async () => {
         const view = mount();
         view.rename('Birlstone', '3.01 The Birlstone Murder at the Manor');

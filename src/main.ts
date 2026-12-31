@@ -2145,7 +2145,11 @@ export default class RadialTimelinePlugin extends Plugin {
         this.communityMailbox?.settingsChanged();
         this.deskLamps?.settingsChanged();
         this.aiActivityStatusBar?.settingsChanged();
-        if (!noticeable) return result;
+        if (!noticeable) {
+            // The books and other settings are new objects: an open page has to show, and save to, these.
+            this.settingsTab?.redrawIfOpen();
+            return result;
+        }
         this.searchState.options = readTimelineSearchSettings(this.settings.timelineSearch);
         // A file can arrive while onload still loads the settings: it draws everything later, with these.
         if (this.themeService) this.redrawForSettings();

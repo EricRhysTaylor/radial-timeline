@@ -17,7 +17,7 @@ const spot = (where: { properties?: boolean; embed?: boolean } = {}) => {
     return node;
 };
 
-function setup(settings: Partial<typeof DEFAULT_SETTINGS> = {}) {
+function setup(settings: Partial<typeof DEFAULT_SETTINGS> = {}, letterProperties: Record<string, unknown> = { Class: 'Scene', When: '1811-09-23 10:00', Duration: '30 minutes' }) {
     const handlers = new Map<string, Handler>();
     const listeners = new Map<string, Handler>();
     const doc = { addEventListener: (type: string, handler: Handler) => { listeners.set(type, handler); }, removeEventListener: vi.fn() };
@@ -27,11 +27,14 @@ function setup(settings: Partial<typeof DEFAULT_SETTINGS> = {}) {
     const open = vi.fn();
     registerWhenPropertyMenu({
         settings: { ...DEFAULT_SETTINGS, ...settings },
-        isSceneFile: (path: string) => path.startsWith('Book/'),
         registerEvent: () => undefined,
         register: () => undefined,
         app: {
             vault: {},
+            metadataCache: { getFileCache: (file: TFile) => ({
+                frontmatter: file.path === 'Book/12 The Letter.md' ? letterProperties
+                    : { Class: file.path.startsWith('Book/') ? 'Scene' : 'Note', When: '1811-10-09 19:30' },
+            }) },
             workspace: {
                 rootSplit: { doc },
                 onLayoutReady: (run: () => void) => run(),
@@ -77,10 +80,21 @@ describe('Edit scene time in the When property’s menu', () => {
         }
     });
 
-    it('knows When in any letter case and under the author’s own name for it', () => {
-        expect(vault.rightClick(vault.letter, ['when'])).toHaveLength(1);
-        const mapped = setup({ enableCustomMetadataMapping: true, frontmatterMappings: { StoryDate: 'When' } });
+    const mapping = { enableCustomMetadataMapping: true, frontmatterMappings: { StoryDate: 'When', Kind: 'Class' } };
+
+    it('knows When and Class in any letter case and under the author’s own names for them', () => {
+        const lower = setup({}, { class: 'Scene', when: '1811-09-23 10:00' });
+        expect(lower.rightClick(lower.letter, ['when'])).toHaveLength(1);
+        const mapped = setup(mapping, { Kind: 'Scene', StoryDate: '1811-09-23 10:00' });
         expect(mapped.rightClick(mapped.letter, ['StoryDate'])).toHaveLength(1);
+    });
+
+    it('shows only on the property Scene time saves, when two stand for When', () => {
+        for (const [first, second] of [['When', 'StoryDate'], ['StoryDate', 'When']]) {
+            const both = setup(mapping, { Class: 'Scene', [first]: '1811-09-23 10:00', [second]: '1811-09-24 10:00' });
+            expect(both.rightClick(both.letter, [first])).toHaveLength(1);
+            expect(both.rightClick(both.letter, [second])).toEqual([]);
+        }
     });
 
     it('stays off other properties, a selection of several, other notes and tables', () => {

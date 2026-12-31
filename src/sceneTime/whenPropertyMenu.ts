@@ -8,7 +8,7 @@ import { TFile, type View } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { t } from '../i18n';
 import { bindToAllDocuments, listenOn } from '../utils/documents';
-import { canonicalizeFrontmatterKey, getActiveFrontmatterMappings } from '../utils/frontmatter';
+import { authoredKeyOf, getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { logoMenuTitle } from '../utils/nativeMenus';
 
 /**
@@ -35,9 +35,14 @@ export function registerWhenPropertyMenu(plugin: RadialTimelinePlugin, open: (fi
         const target = used;
         used = null;
         if (source !== 'property-editor' || properties.length !== 1 || !target) return;
-        if (canonicalizeFrontmatterKey(properties[0], getActiveFrontmatterMappings(plugin.settings)) !== 'When') return;
         const file = noteOfProperty(plugin, target);
-        if (!file || !plugin.isSceneFile(file.path)) return;
+        const frontmatter = file ? plugin.app.metadataCache.getFileCache(file)?.frontmatter : undefined;
+        if (!file || !frontmatter) return;
+        // A scene as the timeline reads it: Class in any letter case, or under the author's own name for it.
+        const mappings = getActiveFrontmatterMappings(plugin.settings);
+        if (normalizeFrontmatterKeys(frontmatter, mappings).Class !== 'Scene') return;
+        // The property Scene time reads and saves, when a note has more than one that stands for When.
+        if (authoredKeyOf(frontmatter, 'When', mappings) !== properties[0]) return;
         menu.addItem(item => item
             .setTitle(logoMenuTitle(plugin.app, t('ui.sceneWhen.command')))
             .setSection('radial-timeline')

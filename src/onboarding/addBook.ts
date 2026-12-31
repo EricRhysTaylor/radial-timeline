@@ -39,6 +39,6 @@ export async function addBookToManager(
         changeBookSetup(plugin.settings, newBook.id, { actCount });
     }
     await plugin.persistBookSettings();
-    await plugin.setActiveBookId(newBook.id);
+    await plugin.showNewBook(newBook.id);
     return newBook;
 }

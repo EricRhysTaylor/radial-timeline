@@ -5,7 +5,6 @@ import { t, tCount } from '../i18n';
 import type RadialTimelinePlugin from '../main';
 import { beatActsForSystem, buildBeatDecimalPrefixes, buildPlotSystemFromLoadedTab, createBeatNotesFromSet } from '../utils/beatsTemplates';
 import { isReservedSubplotName } from '../services/SubplotCreation';
-import { generateSceneContent, SceneCreationData } from '../utils/sceneGenerator';
 import { getTemplateParts } from '../utils/yamlTemplateNormalize';
 import { bookChapterContext, resolveChapters } from '../utils/timelineChapters';
 import { safeTitle } from '../utils/noteTitle';
@@ -13,19 +12,12 @@ import { isStoryBeat, compareManuscriptTitles } from '../utils/sceneHelpers';
 import { parseDuration } from '../utils/date';
 import { getPlotSystem } from '../utils/beatsSystems';
 import type { BookDesignerTemplate } from '../types/settings';
-import { ensureSceneTemplateFrontmatter } from '../utils/sceneIds';
 import { resolveBeatModelForBook } from '../utils/beatSystemState';
 import { getActiveBook, getActiveBookSourceFolder, getBookIdForPath, isBookIncludedInSaga } from '../utils/books';
 import { getConfiguredActCount } from '../utils/acts';
 import { changeBookSetup } from '../utils/bookSetup';
 import { IMPACT_FULL } from '../settings/SettingImpact';
 import { ensureActiveBookFolder } from './EnsureFirstBookModal';
-import {
-    NONLINEAR_DEMO_ACT_COUNT,
-    NONLINEAR_DEMO_DEFAULT_START_DATE,
-    buildNonlinearDemoProjectPlan,
-    isValidIsoDateOnly,
-} from '../utils/bookDesignerDemoProject';
 import { getBookMainPlotName } from '../utils/mainPlot';
 import { createModalBar } from '../ui/modalBar';
 
@@ -148,82 +140,6 @@ class DeleteTemplateModal extends Modal {
         footer.querySelectorAll('button').forEach(btn => {
             btn.classList.add('ert-cursor-pointer');
         });
-    }
-}
-
-class GenerateDemoProjectModal extends Modal {
-    private startDateInput!: TextComponent;
-    private readonly onGenerate: (startDate: string) => void;
-
-    constructor(app: App, onGenerate: (startDate: string) => void) {
-        super(app);
-        this.onGenerate = onGenerate;
-    }
-
-    onOpen(): void {
-        const { contentEl, modalEl, titleEl } = this;
-        contentEl.empty();
-        titleEl.setText('');
-
-        if (modalEl) {
-            modalEl.classList.add('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal-shell--md');
-        }
-
-        contentEl.addClass('ert-modal-container', 'ert-stack', 'ert-template-dialog');
-
-        const header = createModalBar(contentEl, 'ert-modal-header');
-        header.createSpan({ cls: 'ert-modal-badge', text: t('bookDesigner.demoProject.badge') });
-        header.createDiv({ cls: 'ert-modal-title', text: t('bookDesigner.demoProject.title') });
-        contentEl.createDiv({
-            cls: 'ert-modal-subtitle',
-            text: t('bookDesigner.demoProject.subtitle')
-        });
-
-        const form = contentEl.createDiv({ cls: 'ert-template-dialog-panel' });
-        const dateSetting = new Setting(form)
-            .setName(t('bookDesigner.demoProject.startDate.name'))
-            .setDesc(t('bookDesigner.demoProject.startDate.desc'))
-            .addText(text => {
-                this.startDateInput = text;
-                text.setPlaceholder(NONLINEAR_DEMO_DEFAULT_START_DATE);
-                text.setValue(NONLINEAR_DEMO_DEFAULT_START_DATE);
-                text.inputEl.addEventListener('keydown', (evt) => {
-                    if (evt.key === 'Enter') {
-                        evt.preventDefault();
-                        this.handleGenerate();
-                    }
-                });
-            });
-        dateSetting.settingEl.addClass('ert-template-dialog-setting');
-
-        form.createDiv({
-            cls: 'ert-template-dialog-note',
-            text: t('bookDesigner.demoProject.note')
-        });
-
-        const footer = contentEl.createDiv({ cls: 'ert-modal-actions' });
-        new ButtonComponent(footer)
-            .setButtonText(t('bookDesigner.buttons.cancel'))
-            .onClick(() => this.close());
-
-        new ButtonComponent(footer)
-            .setButtonText(t('bookDesigner.demoProject.generate'))
-            .setCta()
-            .onClick(() => this.handleGenerate());
-
-        footer.querySelectorAll('button').forEach(btn => {
-            btn.classList.add('ert-cursor-pointer');
-        });
-    }
-
-    private handleGenerate(): void {
-        const raw = this.startDateInput.getValue().trim() || NONLINEAR_DEMO_DEFAULT_START_DATE;
-        if (!isValidIsoDateOnly(raw)) {
-            new Notice(t('bookDesigner.demoProject.invalidDate'));
-            return;
-        }
-        this.onGenerate(raw);
-        this.close();
     }
 }
 
@@ -632,9 +548,6 @@ export class BookDesignerModal extends Modal {
         cast.oninput = () => { d.characters = cast.value.split('\n').map(v => v.trim()).filter(Boolean); };
         new ToggleComponent(line(more,t('bookDesigner.fields.sceneSet.advanced'))).setValue(d.templateType === 'advanced')
             .onChange(on => { d.templateType = on ? 'advanced' : 'base'; });
-        button(more,t('bookDesigner.buttons.demoProject'),() => {
-            new GenerateDemoProjectModal(this.app,date => { void this.generateNonlinearDemoProject(date).then(() => this.render()); }).open();
-        });
         this.footer = this.contentEl.createDiv({cls:'ert-builder-foot'});
         this.paint(snapshot);
         form.scrollTop = scroll;
@@ -829,82 +742,6 @@ export class BookDesignerModal extends Modal {
             if (n) this.onCreated?.();
         }
     }
-    private sanitizeDemoFilenameSegment(value: string): string {
-        return value.replace(/[/\\:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim();
-    }
-
-    private buildSceneBody(sceneNumber: number): string {
-        const label = String(sceneNumber).padStart(2, '0');
-        return [
-            `# Scene ${label}`,
-            '',
-            'Goal:',
-            'Conflict:',
-            'Outcome:',
-            ''
-        ].join('\n');
-    }
-
-    private renderDemoSceneContent(templateString: string, scene: ReturnType<typeof buildNonlinearDemoProjectPlan>['scenes'][number]): string {
-        const yamlEscapeDoubleQuoted = (value: string) => value.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
-        const quoted = (value: string) => `"${yamlEscapeDoubleQuoted(value)}"`;
-        const data: SceneCreationData = {
-            act: scene.act,
-            when: scene.when,
-            sceneNumber: scene.sceneNumber,
-            subplots: scene.subplots,
-            character: scene.characters[0] ?? '', // SAFE: a designed scene without characters writes an empty Character
-            place: scene.place,
-            characterList: scene.characters,
-            placeList: [scene.place],
-        };
-
-        // Match a single line only — `\s*` would greedily consume newlines and
-        // eat the following field, which clobbers Subplot/Character lists when
-        // the replaced field was originally empty in the template.
-        const lineRe = (key: string) => new RegExp(`^${key}[ \\t]*:[ \\t]*[^\\n]*$`, 'm');
-
-        let frontmatter = generateSceneContent(templateString, data)
-            .replace(lineRe('Duration'), `Duration: ${scene.durationMinutes} min`)
-            .replace(lineRe('Synopsis'), `Synopsis: ${quoted(scene.synopsis)}`)
-            .replace(lineRe('Place'), `Place: ${quoted(scene.place)}`);
-
-        // Due is intentionally distinct from When — leave blank unless a deadline is set.
-        if (scene.dueOffsetDays !== undefined) {
-            frontmatter = frontmatter.replace(lineRe('Due'), `Due: ${this.computeDemoDueDate(scene.dueOffsetDays)}`);
-        } else {
-            frontmatter = frontmatter.replace(lineRe('Due'), 'Due:');
-        }
-
-        if (scene.pendingEdits) {
-            frontmatter = frontmatter.replace(lineRe('Pending Edits'), `Pending Edits: ${quoted(scene.pendingEdits)}`);
-        }
-
-        if (scene.status) {
-            frontmatter = frontmatter.replace(lineRe('Status'), `Status: ${scene.status}`);
-        }
-
-        const withSceneId = ensureSceneTemplateFrontmatter(frontmatter);
-        return `---\n${withSceneId.frontmatter}\n---\n\n${this.buildSceneBody(scene.sceneNumber)}`;
-    }
-
-    private computeDemoDueDate(offsetDays: number): string {
-        const today = new Date();
-        today.setUTCDate(today.getUTCDate() + offsetDays);
-        const year = today.getUTCFullYear();
-        const month = String(today.getUTCMonth() + 1).padStart(2, '0');
-        const day = String(today.getUTCDate()).padStart(2, '0');
-        return `${year}-${month}-${day}`;
-    }
-
-    private async createVaultFileIfMissing(filePath: string, content: string): Promise<boolean> {
-        const vault = this.plugin.app.vault;
-        if (vault.getAbstractFileByPath(filePath)) {
-            return false;
-        }
-        await vault.create(filePath, content);
-        return true;
-    }
 
     /** Raise the act count of the book these notes go into. Other books keep theirs. */
     private async giveActs(actCount: number): Promise<void> {
@@ -912,84 +749,6 @@ export class BookDesignerModal extends Modal {
         await this.plugin.saveSettings();
         this.plugin.onSettingChanged(IMPACT_FULL);
         if (!this.closed) this.render();
-    }
-
-    private async ensureDemoActCount(): Promise<void> {
-        if (getConfiguredActCount(this.plugin.settings, this.targetBookId) < NONLINEAR_DEMO_ACT_COUNT) await this.giveActs(NONLINEAR_DEMO_ACT_COUNT);
-    }
-
-    private async generateNonlinearDemoProject(startDate: string): Promise<void> {
-        const vault = this.plugin.app.vault;
-        const targetFolder = this.getSelectedBookFolder();
-
-        if (!targetFolder) {
-            new Notice(t('bookDesigner.notices.selectBookForDemo'));
-            return;
-        }
-
-        if (targetFolder && !vault.getAbstractFileByPath(targetFolder)) {
-            try {
-                await vault.createFolder(targetFolder);
-            } catch (error) {
-                new Notice(t('bookDesigner.notices.folderError', { error: String(error) }));
-                return;
-            }
-        }
-
-        const plan = buildNonlinearDemoProjectPlan(startDate, this.getSelectedMainPlot());
-        const sceneTemplate = getTemplateParts('Scene', this.plugin.settings).merged;
-
-        let createdScenes = 0;
-        let skippedScenes = 0;
-        let createdNotes = 0;
-        let skippedNotes = 0;
-
-        for (const scene of plan.scenes) {
-            const filename = `${scene.sceneNumber} ${this.sanitizeDemoFilenameSegment(scene.title)}.md`;
-            const filePath = targetFolder ? `${targetFolder}/${filename}` : filename;
-            try {
-                const created = await this.createVaultFileIfMissing(filePath, this.renderDemoSceneContent(sceneTemplate, scene));
-                if (created) createdScenes += 1;
-                else skippedScenes += 1;
-            } catch (error) {
-                console.error(`Failed to create nonlinear demo scene: ${filePath}`, error);
-            }
-        }
-
-        const instructionPath = targetFolder
-            ? `${targetFolder}/${plan.instructionNote.filename}`
-            : plan.instructionNote.filename;
-        try {
-            const created = await this.createVaultFileIfMissing(instructionPath, plan.instructionNote.content);
-            if (created) createdNotes += 1;
-            else skippedNotes += 1;
-        } catch (error) {
-            console.error(`Failed to create nonlinear demo note: ${instructionPath}`, error);
-        }
-
-        await this.ensureDemoActCount();
-
-        const builtinBeatTemplate = getTemplateParts('Beat', this.plugin.settings, plan.builtinBeatSystemName).merged;
-        const builtinBeatResult = await createBeatNotesFromSet(
-            vault,
-            plan.builtinBeatSystemName,
-            targetFolder,
-            undefined,
-            {
-                beatTemplate: builtinBeatTemplate,
-                explicitSceneNumbers: plan.builtinBeatAnchors.map((beat) => beat.sceneNumber),
-            }
-        );
-
-        const skippedSummary = skippedScenes > 0 || skippedNotes > 0
-            ? t('bookDesigner.notices.demoSkipped', { scenes: skippedScenes, notes: skippedNotes })
-            : '';
-        new Notice(t('bookDesigner.notices.demoReady', {
-            scenes: createdScenes,
-            notes: createdNotes,
-            beats: builtinBeatResult.created,
-            skipped: skippedSummary,
-        }));
     }
 
     /** The first name in the subplot list that a subplot may not take (see isReservedSubplotName), or null. */

@@ -197,6 +197,9 @@
   background: var(--interactive-accent);
   color: var(--text-on-accent);
 }
+.ert-timeline-zero__action--second {
+  margin-top: 0.6em;
+}
 .ert-timeline-zero__welcome {
   margin-top: 0.9em;
   font-size: 0.9em;

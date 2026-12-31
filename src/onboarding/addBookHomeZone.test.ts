@@ -14,7 +14,7 @@ function pluginStub(): RadialTimelinePlugin {
     const plugin = {
         settings: { ...DEFAULT_SETTINGS, books: [] },
         persistBookSettings: async () => undefined,
-        setActiveBookId: async (id: string) => { plugin.settings.activeBookId = id; },
+        showNewBook: async (id: string) => { plugin.settings.activeBookId = id; },
     };
     return plugin as unknown as RadialTimelinePlugin; // SAFE: addBookToManager uses only these members
 }

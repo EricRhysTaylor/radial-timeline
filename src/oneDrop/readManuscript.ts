@@ -26,6 +26,7 @@ import {
     type ScrivenerProblem,
 } from '../onboarding/adapters/scrivenerAdapter';
 import { allDivisions, divisionsToModel, extractPlainText } from '../onboarding/adapters/singleFileAdapter';
+import { isScrivenerAuxiliaryFile } from '../onboarding/adapters/scrivenerAdapter';
 import { detectFlow, fileExtension, isProseFileName } from '../onboarding/importFlow';
 import { applySplitsToModel, planSceneSplit } from '../onboarding/sceneSplitting';
 import { t } from '../i18n';
@@ -328,13 +329,30 @@ async function readNestedNotes(notes: MarkdownNote[], source: ManuscriptFiles): 
     return beside ? { model: modelOf(beside), leftOut: namesOf([...nested, ...unplaced]) } : null;
 }
 
+/**
+ * Scrivener exports a document's notes beside it, as “Dawn Notes.txt” for “Dawn.txt”.
+ * They are left out of its export, and out of a folder with one whole book in it.
+ * A folder of Markdown notes has none of them: there, every note is a scene.
+ */
+function splitOffNotes(source: ManuscriptFiles, hasOutline: boolean): { scenes: ManuscriptFile[]; notes: string[] } {
+    const isNotes = (file: ManuscriptFile): boolean => isScrivenerAuxiliaryFile(fileName(file.path));
+    const files = source.files.filter(file => !inSnapshots(file.path) && (isProseFileName(fileName(file.path)) || isNotes(file)));
+    const scenes = files.filter(file => !isNotes(file));
+    const isMarkdown = !hasOutline && scenes.length !== 1 && !files.some(file => fileExtension(file.path) === 'txt');
+    // A document the author chose by itself is the manuscript, whatever its name.
+    const isDocument = files.length === 1 && source.name === fileName(files[0].path);
+    return isMarkdown || isDocument ? { scenes: files, notes: [] } : { scenes, notes: files.filter(isNotes).map(file => fileName(file.path)) };
+}
+
 /** Read the chosen files into a manuscript. */
 export async function readManuscript(source: ManuscriptFiles, options: { importAnyway?: boolean } = {}): Promise<ManuscriptReading> {
-    const prose = source.files.filter(file => isProseFileName(fileName(file.path)) && !inSnapshots(file.path));
-    if (prose.length === 0) {
-        return source.scrivenerProject ? stopped(t('ui.oneDrop.scrivenerProject'), true) : stopped(t('ui.oneDrop.nothingToRead'));
-    }
     const outline = await source.outline();
+    const { scenes: prose, notes: scrivenerNotes } = splitOffNotes(source, !!outline);
+    // One of them may be a scene, so every one is named.
+    const leftOut = scrivenerNotes.length > 0 ? [t('ui.oneDrop.scrivenerNotesLeftOut', { names: scrivenerNotes.join(', ') })] : [];
+    if (prose.length === 0) {
+        return source.scrivenerProject ? stopped(t('ui.oneDrop.scrivenerProject'), true) : stopped([t('ui.oneDrop.nothingToRead'), ...leftOut].join(' '));
+    }
     const flow = detectFlow(prose.map(file => fileName(file.path)), outline?.name ?? null)?.flow;
     if (flow === 'docx' || flow === 'single') {
         const [only] = prose;
@@ -343,7 +361,7 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
             const { model, doubts } = flow === 'docx' ? readOneFile('docx', name, extractDocxText(await only.bytes())) : readOneFile('md', name, extractPlainText(name, await only.text()));
             const notText = new Set(doubts.filter(doubt => doubt.kind === 'properties').flatMap(doubt => doubt.scenes));
             if (!flattenScenes(model).some((scene, id) => !notText.has(id) && scene.rawText.trim())) return stopped(t('ui.oneDrop.nothingToRead'));
-            return { kind: 'read', model, doubts, outlineName: null, warnings: [], fromScrivener: false };
+            return { kind: 'read', model, doubts, outlineName: null, warnings: leftOut, fromScrivener: false };
         } catch (error) {
             if (error instanceof DocxParseError) return stopped(t('ui.oneDrop.wordUnreadable', { name }));
             throw error;
@@ -353,7 +371,7 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
     const notes = prose.filter(file => /^(md|txt)$/.test(fileExtension(file.path)));
     if (notes.length === 0) return stopped(t('ui.oneDrop.oneWordFile'));
     const others = prose.filter(file => !notes.includes(file)).map(file => fileName(file.path));
-    const leftOut = others.length > 0 ? [t('ui.oneDrop.leftOut', { names: nameList(others) })] : [];
+    if (others.length > 0) leftOut.push(t('ui.oneDrop.leftOut', { names: nameList(others) }));
     const nested = new Set(notes.map(file => file.path.slice(0, file.path.lastIndexOf('/') + 1))).size > 1;
     const read = await Promise.all(notes.map(async file => ({ path: file.path, fileName: fileName(file.path), content: await file.text() })));
     if (read.some(file => isSceneClassFrontmatter(frontmatterOf(file.content) ?? undefined))) return stopped(t('ui.oneDrop.alreadyScenes'));

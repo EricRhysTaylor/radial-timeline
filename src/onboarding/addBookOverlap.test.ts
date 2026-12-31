@@ -9,7 +9,7 @@ function serviceWith(folders: string[]) {
     const plugin = {
         settings: { books: folders.map((sourceFolder, i) => ({ id: `b${i}`, title: `Book ${i + 1}`, sourceFolder })) },
         persistBookSettings: vi.fn(async () => {}),
-        setActiveBookId: vi.fn(async () => {}),
+        showNewBook: vi.fn(async () => {}),
     };
     return { service: new OnboardingService(plugin as unknown as RadialTimelinePlugin), plugin };
 }

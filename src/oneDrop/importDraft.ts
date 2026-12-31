@@ -184,11 +184,14 @@ export function toggleSubplot(edits: ImportEdits, scene: DraftScene, name: strin
     return editScene(edits, scene.id, { subplots: next.length > 0 ? next : [DEFAULT_MAIN_PLOT_NAME] });
 }
 
-/** Null when the name is empty or already a subplot here. */
+/** The timeline keeps these names for the backdrop rings, and draws no scenes on them. */
+const RESERVED_SUBPLOTS = ['backdrop', 'microbackdrop'];
+
+/** Null when the name is empty, already a subplot here, or one the timeline keeps for itself. */
 export function addSubplot(edits: ImportEdits, book: DraftBook, name: string): ImportEdits | null {
     // The Subplot property is a list, so a comma would split the name in two.
     const clean = name.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
-    if (!clean || book.subplots.some(subplot => subplot.name.toLowerCase() === clean.toLowerCase())) return null;
+    if (!clean || RESERVED_SUBPLOTS.includes(clean.toLowerCase()) || book.subplots.some(subplot => subplot.name.toLowerCase() === clean.toLowerCase())) return null;
     return { ...edits, addedSubplots: [...edits.addedSubplots, clean] };
 }
 

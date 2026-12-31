@@ -3,13 +3,17 @@ import { TFile } from 'obsidian';
 import { createInMemoryApp } from '../../tests/helpers/inMemoryObsidian';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import type { RadialTimelineSettings, TimelineItem } from '../types';
+import { normalizeFrontmatterKeys } from '../utils/frontmatter';
+import { frontmatterValues, readFrontmatterText } from '../utils/frontmatterText';
 import {
     buildDecimalSceneInsertionPrefix,
     isSafeSceneInsertionPrefix,
     findSafeSceneInsertionPrefix,
     scenePrefixBefore,
     insertSceneAfterAnchor,
-    planActEndScenePrefixes
+    newSceneFrontmatter,
+    planActEndScenePrefixes,
+    planBookEnd
 } from './SceneInsertService';
 
 function settings(overrides: Partial<RadialTimelineSettings> = {}): RadialTimelineSettings {
@@ -112,6 +116,52 @@ describe('planActEndScenePrefixes', () => {
     it('reports no room rather than sorting a scene into the wrong act', () => {
         const items = [scene('Book/20.5 Last.md', 1), scene('Book/20.6 Next.md', 2)];
         expect(planActEndScenePrefixes(items, new Map([[1, ['A.md']]]))).toBeNull();
+    });
+});
+
+describe('a scene added at the end of a book', () => {
+    it('is scene 1 of Act 1 in a book without scenes, and else follows the last scene in its act', () => {
+        expect(planBookEnd([])).toEqual({ prefix: '1', actNumber: 1 });
+        expect(planBookEnd([scene('Book/07 Seven.md', 2), scene('Book/12 Twelve.md', 3), beat('Book/12.1 Finale.md', 3)])).toEqual({ prefix: '13', actNumber: 3 });
+    });
+
+    it('is scene 1 when only beats are there, and no beat of a later act is in its way', () => {
+        const beats = [beat('Book/0.01 Opening Image.md', 1), beat('Book/0.02 Midpoint.md', 2)];
+        expect(planBookEnd(beats)).toEqual({ prefix: '1', actNumber: 1 });
+        expect(planBookEnd([...beats, scene('Book/5 Five.md', 1), beat('Book/5.01 Break.md', 2)])).toEqual({ prefix: '6', actNumber: 1 });
+        expect(planBookEnd([scene('Book/20 Twenty.md', 1), scene('Book/19 Again.md', 2)])).toEqual({ prefix: '20', actNumber: 2 });
+    });
+
+    it('has no number when the last scene has none', () => {
+        expect(planBookEnd([scene('Book/Arrival.md', 1)])).toEqual({ prefix: null, actNumber: 1 });
+        expect(planBookEnd([scene('Book/1 One.md', 1), scene('Book/Arrival.md', 2)])).toEqual({ prefix: null, actNumber: 2 });
+    });
+
+    it('writes one synopsis, where both the timeline and the Timetable’s column read it', () => {
+        const sceneYamlTemplates = DEFAULT_SETTINGS.sceneYamlTemplates!;
+        const write = (frontmatterMappings: Record<string, string>, order: string, synopsis = 'She left.') => {
+            const base = `Class: Scene\nAct: {{Act}}\n${order}\nSubplot:\n{{SubplotList}}`;
+            const { frontmatter } = newSceneFrontmatter(settings({ frontmatterMappings, enableCustomMetadataMapping: true, sceneAdvancedPropertiesEnabled: false, sceneYamlTemplates: { ...sceneYamlTemplates, base } }), { prefix: '1', actNumber: 1, when: '', subplots: ['Main Plot'], synopsis });
+            return frontmatterValues(readFrontmatterText(`---\n${frontmatter}\n---\n`)!);
+        };
+        for (const order of ['Synopsis:\nBlurb:', 'Blurb:\nSynopsis:', 'Synopsis:', 'Blurb: |\n  Old\n  words', 'Status: Todo']) {
+            for (const synopsis of ['She left.', 'Dawn: she left #1', 'One.\nTwo.']) {
+                const values = write({ Blurb: 'Synopsis' }, order, synopsis);
+                expect(values, order).toMatchObject({ Blurb: synopsis, Subplot: ['Main Plot'] });
+                expect(values).not.toHaveProperty('Synopsis');
+                expect(normalizeFrontmatterKeys(values, { Blurb: 'Synopsis' }).Synopsis).toBe(synopsis);
+            }
+        }
+        // The author's Synopsis means something else.
+        const other = write({ Synopsis: 'Summary', Blurb: 'Synopsis' }, 'Synopsis:');
+        expect(other).toMatchObject({ Blurb: 'She left.', Synopsis: null });
+    });
+
+    it('writes the synopsis into the template’s own line, whatever it holds', () => {
+        const made = (overrides: Partial<RadialTimelineSettings> = {}) => newSceneFrontmatter(settings(overrides), { prefix: '4', actNumber: 2, when: '', subplots: ['Main Plot'], synopsis: 'She said: "$& go" # now' }).frontmatter;
+        const line = 'Synopsis: "She said: \\"$& go\\" # now"';
+        expect(made().split('\n').filter(text => text.startsWith('Synopsis'))).toEqual([line]);
+        expect(made()).toMatch(/^Act: 2$/m);
     });
 });
 

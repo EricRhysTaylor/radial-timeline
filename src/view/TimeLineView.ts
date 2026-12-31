@@ -3559,8 +3559,8 @@ export class RadialTimelineView extends ItemView {
     }
     
     /**
-     * The zero state's centre: title, drop hint, Open Timetable and a quiet
-     * Welcome link, in a foreignObject inside the hub so it scales with the
+     * The zero state's centre: title, drop hint, Open Timetable, the import and
+     * a quiet Welcome link, in a foreignObject inside the hub so it scales with the
      * timeline. View chrome, not timeline content: image export strips
      * foreignObjects, so an exported empty timeline shows its rings only.
      */
@@ -3575,6 +3575,8 @@ export class RadialTimelineView extends ItemView {
         center.createDiv({ cls: 'ert-timeline-zero__hint', text: t('ui.welcomeScreen.emptyHint') });
         const open = center.createEl('button', { text: t('ui.welcomeScreen.openTimetable'), cls: 'ert-timeline-zero__action' });
         this.renderScope.registerDomEvent(open, 'click', () => { void this.plugin.openTimetable(); });
+        const bringIn = center.createEl('button', { text: t('ui.onboardingModal.importTitle'), cls: 'ert-timeline-zero__action ert-timeline-zero__action--second' });
+        this.renderScope.registerDomEvent(bringIn, 'click', () => { void this.plugin.openImport(); });
         const welcome = center.createEl('a', { text: t('ui.welcomeScreen.showAgain'), cls: 'ert-timeline-zero__welcome', href: '#' });
         this.renderScope.registerDomEvent(welcome, 'click', (event) => {
             event.preventDefault();

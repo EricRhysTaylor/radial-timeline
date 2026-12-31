@@ -904,8 +904,6 @@ export const es: DeepPartial<TranslationKeys> = {
         "exportTimelineImage": "Exportar imagen de la línea de tiempo (SVG / PNG)",
         "assignSceneTime": "Asignar tiempo de escena",
         "copyPerformanceReport": "Copiar informe de rendimiento (desarrollador)",
-        "onboardManuscript": "Importar manuscrito",
-        manuscriptImport: "Importar manuscrito",
         openWritingStudio: 'Abrir Escritorio de Escritura',
         inquiryAskEveryQuestion: 'Preguntar todas las preguntas',
         markerAdd: 'Agregar marca',
@@ -1656,18 +1654,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "title": "Eliminar diseño",
             "subtitle": "¿Eliminar \"{{name}}\"? Esto no se puede deshacer."
         },
-        "demoProject": {
-            "badge": "Manifestación",
-            "title": "Generar proyecto de demostración no lineal",
-            "subtitle": "Crea un ejemplo de 5 actos de 20 escenas para mostrar la diferencia entre el orden narrativo (el orden en que el lector encuentra las escenas) y cronológico orden (cuando realmente suceden los eventos). Los números de escena se ejecutan 1-20 en orden narrativo, pero las fechas y las horas saltan alrededor: abre el inicio Aquí nota después de generar para ver cómo, y cambiar entre la línea de tiempo y Chronologue Vistas para comparar.",
-            "startDate": {
-                "name": "Fecha de inicio",
-                "desc": "Se utiliza para la cadencia cronológica. Formato: YYYY-MM-DD."
-            },
-            "note": "Esto también garantizará que el espacio de trabajo esté configurado para cinco actos para que la demostración se represente correctamente.",
-            "generate": "Generar proyecto de demostración",
-            "invalidDate": "Utilice una fecha de inicio válida en formato AAA-MM-DD."
-        },
         "modal": {
             "badge": "Disposición",
             "title": "diseñador de libros",
@@ -1751,7 +1737,6 @@ export const es: DeepPartial<TranslationKeys> = {
         "buttons": {
             "saveSceneSet": "Guardar conjunto de escenas",
             "reset": "Restablecer",
-            "demoProject": "Proyecto de demostración",
             "deleteLayout": "Eliminar diseño",
             "createBook": 'Crear libro',
             "save": "Guardar",
@@ -1769,9 +1754,7 @@ export const es: DeepPartial<TranslationKeys> = {
             "templateSaved": "Plantilla \"{{name}}\" guardada.",
             "templateUpdated": "Plantilla \"{{name}}\" actualizada.",
             "templateApplied": "Plantilla aplicada \"{{name}}\".",
-            "selectBookForDemo": "Seleccione un libro de Gestor de libros con una carpeta antes de generar un proyecto de demostración.",
             "selectBookForGenerate": "Seleccione un libro Administrador de libros con una carpeta antes de generar escenas.",
-            "folderError": "Error al crear carpeta: {{error}}",
             "baseSetMissing": "Conjunto de escenas base no encontrada en la configuración. Establezca un conjunto de escenas antes de generar.",
             "generating": "Generando {{count}} escenas...",
             "beatsExist": "Ya existen notas de beat en esta carpeta ({{count}} encontrado). Use el Beat Manager en Configuración para reparar o resincronizar.",
@@ -1781,8 +1764,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "bookCreatedSkipped": " (salto {{count}} existente)",
             "bookCreatedBeatsExist": " (ya existen beats)",
             "bookCreatedBeats": ", {{count}} Notas de beat",
-            "demoReady": "Proyecto de demostración Listo: {{scenes}} Escenas, {{notes}} Notas, {{beats}} Beat Notes.{{skipped}}",
-            "demoSkipped": " Skipped {{scenes}} Escenas existentes y {{notes}} Notas existentes."
         }
     },
     "gossamer": {
@@ -7679,7 +7660,6 @@ export const es: DeepPartial<TranslationKeys> = {
             "designDesc": "Elija la carpeta del manuscrito que impulsa el cronograma, las exportaciones, el ámbito Inquiry y el administrador de libros.",
             "designCta": "Abrir Administrador de Libros",
             "designSecondary": "→ o Abrir diseñador de libros",
-            "onboardTitle": "Importar un manuscrito",
             "onboardDesc": "Importe una exportación de Scrivener o un documento de Word. Las escenas, el orden, los resúmenes y los metadatos se importan junto con él.",
             "workflowLead": "¿Iniciar una nueva bóveda?",
             "workflowStepBookManager": "Configure su carpeta de novelas dentro de la bóveda con [Administrador de libros].",

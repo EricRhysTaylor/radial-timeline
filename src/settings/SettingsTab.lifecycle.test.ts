@@ -248,9 +248,9 @@ describe('settings panels that read the active book', () => {
         expect(renderBeatPropertiesSection).not.toHaveBeenCalled();
     });
 
-    it.each(['setActiveBookId', 'persistBookSettings'])('plugin %s refreshes the open panels', (method) => {
+    it.each(['switchToBook', 'persistBookSettings'])('plugin %s refreshes the open panels', (method) => {
         const mainSrc = readFileSync(resolve(process.cwd(), 'src/main.ts'), 'utf8');
-        const body = mainSrc.match(new RegExp(`public async ${method}\\([^)]*\\): Promise<void> \\{[\\s\\S]+?\\n {4}\\}`))?.[0] ?? '';
+        const body = mainSrc.match(new RegExp(`(?:public|private) async ${method}\\([^)]*\\): Promise<\\w+> \\{[\\s\\S]+?\\n {4}\\}`))?.[0] ?? '';
         expect(body).toContain('this.settingsTab?.refreshActiveBookSections();');
     });
 });

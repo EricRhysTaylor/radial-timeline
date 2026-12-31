@@ -904,8 +904,6 @@ export const vi: DeepPartial<TranslationKeys> = {
         "exportTimelineImage": "Xuất hình ảnh thời gian (SVG / PNG)",
         "assignSceneTime": "Gán thời gian cảnh",
         "copyPerformanceReport": "Sao chép báo cáo hiệu suất (phát triển)",
-        "onboardManuscript": "Nhập bản thảo",
-        manuscriptImport: "Nhập bản thảo",
         openWritingStudio: 'Mở Writing Studio',
         inquiryAskEveryQuestion: 'Hỏi tất cả các câu hỏi',
         markerAdd: 'Thêm marker',
@@ -1656,18 +1654,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "title": "Xóa bố cục",
             "subtitle": "Xóa \"{{name}}\"? điều này không thể được hoàn tác."
         },
-        "demoProject": {
-            "badge": "Bản thử nghiệm",
-            "title": "Tạo dự án demo phi tuyến",
-            "subtitle": "Tạo một ví dụ 20 cảnh, 5 hồi để chỉ ra sự khác biệt giữa thứ tự tường thuật (thứ tự người đọc bắt gặp các cảnh) và theo trình tự thời gian thứ tự (khi các sự kiện thực sự xảy ra). Số cảnh chạy 1–20 theo thứ tự tường thuật, nhưng ngày và giờ nhảy xung quanh - mở bắt đầu Ở đây lưu ý sau khi tạo để xem làm thế nào và chuyển đổi giữa dòng thời gian và Chronologue quan điểm để so sánh.",
-            "startDate": {
-                "name": "Ngày bắt đầu",
-                "desc": "được sử dụng cho nhịp thời gian. Định dạng: YYYY-MM-DD."
-            },
-            "note": "Điều này cũng sẽ đảm bảo không gian làm việc được định cấu hình cho năm hồi để bản demo hiển thị chính xác.",
-            "generate": "Tạo dự án demo",
-            "invalidDate": "Sử dụng ngày bắt đầu hợp lệ ở định dạng YYYY-MM-DD."
-        },
         "modal": {
             "badge": "thiết lập",
             "title": "Nhà thiết kế sách",
@@ -1751,7 +1737,6 @@ export const vi: DeepPartial<TranslationKeys> = {
         "buttons": {
             "saveSceneSet": "Lưu cảnh đặt",
             "reset": "Đặt lại",
-            "demoProject": "Dự án demo",
             "deleteLayout": "Xóa bố cục",
             "createBook": 'Tạo sách',
             "save": "Lưu",
@@ -1769,9 +1754,7 @@ export const vi: DeepPartial<TranslationKeys> = {
             "templateSaved": "Đã lưu mẫu \"{{name}}\"",
             "templateUpdated": "Đã cập nhật mẫu \"{{name}}\"",
             "templateApplied": "Mẫu áp dụng \"{{name}}\".",
-            "selectBookForDemo": "Chọn một cuốn sách Trình quản lý sách với một thư mục trước khi tạo một dự án demo.",
             "selectBookForGenerate": "Chọn sách Trình quản lý sách có thư mục trước khi tạo cảnh.",
-            "folderError": "Lỗi tạo thư mục: {{error}}",
             "baseSetMissing": "Bộ cảnh cơ sở không được tìm thấy trong cài đặt. Đặt một bối cảnh trước khi tạo.",
             "generating": "tạo ra {{count}} cảnh...",
             "beatsExist": "Beat Notes đã tồn tại trong thư mục này (tìm thấy {{count}}). Sử dụng Trình quản lý Beat trong Cài đặt để sửa chữa hoặc đồng bộ hóa.",
@@ -1781,8 +1764,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "bookCreatedSkipped": " (bỏ qua {{count}} hiện có)",
             "bookCreatedBeatsExist": " (nhịp đã tồn tại)",
             "bookCreatedBeats": ", {{count}} ghi chú nhịp",
-            "demoReady": "Dự án demo Sẵn sàng: {{scenes}} Cảnh, Ghi chú {{notes}}, {{beats}} Beat Notes.{{skipped}}",
-            "demoSkipped": " bỏ qua các cảnh hiện có của {{scenes}} và ghi chú hiện có của {{notes}}."
         }
     },
     "gossamer": {
@@ -5708,7 +5689,7 @@ export const vi: DeepPartial<TranslationKeys> = {
             "flowScrivener": "Scrivener Xuất",
             "flowFolder": "thư mục ghi chú",
             "importBadge": "Nhập",
-            "importTitle": "nhập một bản thảo",
+            "importTitle": "Nhập bản thảo",
             "importSubtitle": "Chọn bản xuất Scrivener hoặc tài liệu Word của bạn.",
             "lookingForExports": "Tìm kiếm xuất khẩu trong kho này…",
             "folderInputPlaceholder": "hoặc nhập một thư mục trong kho này",
@@ -7679,7 +7660,6 @@ export const vi: DeepPartial<TranslationKeys> = {
             "designDesc": "Chọn thư mục bản thảo điều khiển dòng thời gian, xuất, phạm vi Inquiry và Trình quản lý sách.",
             "designCta": "Mở Quản lý Sách",
             "designSecondary": "→ hoặc mở nhà thiết kế sách",
-            "onboardTitle": "nhập một bản thảo",
             "onboardDesc": "Nhập bản xuất từ Scrivener hoặc tài liệu Word. Các cảnh, thứ tự, tóm tắt và siêu dữ liệu sẽ được giữ nguyên.",
             "workflowLead": "Bắt đầu một kho mới?",
             "workflowStepBookManager": "Đặt thư mục tiểu thuyết của bạn bên trong kho với [Book Manager].",

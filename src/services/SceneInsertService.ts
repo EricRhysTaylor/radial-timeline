@@ -5,12 +5,14 @@ import { generateSceneContent } from '../utils/sceneGenerator';
 import { ensureSceneTemplateFrontmatter } from '../utils/sceneIds';
 import { compareNatural, comparePrefixTokens, extractPrefixToken } from '../utils/prefixOrder';
 import { getActiveBeatPaths } from '../utils/gossamer';
-import { getActiveFrontmatterMappings } from '../utils/frontmatter';
+import { authorKeyFromMappings, canonicalNamesIn, getActiveFrontmatterMappings } from '../utils/frontmatter';
 import { formatLocalDateKey, formatWhenDate, formatWhenForYaml } from '../utils/date';
 import { escapeRegExp } from '../utils/regex';
 import { fileStem } from '../utils/paths';
 import { getMainPlotName } from '../utils/mainPlot';
+import { applyFrontmatterEdits, formatYamlField, frontmatterValues, insertFieldEdits, readFrontmatterText, removeFieldEdit } from '../utils/frontmatterText';
 import { timelineItemAct } from '../utils/acts';
+import { t } from '../i18n';
 
 export interface SceneInsertOptions {
     app: App;
@@ -344,7 +346,60 @@ function buildUniqueScenePath(app: App, parentPath: string, prefix: string): { p
 /** A new scene note, ready to write: where it goes and its frontmatter from the Core or Advanced template. */
 export type NewScenePlan = Omit<SceneInsertionPlan, 'anchorPath' | 'anchorBasename'>;
 
-/** The one place a new scene's file name and frontmatter are built. */
+/** The frontmatter of a new scene, from the Core or Advanced template, or the one asked for. */
+export function newSceneFrontmatter(
+    settings: RadialTimelineSettings,
+    scene: { prefix: string | null; actNumber: number; when: string; subplots: string[]; synopsis?: string }
+): { frontmatter: string; sceneId: string } {
+    const content = generateSceneContent(getSceneTemplate(settings), {
+        act: scene.actNumber,
+        when: scene.when,
+        due: formatLocalDateKey(),
+        sceneNumber: scene.prefix ?? '', // SAFE: a scene in a book without numbers has none
+        subplots: scene.subplots,
+        character: '',
+        place: '',
+        characterList: [],
+        placeList: []
+    });
+    const made = ensureSceneTemplateFrontmatter(content);
+    if (!scene.synopsis) return made;
+    return { ...made, frontmatter: withSynopsis(made.frontmatter, scene.synopsis, getActiveFrontmatterMappings(settings)) };
+}
+
+/**
+ * One synopsis, under the author's own name for it: the Timetable's column goes by
+ * that name, and the timeline by the first property that means Synopsis. Throws
+ * rather than return broken YAML.
+ */
+function withSynopsis(frontmatter: string, synopsis: string, mappings: Record<string, string> | undefined): string {
+    const text = readFrontmatterText(`---\n${frontmatter}\n---\n`);
+    if (!text) throw new Error(t('ui.timetable.timelineDropComplexProperty'));
+    const key = authorKeyFromMappings('Synopsis', mappings);
+    const names = canonicalNamesIn(frontmatterValues(text), mappings);
+    const lines = formatYamlField(key, synopsis);
+    const [first, ...others] = text.fields.filter(field => field.key === key || names.get(field.key) === 'Synopsis');
+    const edits = first
+        ? [{ ...removeFieldEdit(first, text.raw), text: `${lines}\n` }, ...others.map(field => removeFieldEdit(field, text.raw))]
+        : insertFieldEdits(text, [{ key, lines }]);
+    return applyFrontmatterEdits(text, edits).slice('---\n'.length, -'\n---\n'.length);
+}
+
+/**
+ * The number and act of a scene added after a book's last one; 1 in Act 1 for the
+ * first. No number when the last scene has none, since any number would sort before it.
+ */
+export function planBookEnd(items: TimelineItem[], beatModel?: string): { prefix: string | null; actNumber: number } {
+    const last = sortCandidatesByManuscriptOrder(collectCandidates(items, beatModel)).filter(entry => entry.itemType === 'Scene').at(-1);
+    if (!last) return { prefix: '1', actNumber: 1 };
+    const { actNumber } = last;
+    if (!extractPrefixToken(last.basename)) return { prefix: null, actNumber };
+    // Acts come before numbers in the order, so nothing in another act can be in the way.
+    const inAct = items.filter(item => timelineItemAct(item) === actNumber);
+    return { prefix: planActEndScenePrefixes(inAct, new Map([[actNumber, ['new']]]), beatModel)?.get('new') ?? null, actNumber }; // SAFE: with nothing after the last scene of an act a number is always free
+}
+
+/** The one place a scene added on the timeline gets its file name. */
 function buildNewScenePlan(
     app: App,
     settings: RadialTimelineSettings,
@@ -352,17 +407,6 @@ function buildNewScenePlan(
 ): NewScenePlan {
     const { path, filename } = buildUniqueScenePath(app, scene.parentPath, scene.prefix);
     const useAdvanced = settings.sceneAdvancedPropertiesEnabled ?? true;
-    const content = generateSceneContent(getSceneTemplate(settings), {
-        act: scene.actNumber,
-        when: scene.when,
-        due: formatLocalDateKey(),
-        sceneNumber: scene.prefix,
-        subplots: scene.subplots,
-        character: '',
-        place: '',
-        characterList: [],
-        placeList: []
-    });
     return {
         path,
         filename,
@@ -370,7 +414,7 @@ function buildNewScenePlan(
         when: scene.when,
         subplotLabel: scene.subplots[0] ?? getMainPlotName(),
         yamlMode: useAdvanced ? 'Advanced' : 'Basic',
-        frontmatter: ensureSceneTemplateFrontmatter(content).frontmatter
+        frontmatter: newSceneFrontmatter(settings, scene).frontmatter
     };
 }
 

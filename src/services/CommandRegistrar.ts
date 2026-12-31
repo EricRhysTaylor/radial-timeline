@@ -32,7 +32,9 @@ import { CreateRtNoteModal, type RtNoteSubtypeId } from '../modals/CreateRtNoteM
 import { buildEntityNoteContent, entityFolderFor, type EntityKind } from '../utils/entityNotes';
 import { ensureActiveBookFolder } from '../modals/EnsureFirstBookModal';
 import { generateSceneContent } from '../utils/sceneGenerator';
-import { sanitizeSourcePath, buildInitialSceneFilename, buildInitialBackdropFilename } from '../utils/sceneCreation';
+import { sanitizeSourcePath } from '../utils/sceneCreation';
+import { planBookEnd } from './SceneInsertService';
+import { resolveSelectedBeatModelFromSettings } from '../utils/beatSystemState';
 import { getSceneTemplate, getTemplateParts } from '../utils/yamlTemplateNormalize';
 import { formatLocalDateKey } from '../utils/date';
 import { ensureManuscriptOutputFolder, ensureOutlineOutputFolder } from '../utils/aiOutput';
@@ -1293,10 +1295,7 @@ export class CommandRegistrar {
                 await this.app.vault.createFolder(folderPath);
             }
             const label = kind === 'character' ? 'Character' : 'Place';
-            let path = `${folderPath}/New ${label}.md`;
-            for (let i = 2; this.app.vault.getAbstractFileByPath(path); i++) {
-                path = `${folderPath}/New ${label} ${i}.md`;
-            }
+            const path = this.unusedNotePath(folderPath, count => `New ${label}${count > 1 ? ` ${count}` : ''}.md`);
             const content = buildEntityNoteContent(kind, { book: book.title ?? '', sceneCount: 0 }); // SAFE: entity-note header field; an untitled book leaves the header blank rather than inventing a name
             const newFile = await this.app.vault.create(path, content);
             const leaf = this.app.workspace.getLeaf(true);
@@ -1331,17 +1330,13 @@ export class CommandRegistrar {
         try {
             const sanitizedPath = sanitizeSourcePath(sourcePath);
 
-            const nameMap: Record<string, string> = {
-                base: '1 Basic Scene.md',
-                advanced: '1 Advanced Scene.md',
-                screenplay: 'Screenplay Scene.md',
-                podcast: 'Podcast Scene.md'
-            };
-            const defaultName = nameMap[type] || 'Basic Scene.md';
-            const filename = buildInitialSceneFilename(defaultName);
+            const names = { base: 'Basic Scene', advanced: 'Advanced Scene', screenplay: 'Screenplay Scene', podcast: 'Podcast Scene' };
             await this.ensureFolder(sanitizedPath);
-
-            const path = `${sanitizedPath}/${filename}`;
+            // A numbered scene goes after the book's last one.
+            const isNumbered = type === 'base' || type === 'advanced';
+            const end = isNumbered ? planBookEnd(await this.plugin.getSceneData({ sourcePath: sanitizedPath }), resolveSelectedBeatModelFromSettings(this.plugin.settings)) : null;
+            const path = this.unusedNotePath(sanitizedPath, count => `${end?.prefix ? `${end.prefix} ` : ''}${names[type]}${count > 1 ? ` ${count}` : ''}.md`);
+            const filename = path.slice(path.lastIndexOf('/') + 1);
 
             // Basic and Advanced are the author's explicit choice; the format scenes follow the setting.
             const template = type === 'base' || type === 'advanced'
@@ -1351,10 +1346,10 @@ export class CommandRegistrar {
             // When is intentionally left blank — the author sets the scene's
             // chronology via Timeline Order Normalizer or by editing the YAML.
             const content = generateSceneContent(template, {
-                act: 1,
+                act: end?.actNumber ?? 1, // SAFE: a screenplay or podcast scene has no number, and starts in Act 1
                 when: '',
                 due: formatLocalDateKey(),
-                sceneNumber: 1,
+                sceneNumber: end?.prefix ?? 1, // SAFE: as above, and a book may not number its scenes
                 subplots: [getMainPlotName()],
                 character: type === 'podcast' ? 'HOST' : 'Hero',
                 place: type === 'screenplay' ? 'INT. LOCATION' : 'Unknown',
@@ -1407,13 +1402,9 @@ export class CommandRegistrar {
         try {
             const sanitizedPath = sanitizeSourcePath(sourcePath);
             const isFront = classValue === 'Frontmatter';
-            const defaultPrefix = isFront ? '0.01' : '200.01';
-            const defaultLabel = isFront ? 'Front Matter' : 'Back Matter';
-            const defaultName = `${defaultPrefix} ${defaultLabel}.md`;
-            const filename = buildInitialSceneFilename(defaultName);
             await this.ensureFolder(sanitizedPath);
-
-            const filePath = `${sanitizedPath}/${filename}`;
+            const filePath = this.unusedNotePath(sanitizedPath, count => `${isFront ? '0' : '200'}.${String(count).padStart(2, '0')} ${isFront ? 'Front Matter' : 'Back Matter'}.md`);
+            const filename = filePath.slice(filePath.lastIndexOf('/') + 1);
             const yaml = `Class: ${classValue}`;
 
             const fileContent = `---\n${yaml}\n---\n\n`;
@@ -1496,6 +1487,14 @@ export class CommandRegistrar {
         return sanitizeSourcePath(book.sourceFolder);
     }
 
+    /** The first of these names, counting from 1, that no note in the folder has. */
+    private unusedNotePath(folder: string, name: (count: number) => string): string {
+        for (let count = 1; ; count++) {
+            const path = folder ? `${folder}/${name(count)}` : name(count);
+            if (!this.app.vault.getAbstractFileByPath(path)) return path;
+        }
+    }
+
     private buildCopySafeVaultPath(folderPath: string, baseFilename: string): string {
         const extIdx = baseFilename.lastIndexOf('.');
         const stem = extIdx > 0 ? baseFilename.slice(0, extIdx) : baseFilename;
@@ -1525,10 +1524,9 @@ export class CommandRegistrar {
 
         try {
             const sanitizedPath = sanitizeSourcePath(sourcePath);
-            const filename = buildInitialBackdropFilename();
             await this.ensureFolder(sanitizedPath);
-
-            const path = `${sanitizedPath}/${filename}`;
+            const path = this.unusedNotePath(sanitizedPath, count => `${count} Backdrop.md`);
+            const filename = path.slice(path.lastIndexOf('/') + 1);
 
             // Build backdrop template from single source of truth
             const template = getTemplateParts('Backdrop', this.plugin.settings).merged;

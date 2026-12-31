@@ -8,7 +8,6 @@ import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { normalizePath, Notice, setIcon, TFolder, type Component } from 'obsidian';
 import RadialTimelinePlugin from '../main';
 import { BookDesignerModal } from '../modals/BookDesignerModal';
-import { OnboardingModal } from '../modals/OnboardingModal';
 import { RT_LOGO_PATHS, RT_LOGO_VIEWBOX } from '../branding/rtLogo';
 import { WELCOME_AUTHOR_IMAGE } from '../branding/welcomeAuthorImage';
 import { hasInquirySessionSidecarInVault, readInquirySidecarVaultIdentity } from '../inquiry/InquiryArtifactStore';
@@ -67,9 +66,9 @@ const getWelcomeCopy = () => ({
             secondary: t('sceneBuilder.welcome')
         },
         onboard: {
-            title: t('ui.welcomeScreen.onboardTitle'),
+            title: t('ui.onboardingModal.importTitle'),
             desc: t('ui.welcomeScreen.onboardDesc'),
-            cta: t('commands.onboardManuscript')
+            cta: t('ui.onboardingModal.importTitle')
         }
     },
     workflow: {
@@ -542,7 +541,7 @@ export function renderWelcomeScreen({ container, plugin, refreshTimeline, dismis
         title: WELCOME_COPY.cards.onboard.title,
         desc: WELCOME_COPY.cards.onboard.desc,
         ctaLabel: WELCOME_COPY.cards.onboard.cta,
-        onActivate: () => { new OnboardingModal(plugin.app, plugin, { onBookShown: dismiss }).open(); }
+        onActivate: () => { void plugin.openImport(); }
     });
 
     const websiteRefs = buildCard(cards, plugin, {

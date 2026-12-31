@@ -267,13 +267,12 @@ export class OnboardingModal extends Modal {
   /** The split+mapping-applied model extraction actually ran against (for resume). */
   private extractModel: ManuscriptModel | null = null;
   private abortController: AbortController | null = null;
-  private importReport?: MaterializeReport;
 
   /**
    * `folder` opens straight on a source the opener already found; `onClosed`
    * lets the opener refresh after an import (Book Manager redraws its list).
    */
-  constructor(app: App, plugin: RadialTimelinePlugin, private readonly options: { folder?: string; onClosed?: (report?: MaterializeReport) => void; onBookShown?: () => void } = {}) {
+  constructor(app: App, plugin: RadialTimelinePlugin, private readonly options: { folder?: string; onBookShown?: () => void } = {}) {
     super(app);
     this.plugin = plugin;
     this.service = new OnboardingService(plugin);
@@ -365,7 +364,6 @@ export class OnboardingModal extends Modal {
   onClose(): void {
     this.abortController?.abort();
     this.contentEl.empty();
-    this.options.onClosed?.(this.importReport);
   }
 
   // ---- Views -------------------------------------------------------------
@@ -375,7 +373,7 @@ export class OnboardingModal extends Modal {
     contentEl.empty();
     const header = createModalBar(contentEl, 'ert-modal-header');
     header.createSpan({ cls: 'ert-modal-badge', text: t('ui.onboardingModal.importBadge') });
-    header.createDiv({ cls: 'ert-modal-title', text: t('ui.onboardingModal.importTitle') });
+    header.createDiv({ cls: 'ert-modal-title', text: t('commands.manuscriptImport') });
     contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.onboardingModal.importSubtitle') });
 
     const panel = contentEl.createDiv({ cls: 'ert-panel ert-stack' });
@@ -577,7 +575,6 @@ export class OnboardingModal extends Modal {
       if (this.createPlaces) kinds.push('place');
       const entities = await this.service.enrichEntities(proposals, { kinds, generateSummaries: false });
       report = await this.service.materialize(book, proposals, entities);
-      this.importReport = report;
     } catch (error) {
       this.renderMessage(t('ui.onboardingModal.importFailed'), error instanceof Error ? error.message : String(error), true);
       return;
@@ -588,6 +585,7 @@ export class OnboardingModal extends Modal {
     }
     activeSession = null;
     this.close();
+    this.options.onBookShown?.();
     new Notice(t('ui.onboardingModal.importedNotice', { count: report.notesCreated, folder: report.bookFolder }));
     await this.plugin.getTimelineService().activateView();
   }
@@ -1520,7 +1518,6 @@ export class OnboardingModal extends Modal {
     let report: MaterializeReport;
     try {
       report = await this.service.materialize(this.book, proposals, this.entityProposals);
-      this.importReport = report;
     } catch (error) {
       this.renderMessage(t('ui.onboardingModal.onboardingFailed'), error instanceof Error ? error.message : String(error), true);
       return;
@@ -1577,7 +1574,12 @@ export class OnboardingModal extends Modal {
 
     new Notice(t('ui.onboardingModal.onboardedNotice', { count: report.notesCreated, folder: report.bookFolder }));
     const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
-    new ButtonComponent(actions).setButtonText(t('ui.onboardingModal.done')).setCta().onClick(() => this.close());
+    new ButtonComponent(actions).setButtonText(t('ui.onboardingModal.done')).setCta().onClick(() => {
+      this.close();
+      if (report.notesCreated === 0) return;
+      this.options.onBookShown?.();
+      void this.plugin.getTimelineService().activateView();
+    });
   }
 
   // ---- Rendering helpers -------------------------------------------------

@@ -229,6 +229,7 @@ describe('the import draft', () => {
         expect(book(model, next).subplots).toEqual([{ name: 'Main Plot', scenes: 6 }, { name: 'Money marriage', scenes: 0 }]);
         expect(addSubplot(next, book(model, next), 'money marriage')).toBeNull();
         expect(addSubplot(next, book(model, next), '  ')).toBeNull();
+        expect(addSubplot(next, book(model, next), 'Backdrop')).toBeNull();
     });
 });
 

@@ -3,10 +3,11 @@ import { requestBooksRename } from '../../communityShare/bookTitle';
 import { setAccessibleLabel, setTooltip, withAccessibleLabel, withTooltip } from '../../utils/domTooltip';
 import type { App } from 'obsidian';
 import { Setting as ObsidianSetting, normalizePath, Notice, ButtonComponent, ExtraButtonComponent, TextComponent, setIcon, TFile, TFolder } from 'obsidian';
-import { OnboardingModal, candidateParts } from '../../modals/OnboardingModal';
+import { candidateParts } from '../../modals/OnboardingModal';
 import { OnboardingService } from '../../onboarding/OnboardingService';
 import { basename } from '../../onboarding/paths';
-import { countSceneNotes, discoverOnboardingCandidates, holdsManuscriptExport } from '../../onboarding/discovery';
+import { closeSettings } from '../../utils/obsidianInternals';
+import { candidatePath, countSceneNotes, discoverOnboardingCandidates, holdsManuscriptExport } from '../../onboarding/discovery';
 import { NamePromptModal } from '../../ui/NamePromptModal';
 import type RadialTimelinePlugin from '../../main';
 import { CreateBookCopyModal } from '../../modals/CreateBookCopyModal';
@@ -65,7 +66,7 @@ export function renderGeneralSection(params: {
     const scanSetting = new ObsidianSetting(discoveryPanel)
         .setName(t('ui.generalSection.importName'))
         .setDesc(t('ui.generalSection.importDesc'))
-        .addButton(button => button.setButtonText(t('commands.onboardManuscript')).onClick(() => openImport()));
+        .addButton(button => button.setButtonText(t('ui.onboardingModal.importTitle')).onClick(() => openImport()));
     const candidatesEl = discoveryPanel.createDiv({ cls: 'ert-stack' });
     let scanned = false;
     const scan = async () => {
@@ -87,23 +88,17 @@ export function renderGeneralSection(params: {
                         void scan();
                     }));
                 } else {
-                    row.addButton(button => button.setButtonText(t('ui.generalSection.importAction')).onClick(() => openImport(candidate.folder)));
+                    row.addButton(button => button.setButtonText(t('ui.generalSection.importAction')).onClick(() => openImport(candidatePath(candidate))));
                 }
             }
         } catch (error) {
             if (candidatesEl.isConnected) candidatesEl.setText(t('ui.onboardingModal.cannotScanVault', { message: error instanceof Error ? error.message : String(error) }));
         }
     };
-    /** Import a manuscript; afterwards Book Manager and any scan results redraw. */
-    const openImport = (folder?: string, onImported?: () => void) => {
-        new OnboardingModal(app, plugin, {
-            folder,
-            onClosed: (report) => {
-                if (report && report.notesCreated > 0 && report.errors.length === 0) onImported?.();
-                renderBooksManager();
-                if (scanned) void scan();
-            },
-        }).open();
+    /** The import has a tab of its own, so Settings makes way for it. */
+    const openImport = (path?: string, onImported?: () => void) => {
+        closeSettings(app);
+        void plugin.openImport(path, onImported);
     };
     scanSetting.addButton(button => button.setButtonText(t('ui.generalSection.scanVault')).onClick(() => void scan()));
     if (!(plugin.settings.books ?? []).some(book => book.sourceFolder && app.vault.getAbstractFileByPath(book.sourceFolder) instanceof TFolder)) void scan(); // SAFE: only first-run or unconfigured vaults scan automatically

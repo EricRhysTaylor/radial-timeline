@@ -631,7 +631,7 @@ describe('from the files to the notes', () => {
         const source = computerManuscript(Object.entries(files as Record<string, string>).map(([path, content]) => ({ path, file: new File([content], path.slice(path.lastIndexOf('/') + 1)) }))); // SAFE: each row maps paths to text
         const reading = await readManuscript(source, { importAnyway: true });
         if (reading.kind !== 'read') throw new Error(JSON.stringify(reading));
-        const book = draftBook(reading.model, startingEdits(reading.model, { title: 'Book', mapping: {} }), (model, options) => service.buildStructureOnlyProposals(model, options));
+        const book = draftBook(reading.model, startingEdits(reading.model, { title: 'Book', mapping: {}, startingActs: 3 }), (model, options) => service.buildStructureOnlyProposals(model, options));
         const { deps, disk } = world();
         expect((await importBook(deps, planImport({ title: 'Book', folder: FOLDER, actCount: book.actCount, proposals: book.proposals }, DEFAULT_SETTINGS, 'desk'))).kind).toBe('done');
         const notes = [...disk.values()];

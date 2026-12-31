@@ -267,7 +267,7 @@ function readOneFile(sourceKind: ManuscriptModel['sourceKind'], name: string, co
     const first = pieces.find(piece => piece.doubt !== 'properties');
     if (first && first.doubt === null && first.title !== null && isTitlePage(first.body)) first.doubt = 'first';
     const isBook = pieces.some(piece => piece.doubt === null);
-    const startsOut = ({ doubt, body }: typeof pieces[number]): boolean => doubt === 'contents' || doubt === 'properties' && !hasSentence(body)
+    const startsOut = ({ doubt, body }: typeof pieces[number]): boolean => doubt === 'contents' || doubt === 'properties'
         || isBook && (doubt === 'before' || doubt === 'first' || doubt === 'repeat') && isTitlePage(body);
     const whole = divisionsToModel(sourceKind, name, pieces);
     const refs = flattenScenes(whole).map(scene => scene.sourceRef);

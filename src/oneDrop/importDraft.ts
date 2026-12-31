@@ -15,6 +15,8 @@ import type { Stage } from '../utils/constants';
 import { parseActValue, resolveImportActs } from '../onboarding/extraction';
 import { DEFAULT_MAIN_PLOT_NAME } from '../utils/mainPlot';
 import { countWords } from '../utils/text';
+import { sameChapterTitle } from '../utils/timelineChapters';
+import { t } from '../i18n';
 import type { DoubtfulText } from './readManuscript';
 import { spreadActs, SPREADS, type Spread } from './spreadActs';
 
@@ -23,15 +25,17 @@ interface SceneEdit {
     title?: string;
     synopsis?: string;
     subplots?: string[];
-    /** The chapter that starts at this scene; '' takes a chapter start away. */
-    chapter?: string;
+    /** The chapter that starts at this scene. Null is one the author hasn't named: it is numbered in book order. '' takes a chapter start away. */
+    chapter?: string | null;
     act?: number;
 }
 
 export interface ImportEdits {
     title: string;
     stage: Stage;
-    /** Null until the author picks a number: the book has the acts its files name, or the vault's number. */
+    /** The timeline's number of acts when the review began. The author can open another book on the timeline meanwhile. */
+    startingActs: number;
+    /** Null until the author picks a number: the book has the acts its files name, or the starting number. */
     actCount: number | null;
     /** How scenes spread when the number of acts changes. */
     spread: Spread;
@@ -75,7 +79,7 @@ export interface DraftBook {
     spread: Spread | null;
 }
 
-export type Propose = (model: ManuscriptModel, options: { publishStage: Stage }) => StructureOnlyImport;
+export type Propose = (model: ManuscriptModel, options: { publishStage: Stage; startingActs: number }) => StructureOnlyImport;
 
 const textOf = (value: unknown): string => typeof value === 'string' ? value : '';
 const namesOf = (value: unknown): string[] => Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : [];
@@ -90,7 +94,7 @@ export function startingMapping(model: ManuscriptModel, fromScrivener: boolean):
 }
 
 /** Anything that could be the author's prose starts in the book. */
-export function startingEdits(model: ManuscriptModel, start: Pick<ImportEdits, 'title' | 'mapping'>, doubts: readonly DoubtfulText[] = []): ImportEdits {
+export function startingEdits(model: ManuscriptModel, start: Pick<ImportEdits, 'title' | 'mapping' | 'startingActs'>, doubts: readonly DoubtfulText[] = []): ImportEdits {
     return {
         ...start, leftOut: doubts.filter(doubt => doubt.startsOut).flatMap(doubt => doubt.scenes),
         stage: 'Zero', actCount: null, spread: 'length', order: flattenScenes(model).map((_, id) => id), scenes: {}, addedSubplots: [],
@@ -117,10 +121,31 @@ function scenesNamingActs(model: ManuscriptModel, highest: number): Array<{ know
     });
 }
 
+/**
+ * Each scene's chapter title. One the author hasn't typed gets the next number
+ * no other title has: two chapters with one title would become one.
+ */
+function chapterTitles(chapters: Array<string | null>): string[] {
+    const named = chapters.filter((chapter): chapter is string => !!chapter);
+    let current = '';
+    let count = 0;
+    let last = 0;
+    return chapters.map(chapter => {
+        let title = chapter ?? ''; // SAFE: a chapter without a title gets its number below
+        if (chapter === null) {
+            last = Math.max(count, last) + 1;
+            while (named.some(name => sameChapterTitle(name.trim(), t('ui.oneDrop.newChapter', { number: last })))) last++;
+            title = t('ui.oneDrop.newChapter', { number: last });
+        }
+        if (title && !sameChapterTitle(title, current)) { count++; current = title; }
+        return title;
+    });
+}
+
 /** The book the import would make now. */
 export function draftBook(model: ManuscriptModel, edits: ImportEdits, propose: Propose): DraftBook {
     const mapped = applyMetadataMappingToModel(model, edits.mapping);
-    const base = propose(mapped, { publishStage: edits.stage });
+    const base = propose(mapped, { publishStage: edits.stage, startingActs: edits.startingActs });
     const words = wordsOf(model);
     const included = edits.order.filter(id => !edits.leftOut.includes(id));
     const naming = scenesNamingActs(mapped, Math.max(MAX_NAMED_ACT, base.actCount, words.length));
@@ -136,6 +161,10 @@ export function draftBook(model: ManuscriptModel, edits: ImportEdits, propose: P
     const isMoved = edits.order.some((id, index) => id !== index);
     const hasActEdits = Object.values(edits.scenes).some(edit => edit.act !== undefined);
     const order = isMoved && !hasActEdits ? [...included].sort((a, b) => fileActs[a] - fileActs[b]) : included;
+    const chapters = chapterTitles(order.map(id => {
+        const chapter = edits.scenes[id]?.chapter;
+        return chapter === undefined ? textOf(base.proposals[id].frontmatter?.Chapter) : chapter;
+    }));
     const scenes: DraftScene[] = [];
     const proposals: SceneProposal[] = [];
     order.forEach((id, index) => {
@@ -148,7 +177,7 @@ export function draftBook(model: ManuscriptModel, edits: ImportEdits, propose: P
             synopsis: edit.synopsis ?? textOf(fields.Synopsis),
             act: Math.min(edit.act ?? fileActs[id], actCount), // SAFE: a scene whose act the author left alone keeps the one it came with
             subplots: edit.subplots ?? namesOf(fields.Subplot),
-            chapter: edit.chapter ?? textOf(fields.Chapter),
+            chapter: chapters[index],
             words: words[id],
         };
         scenes.push(scene);
@@ -176,6 +205,11 @@ export function draftBook(model: ManuscriptModel, edits: ImportEdits, propose: P
 
 export function editScene(edits: ImportEdits, id: number, change: SceneEdit): ImportEdits {
     return { ...edits, scenes: { ...edits.scenes, [id]: { ...edits.scenes[id], ...change } } };
+}
+
+/** Start a chapter here, numbered until the author names it. */
+export function startChapter(edits: ImportEdits, id: number): ImportEdits {
+    return editScene(edits, id, { chapter: null });
 }
 
 /** Put a scene on a subplot, or take it off. A scene on none goes to the main plot. */

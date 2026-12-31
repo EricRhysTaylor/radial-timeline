@@ -366,7 +366,8 @@ export class ManuscriptOptionsModal extends Modal {
 
     /**
      * Back from a folder or single file, the same book has its own choice again.
-     * On a tablet, another book brings its own saved choice. A switch the author turned off stays off.
+     * Another book brings its own saved choice on a tablet, and on the computer when the window opened
+     * on a folder or single file. A switch the author turned off on a tablet stays off.
      */
     private followBookWordCounts(): void {
         const book = this.getSourceBook();
@@ -380,8 +381,9 @@ export class ManuscriptOptionsModal extends Modal {
             this.syncWordCountsToggle();
             return;
         }
+        const openedOnFile = this.wordCountBookId === undefined && !this.publishStart;
         this.wordCountBookId = book.id;
-        if (this.desktop) return;
+        if (this.desktop && !openedOnFile) return;
         const preferences = this.getActiveBookPublishingPreferences();
         const presets = this.getTemplateList();
         const lastUsedId = preferences ? preferences.lastUsedExportProfileId : this.plugin.settings.lastUsedExportProfileId;

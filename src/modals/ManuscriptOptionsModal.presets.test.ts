@@ -157,8 +157,8 @@ it('closing a new book on a tablet starts word counts on, as on the computer, an
     }
 });
 
-describe('the Words switch on a tablet', () => {
-    async function openOnTablet(counts: { a: boolean; b?: boolean }) {
+describe('the Words switch', () => {
+    async function openOnTablet(counts: { a: boolean; b?: boolean }, start: Record<string, unknown> = {}) {
         const { settings, save } = harness();
         const saved = (updateWordCounts: boolean) => normalizeExportProfile({
             id: 'snapshot', name: 'Computer', exportType: 'manuscript', outputFormat: 'markdown', updateWordCounts,
@@ -174,7 +174,7 @@ describe('the Words switch on a tablet', () => {
             { settings, saveSettings: save } as unknown as ConstructorParameters<typeof ManuscriptOptionsModal>[1], vi.fn());
         // Like Obsidian's own switch, setting it reports the value back.
         const toggle = { shown: true, setValue(value: boolean) { this.shown = value; modal['exportWordCounts'] = value; return this; } };
-        Object.assign(modal, { desktop: false, loadScenesForOrder: vi.fn(), updateWordCountsToggle: toggle });
+        Object.assign(modal, { desktop: false, loadScenesForOrder: vi.fn(), updateWordCountsToggle: toggle, ...start });
         const layOut = modal['syncExportUi'];
         Object.assign(modal, { syncExportUi: vi.fn() });
         Object.assign(modal.contentEl, { empty: vi.fn() });
@@ -186,6 +186,15 @@ describe('the Words switch on a tablet', () => {
         };
         return { modal, settings, toggle, openBook, layOut };
     }
+
+    it.each([['the computer', true], ['a tablet', false]])('opens on a saved file and goes back to a book with its own choice, on %s', async (_device, desktop) => {
+        const file = { kind: 'file', path: 'Note.md', paths: ['Note.md'], title: 'Note', author: '' };
+        const { modal, settings, toggle, openBook } = await openOnTablet({ a: false, b: true }, { desktop, source: file });
+        openBook('a');
+        expect([modal['exportWordCounts'], toggle.shown]).toEqual([false, false]);
+        modal.onClose();
+        expect(settings.bookPublishingPreferences?.map(book => book.lastUsedExportProfileSnapshot?.updateWordCounts)).toEqual([false, true]);
+    });
 
     it('stays off when the author turns it off and then picks AI review', async () => {
         const { modal, toggle } = await openOnTablet({ a: true });

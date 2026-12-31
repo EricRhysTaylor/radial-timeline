@@ -52,10 +52,10 @@ async function readEntries(entries: FileSystemEntry[]): Promise<ManuscriptFiles>
     return computerManuscript(files, project);
 }
 
-/** The files a file or folder picker returns. */
+/** The files a file or folder picker returns. It hands over hidden folders too, such as a vault's .trash. */
 export function pickedManuscript(list: FileList): ManuscriptChoice {
     const manuscript = computerManuscript(Array.from(list)
-        .filter(file => !file.name.startsWith('.'))
-        .map(file => ({ path: file.webkitRelativePath || file.name, file })));
+        .map(file => ({ path: file.webkitRelativePath || file.name, file }))
+        .filter(({ path }) => !path.split('/').some(name => name.startsWith('.'))));
     return { name: manuscript.name, load: () => Promise.resolve(manuscript), canReload: false };
 }

@@ -134,7 +134,7 @@ export function parseChapterSourceOption(value: string): ChapterSource {
     return match ? { kind: 'folder', depth: Number(match[1]) } : { kind: 'property' };
 }
 
-function sameChapterTitle(a: string, b: string): boolean {
+export function sameChapterTitle(a: string, b: string): boolean {
     return a.localeCompare(b, undefined, { sensitivity: 'base' }) === 0;
 }
 

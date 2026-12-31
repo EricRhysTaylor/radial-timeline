@@ -456,9 +456,9 @@ export class OnboardingService {
    * subplot is kept), and acts from a mapped Act column, ACT export folders,
    * or an even split by position. Fields the source did not carry stay empty.
    */
-  buildStructureOnlyProposals(model: ManuscriptModel, options: { publishStage?: Stage } = {}): StructureOnlyImport {
+  buildStructureOnlyProposals(model: ManuscriptModel, options: { publishStage?: Stage; startingActs?: number } = {}): StructureOnlyImport {
     const scenes = flattenScenes(model);
-    const starting = getConfiguredActCount(this.plugin.settings, undefined);
+    const starting = options.startingActs ?? getConfiguredActCount(this.plugin.settings, undefined);
     const named = resolveImportActs(scenes, starting);
     const actCount = importedActCount(starting, named.highest, scenes.length);
     const acts = actCount === starting ? named : resolveImportActs(scenes, actCount);

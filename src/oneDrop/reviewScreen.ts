@@ -17,7 +17,7 @@ import { t, tCount } from '../i18n';
 import { STAGE_ORDER, type Stage } from '../utils/constants';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import {
-    addSubplot, editScene, moveScene, restoreActs, setColumnTarget, setIncluded, setSubplotColumn, spreadOver, startNextActAt, subplotColumn, toggleSubplot,
+    addSubplot, editScene, moveScene, restoreActs, setColumnTarget, setIncluded, setSubplotColumn, spreadOver, startChapter, startNextActAt, subplotColumn, toggleSubplot,
     type DraftBook, type DraftScene, type ImportEdits,
 } from './importDraft';
 import type { DoubtfulText, ManuscriptReading } from './readManuscript';
@@ -287,9 +287,8 @@ function renderOpenScene(host: ReviewHost, scene: DraftScene, body: HTMLElement)
     action('down', t('ui.oneDrop.moveDown'), () => moveScene(host.edits, host.book, scene, 1));
     const startsAct = book.scenes[scene.number - 2]?.act !== scene.act;
     if (!startsAct && scene.act < book.actCount) action('act', t('ui.oneDrop.startAct', { act: host.actLabel(scene.act + 1) }), () => startNextActAt(host.edits, host.book, scene));
-    const chapters = book.scenes.filter(other => other.chapter && other.number < scene.number).length;
     action('chapter', scene.chapter ? t('ui.oneDrop.removeChapter') : t('ui.oneDrop.startChapter'),
-        () => editScene(host.edits, scene.id, { chapter: scene.chapter ? '' : t('ui.oneDrop.newChapter', { number: chapters + 1 }) }));
+        () => scene.chapter ? editScene(host.edits, scene.id, { chapter: '' }) : startChapter(host.edits, scene.id));
 }
 
 /** An act's heading. Folded, it has a bar for each scene: as wide as the scene is long, in its first subplot's color. */

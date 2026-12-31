@@ -1,4 +1,4 @@
-You can keep one Radial Timeline vault on two or three computers, kept in step by Obsidian Sync or iCloud. Your scene notes and Radial Timeline's settings travel with the vault. Each computer keeps its own Community connection key.
+You can keep one Radial Timeline vault on two or three computers, kept in step by Obsidian Sync or iCloud. Your scene notes and Radial Timeline's settings travel with the vault. Each computer keeps its own Radial Timeline Community connection key.
 
 Update Radial Timeline on every computer you write on. An older version can write over settings you changed on another computer.
 
@@ -12,7 +12,7 @@ Let the vault finish syncing before you work in it.
 4. With Obsidian Sync, wait until Sync says the vault is up to date. If Sync brings your plugins, let it bring Radial Timeline too, rather than installing it again.
 5. Then open your book and start writing.
 
-Radial Timeline keeps its settings in one file in the vault, `data.json`. It holds your books, export profiles, writing sessions and Community connection. If Radial Timeline starts before that file arrives, it waits for it.
+Radial Timeline keeps its settings in one file in the vault, `data.json`. It holds your books, export profiles, writing sessions and Radial Timeline Community connection. If Radial Timeline starts before that file arrives, it waits for it.
 
 ### If Your Settings Haven't Arrived
 
@@ -49,11 +49,11 @@ These copies include the Heatmap preference. Examples of settings that stay in t
 
 ## Community On Each Computer
 
-Each computer needs its own key to share with Community. The vault's Community settings travel with it, but the key stays on the computer that connected. A vault can have up to 3 computers.
+Each computer needs its own key to share with Radial Timeline Community. The vault's Community settings travel with it, but the key stays on the computer that connected. A vault can have up to 3 computers.
 
 On a new computer, Radial Timeline shows this Notice when it starts:
 
-> This computer isn’t connected to Community. Your vault’s Community settings came with it, but each computer needs its own key.
+> This computer isn’t connected to Radial Timeline Community. Your vault’s Community settings came with it, but each computer needs its own key.
 
 The Community tab's badge reads **Community: Reconnect this computer**. To connect this computer:
 
@@ -64,17 +64,17 @@ The Community tab's badge reads **Community: Reconnect this computer**. To conne
 
 Your other computers stay connected. The new computer appears under **Computers** on the **Plugin** tab once it connects. Each row shows the computer's name, its Radial Timeline version and when it last synced. A computer you haven't named reads like "Mac, added 30 November".
 
-If the vault hasn't sent a book to Community yet, the **Plugin** tab says: "This vault hasn’t synced a book yet. Open it in Obsidian on a connected computer, then add a computer." With 3 computers listed, it says: "This vault has 3 computers, the most it can have. Remove one to add another."
+If the vault hasn't sent a book to Radial Timeline Community yet, the **Plugin** tab says: "This vault hasn’t synced a book yet. Open it in Obsidian on a connected computer, then add a computer." With 3 computers listed, it says: "This vault has 3 computers, the most it can have. Remove one to add another."
 
 ### Removing A Computer
 
-On the **Plugin** tab of My Books, choose **Remove** beside a computer you no longer use. That computer stops sharing, and your other computers carry on. The next time the removed computer reaches Community, it forgets its key. Its badge then reads **Community: Reconnect this computer**, and you can connect it again the same way.
+On the **Plugin** tab of My Books, choose **Remove** beside a computer you no longer use. That computer stops sharing, and your other computers carry on. The next time the removed computer reaches Radial Timeline Community, it forgets its key. Its badge then reads **Community: Reconnect this computer**, and you can connect it again the same way.
 
 **Disconnect**, in Radial Timeline's Connection row, stops sharing on all your computers. Use **Remove** to stop just one. The last computer on the list has no **Remove**: disconnect it instead.
 
 ### An Older Copy From A Computer That's Behind
 
-Say your laptop has been shut for a week. You open it, and Radial Timeline sends your book's timeline before Sync has brought the week's changes. Community holds that older timeline instead of showing it to readers.
+Say your laptop has been shut for a week. You open it, and Radial Timeline sends your book's timeline before Sync has brought the week's changes. Radial Timeline Community holds that older timeline instead of showing it to readers.
 
 The book's card on My Books says "A vault update is waiting for your review." On the book's Share page, the notice **Your vault sent a different timeline** says why:
 

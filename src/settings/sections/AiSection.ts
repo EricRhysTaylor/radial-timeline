@@ -26,7 +26,7 @@ import { validateAiSettings } from '../../ai/settings/validateAiSettings';
 import { renderModelTests } from './modelTestResults';
 import { BUILTIN_MODELS } from '../../ai/registry/builtinModels';
 import { getPickerModelsForProvider, PROVIDER_DISPLAY_LABELS } from '../../ai/registry/releaseChannels';
-import { resolveCitationsEnabled } from '../../ai/caps/computeCaps';
+import { computeCaps, effectiveInputCeiling, resolveCitationsEnabled } from '../../ai/caps/computeCaps';
 import { getModelUiSignals } from '../../ai/caps/engineCapabilities';
 import { getAIClient } from '../../ai/runtime/aiClient';
 import { revokePulsePermission } from '../../sceneAnalysis/pulseRunGuard';
@@ -2178,7 +2178,7 @@ export function renderAiSection(params: {
         // Offline, the server cannot say how much the model holds; without that
         // the cards give no pass count rather than one from a guessed size.
         const safeBudgetTokens = localInfo.contextWindow
-            ? Math.max(0, localInfo.contextWindow - (localInfo.maxOutput ?? 4_000))
+            ? effectiveInputCeiling(localInfo, computeCaps({ provider: 'ollama', model: localInfo, feature: 'InquiryMode' }))
             : undefined;
         try {
             await refreshPayloadForecastCards({

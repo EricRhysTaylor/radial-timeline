@@ -10,7 +10,7 @@ The Author Progress Report (APR) creates a spoiler-safe progress graphic for new
 
 Settings → Social lists your reports. Every vault has the **Default** report, and you can add a **campaign** for any audience that needs its own look, book or schedule. They work the same way and have the same settings.
 
-Choose **Default** or a campaign tab to see its live preview. Use **Delivery & schedule** to choose the book, file format, export quality, posting mode and Community sharing. Use **Style** for colors and text, and **Teaser reveal** to control how much of the timeline readers see.
+Choose **Default** or a campaign tab to see its live preview. Use **Delivery & schedule** to choose the book, file format, export quality, posting mode and Radial Timeline Community sharing. Use **Style** for colors and text, and **Teaser reveal** to control how much of the timeline readers see.
 
 Choose **Open publisher…** to compare the live preview with the last published file. Only the saved file can be dragged into a post. **Social settings…** takes you back to that report.
 
@@ -109,7 +109,7 @@ Each campaign has its own style, book, file format, export quality, posting mode
 
 ### Send A Report To Community
 
-Community sharing is available when this vault is connected and sharing is active at Level 2 or higher in Community settings.
+Radial Timeline Community sharing is available when this vault is connected and sharing is active at Level 2 or higher in Community settings.
 
 For each report:
 
@@ -120,6 +120,6 @@ For each report:
 
 **Publish & send to Community** saves the image and sends it to My Books. If sharing is paused or unavailable, **Publish** saves the file locally. If an upload fails, **Retry send** retries the upload without rewriting the file. **Send now** renders and uploads without writing the local file. A scheduled report does both when it becomes due.
 
-Community uploads always land privately first. Level 2 permits the visual APR but does not share writing-day, streak, minutes, inactivity, or session statistics. Level 3 is the separate opt-in for broader writing activity.
+Radial Timeline Community uploads always land privately first. Level 2 permits the visual APR but does not share writing-day, streak, minutes, inactivity, or session statistics. Level 3 is the separate opt-in for broader writing activity.
 
 Schedules run while the plugin is open. Due reports are checked on plugin startup and hourly while the vault is open. If an update is missed while Obsidian is closed, it runs on the next startup.

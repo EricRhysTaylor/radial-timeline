@@ -1,5 +1,7 @@
 Onboarding imports your draft as scene notes with frontmatter. Review scene boundaries, narrative order, and metadata before creating the imported book. Your source manuscript stays untouched.
 
+A scene note can hold a single scene, a section, or an entire chapter. Organize your manuscript however you write. On **Confirm scenes**, keep a chapter together by leaving it without breaks. Add a break where you want another note to begin. A chapter split into three scenes gives you three notes.
+
 Start from **Import a manuscript** on the Welcome screen or **Radial Timeline: Manuscript import** in the Command Palette. The Welcome flow lets you choose an export directly; you do not need to configure Book Manager first.
 
 ## Import sources
@@ -26,7 +28,7 @@ Choose **AI assisted** explicitly if you want AI splitting or generated summarie
 
 ### Cloud or Local AI for a Single File
 
-With **AI assisted** selected, choose a validated **Local model — no API cost** or your configured cloud provider under **Run AI with**. The review panel shows the model and estimated cost or **Free · local model**.
+With **AI assisted** selected, choose a validated **Local model** or your configured cloud provider under **Run AI with**. The review panel shows the model and estimated cost or **Local model**.
 
 On **Confirm scenes**, use **Suggest scene breaks with AI** beside the chapter list if you want help splitting unmarked chapters. Review or adjust the breaks, then choose **Read scenes with AI** to draft scene notes. You can skip suggestions and read the scenes as shown.
 

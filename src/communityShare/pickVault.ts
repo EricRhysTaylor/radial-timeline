@@ -227,12 +227,16 @@ export async function connectWithCode(
     const named = connectedVaultConnectionId(normalizeCommunityShareSettings(plugin.settings.communityShare));
     const decision = decideVault(look, named);
     let join: string | undefined;
+    // With no vault listed there is nothing to ask, and nothing says this is the vault its settings name: it may be
+    // a copy of that vault's folder.
+    let newVault = decision.kind === 'new';
     if (decision.kind === 'join') {
         join = decision.connectionId;
     } else if (decision.kind === 'ask') {
         const picked = await ask(look);
         if (picked === null) return null;
-        join = picked.kind === 'join' ? picked.connectionId : undefined;
+        if (picked.kind === 'join') join = picked.connectionId;
+        else newVault = true;
     }
-    return confirmCommunityShareActivation(plugin, activationToken, join ? { joinConnectionId: join } : {});
+    return confirmCommunityShareActivation(plugin, activationToken, join ? { joinConnectionId: join } : newVault ? { newVault } : {});
 }

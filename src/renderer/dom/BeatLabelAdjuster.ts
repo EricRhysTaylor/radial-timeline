@@ -5,6 +5,7 @@
  */
 
 import { wheelScale } from '../utils/wheelPixels';
+import { windowZoom } from '../../utils/readability';
 import { formatNumber } from '../../utils/svg';
 import { BEAT_LABEL_BREATHING_ROOM_PX } from '../layout/LayoutConstants';
 
@@ -50,6 +51,11 @@ export function beatLabels(labels: { angle: number; length: number; radius: numb
         free = end;
         return true;
     });
+}
+
+/** How much larger than normal the renderer drew the wheel's labels. */
+function enlargedBy(svg: SVGSVGElement): number {
+    return parseFloat(svg.style.getPropertyValue('--ert-label-scale')) || 1;
 }
 
 const fitNames = new WeakMap<SVGSVGElement, (scale: number) => void>();
@@ -180,6 +186,17 @@ export function adjustBeatLabelsAfterRender(container: HTMLElement, attempt: num
     const TEXT_START_OFFSET = 2;
     const EXTRA_BREATHING_ROOM = BEAT_LABEL_BREATHING_ROOM_PX;
 
+    interface Placement {
+        data: LabelData;
+        size: number;
+        startAngle: number;
+        /** Set when the name was pushed along, so a dash marks the shift. */
+        dashAngle?: number;
+        pathAngleSpan: number;
+        textAngleSpan: number;
+        end: number;
+    }
+
     interface LabelData {
         element: SVGTextElement;
         textPath: SVGTextPathElement;
@@ -191,6 +208,7 @@ export function adjustBeatLabelsAfterRender(container: HTMLElement, attempt: num
     }
 
     const svgRoot = container.querySelector<SVGSVGElement>('svg.radial-timeline-svg');
+    const gossamer = svgRoot?.dataset?.mode === 'gossamer';
     const isHidden = !svgRoot || svgRoot.getBoundingClientRect().width === 0 || container.ownerDocument.visibilityState === 'hidden';
     const MAX_ATTEMPTS = 10;
     const signature = getLabelSignature(container);
@@ -221,6 +239,8 @@ export function adjustBeatLabelsAfterRender(container: HTMLElement, attempt: num
         const geometry = pathElement ? readLabelGeometry(pathElement) : null;
         if (!pathElement || !geometry) return;
         pathElement.setAttribute('d', arcPath(geometry.radius, geometry.originalStartAngle, MEASURE_ARC_SPAN));
+        // An earlier fit can have drawn the name smaller than the renderer asked for.
+        (label as SVGTextElement).style.removeProperty('font-size');
     });
 
     const labelData: LabelData[] = [];
@@ -273,85 +293,96 @@ export function adjustBeatLabelsAfterRender(container: HTMLElement, attempt: num
     const ringOrder = cascadeOrder(labelData);
     const [seamLabel] = ringOrder;
 
-    let lastEnd = Number.NEGATIVE_INFINITY;
-    const adjustments: Array<{ data: LabelData; newStartAngle: number; needsDash: boolean; dashAngle?: number; pathAngleSpan: number }> = [];
+    /** Unwrapped from the seam, so angles only grow along the cascade. */
+    const originAngle = (data: LabelData) =>
+        seamLabel.originalStartAngle + ringAngle(data.originalStartAngle - seamLabel.originalStartAngle);
 
-    ringOrder.forEach((data) => {
-        const pathWidth = TEXT_START_OFFSET + data.textLength + EXTRA_BREATHING_ROOM;
-        const pathAngleSpan = pathWidth / Math.max(1, data.radius);
+    /** Lay the names out at a share of the size they were measured at. */
+    const place = (size: number): Placement[] => {
+        let lastEnd = Number.NEGATIVE_INFINITY;
+        return ringOrder.map((data) => {
+            const textLength = data.textLength * size;
+            const radius = Math.max(1, data.radius);
+            const pathAngleSpan = (TEXT_START_OFFSET + textLength + EXTRA_BREATHING_ROOM) / radius;
+            const textAngleSpan = (TEXT_START_OFFSET + textLength) / radius;
+            let startAngle = originAngle(data);
+            let dashAngle: number | undefined;
+            if (startAngle < lastEnd) {
+                startAngle = lastEnd + EXTRA_BREATHING_ROOM / radius;
+                dashAngle = startAngle - SPACE_BEFORE_DASH / radius;
+            }
 
-        const textOnlyWidth = TEXT_START_OFFSET + data.textLength;
-        const textAngleSpan = textOnlyWidth / Math.max(1, data.radius);
+            lastEnd = startAngle + textAngleSpan + SPACE_AFTER_DASH / radius;
+            return { data, size, startAngle, dashAngle, pathAngleSpan, textAngleSpan, end: lastEnd };
+        });
+    };
 
-        // Unwrapped from the seam, so angles only grow along the cascade.
-        let startAngle = seamLabel.originalStartAngle + ringAngle(data.originalStartAngle - seamLabel.originalStartAngle);
-        let needsDash = false;
-        let dashAngle: number | undefined;
+    const draw = (placements: Placement[]) => placements.forEach(({ data, size, startAngle, dashAngle, pathAngleSpan }) => {
+        const { element, pathElement, pathId, radius } = data;
+        pathElement.setAttribute('d', arcPath(radius, startAngle, pathAngleSpan));
+        const fontSize = String(Number(element.getAttribute('font-size')) * size);
+        element.style.setProperty('font-size', fontSize + 'px');
 
-        if (startAngle < lastEnd) {
-            const shift = lastEnd - startAngle;
-            startAngle += shift + (EXTRA_BREATHING_ROOM / Math.max(1, data.radius));
-            needsDash = true;
-            dashAngle = startAngle - (SPACE_BEFORE_DASH / Math.max(1, data.radius));
+        let separator = container.querySelector<SVGTextElement>(`#plot-separator-${pathId}`);
+        if (dashAngle === undefined) {
+            separator?.remove();
+            return;
         }
-
-        lastEnd = startAngle + textAngleSpan + (SPACE_AFTER_DASH / Math.max(1, data.radius));
-        adjustments.push({ data, newStartAngle: startAngle, needsDash, dashAngle, pathAngleSpan });
+        const dashRadius = radius + 1;
+        const x = dashRadius * Math.cos(dashAngle);
+        const y = dashRadius * Math.sin(dashAngle);
+        const deg = (dashAngle + Math.PI / 2) * 180 / Math.PI;
+        if (!separator) {
+            separator = container.ownerDocument.win.createSvg('text');
+            separator.setAttribute('id', `plot-separator-${pathId}`);
+            separator.setAttribute('class', 'rt-storybeat-title rt-plot-dash-separator');
+            separator.setAttribute('text-anchor', 'middle');
+            separator.setAttribute('dy', '-3');
+            separator.textContent = '—';
+            pathElement.parentElement?.appendChild(separator);
+        }
+        separator.setAttribute('font-size', fontSize);
+        separator.setAttribute('transform', `translate(${formatNumber(x)}, ${formatNumber(y)}) rotate(${formatNumber(deg)})`);
     });
 
-    if (svgRoot?.dataset?.mode === 'gossamer' && seamLabel) {
-        // A cascade longer than one turn drifts away from the actual beats.
-        // Re-anchor the names and omit collisions instead of wrapping twice.
-        const overflow = lastEnd > seamLabel.originalStartAngle + TWO_PI;
-        const labels = adjustments.map(item => {
-            const { data } = item;
-            if (overflow) {
-                item.newStartAngle = seamLabel.originalStartAngle + ringAngle(data.originalStartAngle - seamLabel.originalStartAngle);
-                item.needsDash = false;
+    const pastOneTurn = (placements: Placement[]) =>
+        placements[placements.length - 1].end > seamLabel.originalStartAngle + TWO_PI;
+
+    if (gossamer && seamLabel) {
+        const layouts = [1, 1 / enlargedBy(svgRoot)].map(size => {
+            let placements = place(size);
+            // A cascade longer than one turn drifts away from the actual beats.
+            // Re-anchor the names and omit collisions instead of wrapping twice.
+            if (pastOneTurn(placements)) {
+                placements = placements.map(item => ({ ...item, startAngle: originAngle(item.data), dashAngle: undefined }));
             }
-            return { angle: item.newStartAngle, radius: data.radius,
-                length: (TEXT_START_OFFSET + data.textLength) / data.radius };
+            return { placements, labels: placements.map(({ data, startAngle, textAngleSpan }) =>
+                ({ angle: startAngle, radius: data.radius, length: textAngleSpan })) };
         });
-        const fit = (scale: number) => {
-            const visible = beatLabels(labels, scale);
-            adjustments.forEach(({ data }, i) => {
+        const [large, normal] = layouts;
+        let drawn: typeof large | undefined;
+        const fit = (cssScale: number) => {
+            // The gap between names is judged by the screen, so zooming in hides none.
+            const scale = cssScale * windowZoom(svgRoot.ownerDocument.win);
+            // Larger names must not cost a name that shows at the normal size.
+            const [largeShown, normalShown] = layouts.map(({ labels }) => beatLabels(labels, scale));
+            const dropsOne = normalShown.some((shown, i) => shown && !largeShown[i]);
+            const layout = dropsOne ? normal : large;
+            const visible = dropsOne ? normalShown : largeShown;
+            layout.placements.forEach(({ data }, i) => {
                 data.element.closest('.rt-scene-group')?.classList.toggle('ert-beat-crowded', !visible[i]);
             });
+            if (drawn === layout) return;
+            draw(layout.placements);
+            drawn = layout;
         };
         fitNames.set(svgRoot, fit);
         fit(wheelScale(svgRoot));
+    } else if (svgRoot && seamLabel) {
+        // Larger names must not run past a full turn and cover the first ones.
+        const large = place(1);
+        draw(pastOneTurn(large) ? place(1 / enlargedBy(svgRoot)) : large);
     }
-
-    adjustments.forEach(({ data, newStartAngle, needsDash, dashAngle, pathAngleSpan }) => {
-        const pathElement = data.pathElement;
-        const radius = data.radius;
-        pathElement.setAttribute('d', arcPath(radius, newStartAngle, pathAngleSpan));
-
-        if (needsDash && typeof dashAngle === 'number') {
-            const dashRadius = radius + 1;
-            const dashAngleMid = dashAngle;
-            const x = dashRadius * Math.cos(dashAngleMid);
-            const y = dashRadius * Math.sin(dashAngleMid);
-            const deg = (dashAngleMid + Math.PI / 2) * 180 / Math.PI;
-
-            let separator = container.querySelector(`#plot-separator-${data.pathId}`) as SVGTextElement;
-            if (!separator) {
-                separator = container.ownerDocument.win.createSvg('text');
-                separator.setAttribute('id', `plot-separator-${data.pathId}`);
-                separator.setAttribute('class', 'rt-storybeat-title rt-plot-dash-separator');
-                separator.setAttribute('text-anchor', 'middle');
-                separator.setAttribute('dy', '-3');
-                const fontSize = data.element.getAttribute('font-size');
-                if (fontSize) separator.setAttribute('font-size', fontSize);
-                separator.textContent = '—';
-                data.pathElement.parentElement?.appendChild(separator);
-            }
-            separator.setAttribute('transform', `translate(${formatNumber(x)}, ${formatNumber(y)}) rotate(${formatNumber(deg)})`);
-        } else {
-            const separator = container.querySelector(`#plot-separator-${data.pathId}`);
-            separator?.remove();
-        }
-    });
 
     bringChapterMarkersToFront(container);
     state.success = true;

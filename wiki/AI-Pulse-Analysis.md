@@ -21,7 +21,7 @@ Choose **7 days** or **30 days** for daily spending and request counts. Use the 
 
 The arrow next to a run opens its latest summary log when the feature wrote one. **Open AI log** opens the newest summary across all features. History keeps 366 days of run details on this device, including the model, time, outcome, estimated cost and summary path. Clearing local storage clears history. Existing logs stay in the vault. History starts when you install this update and carries over any saved total for today.
 
-The estimate uses the token counts your provider reports. Calls without a known cost appear separately. The estimate excludes Gemini cache storage and assumes a local endpoint is free, even if you point it at a paid host. Check your provider’s bill for the final amount.
+The estimate uses the token counts your provider reports. Calls without a known cost appear separately. The estimate excludes Gemini cache storage and any fees for a hosted local endpoint. Check your provider’s bill for the final amount.
 
 If a run stops because the provider rejects a key, follow the link to AI settings and check the saved key before trying again. A series of failed calls can also stop a batch early. Read the reason in the panel before starting another run.
 

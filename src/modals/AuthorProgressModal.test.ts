@@ -216,7 +216,7 @@ describe('AuthorProgressModal publisher workflow', () => {
         const content = modal.contentEl as unknown as FakeElement;
         expect(content.find('ert-apr-modalReports')).toHaveLength(1);
         expect(content.buttonNamed('Publish & send to Community')).toBeDefined();
-        expect(content.content).toContain('Publishes local PNG file and sends to Community (My Books).');
+        expect(content.content).toContain('Publishes local PNG file and sends to Radial Timeline Community (My Books).');
 
         vi.mocked(uploadAprToCommunity).mockRejectedValueOnce(new Error('Network offline'));
 
@@ -224,7 +224,7 @@ describe('AuthorProgressModal publisher workflow', () => {
 
         expect(refreshTimelineIfNeeded).toHaveBeenCalledWith(null);
         expect(onPublished).toHaveBeenCalledOnce();
-        expect(content.content).toContain('Local PNG saved, but Community upload failed: Network offline');
+        expect(content.content).toContain('Local PNG saved, but Radial Timeline Community upload failed: Network offline');
         expect(content.buttonNamed('Retry send')).toBeDefined();
 
         // Clicking Social settings… returns to the exact selected report.
@@ -311,7 +311,7 @@ describe('AuthorProgressModal publisher workflow', () => {
         expect(content.content).not.toContain('saved and sent');
         await content.buttonNamed('Retry send').click();
         expect(uploadAprToCommunity).toHaveBeenCalledTimes(2);
-        expect(content.content).toContain('Local PNG saved and sent to Community');
+        expect(content.content).toContain('Local PNG saved and sent to Radial Timeline Community');
         expect(AuthorProgressRenderService.prototype.saveAprOutput).toHaveBeenCalledOnce();
     });
 

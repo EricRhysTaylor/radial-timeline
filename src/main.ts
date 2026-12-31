@@ -121,6 +121,7 @@ import type { GossamerCacheEntry } from './gossamer/cacheWindow';
 import { detectBetaFeatures } from './settings/featureGate';
 import { judgeAbsentSettings, type SettingsHold } from './settings/missingSettingsGuard';
 import { warnIfCommunityNotConnectedHere } from './communityShare/connectionHere';
+import { claimVaultFolder } from './communityShare/vaultFolders';
 import { executeCommandById } from './utils/obsidianInternals';
 import { noticeFragment } from './utils/noticeFragment';
 import { changesAuthorSettings, isSameAsLastPersisted, persistedJson, replaceSettingsInPlace, sceneTimeSettingsKey, withViewStateOf } from './settings/externalSettingsChange';
@@ -742,6 +743,7 @@ export default class RadialTimelinePlugin extends Plugin {
         ensureButtonComponentCompatibility();
         this.settingsService = new SettingsService(this);
         await this.loadSettings();
+        claimVaultFolder(this);
         readStampsFrom(() => this.settings);
         this.registerInterval(window.setInterval(() => void this.lookAtSettingsFile(), RadialTimelinePlugin.SETTINGS_FILE_LOOK_MS));
         // Every AI request (cloud, key check, local server, model data)

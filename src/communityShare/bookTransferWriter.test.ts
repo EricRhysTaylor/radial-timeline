@@ -444,7 +444,7 @@ describe('a folder deleted while the run was stopped, and one of the author\'s o
         const outcome = await runBookTransfer(w.deps, start({ notes: undefined }));
         expect(outcome).toEqual({
             kind: 'stopped',
-            message: `Community now edits this book from this vault. Put its scene notes back in ${FOLDER}, then choose Continue. To edit the book on Community instead, choose Disconnect this book from the vault under Recovery on its Share page.`,
+            message: `Radial Timeline Community now edits this book from this vault. Put its scene notes back in ${FOLDER}, then choose Continue. To edit the book on the website instead, choose Disconnect this book from the vault under Recovery on its Share page.`,
         });
         expect(w.records.get(TRANSFER_ID)).toMatchObject({ phase: 'written', bookId });
         expect(w.registered).toEqual([]);
@@ -461,8 +461,8 @@ describe('a folder deleted while the run was stopped, and one of the author\'s o
     });
 
     it.each<[string, () => Promise<BookTransferState>, string]>([
-        ['not answered', async () => { throw new Error('offline'); }, 'Community has not confirmed yet. Choose Continue to ask again.'],
-        ['done for a book it does not name', async () => ({ state: 'done', expiresAt: 'x' }), 'The Community website sent an unexpected answer for this book. Try again.'],
+        ['not answered', async () => { throw new Error('offline'); }, 'Radial Timeline Community has not confirmed yet. Choose Continue to ask again.'],
+        ['done for a book it does not name', async () => ({ state: 'done', expiresAt: 'x' }), 'The Radial Timeline Community website sent an unexpected answer for this book. Try again.'],
     ])('Community %s: the record stays as it was', async (_case, state, message) => {
         const w = world();
         const bookId = await writtenAndAnswerLost(w);
@@ -528,7 +528,7 @@ describe('a folder Book Manager cannot take as a book yet', () => {
         const register = w.deps.register;
         w.deps.register = async () => { throw new Error('Settings could not be saved.'); };
         expect(await runBookTransfer(w.deps, start()))
-            .toEqual({ kind: 'stopped', message: 'The notes are written and Community has the book. Choose Continue to add it to Book Manager.' });
+            .toEqual({ kind: 'stopped', message: 'The notes are written and Radial Timeline Community has the book. Choose Continue to add it to Book Manager.' });
         expect(w.records.get(TRANSFER_ID)?.phase).toBe('written');
         w.deps.register = register;
         let bookId = '';
@@ -665,7 +665,7 @@ describe('telling Community', () => {
         const w = world();
         w.server.done = async () => { throw new Error('net::ERR_TIMED_OUT'); };
         const first = await runBookTransfer(w.deps, start());
-        expect(first).toEqual({ kind: 'stopped', message: 'Community has not confirmed yet. Choose Continue to ask again.' });
+        expect(first).toEqual({ kind: 'stopped', message: 'Radial Timeline Community has not confirmed yet. Choose Continue to ask again.' });
         expect(w.records.get(TRANSFER_ID)?.phase).toBe('written');
         expect(w.registered).toEqual([]);
 
@@ -682,7 +682,7 @@ describe('telling Community', () => {
         const w = world();
         w.server.done = async () => { throw new Error('offline'); };
         w.server.state = async () => { throw new Error('offline'); };
-        expect(await runBookTransfer(w.deps, start())).toEqual({ kind: 'stopped', message: 'Community has not confirmed yet. Choose Continue to ask again.' });
+        expect(await runBookTransfer(w.deps, start())).toEqual({ kind: 'stopped', message: 'Radial Timeline Community has not confirmed yet. Choose Continue to ask again.' });
         expect(w.records.get(TRANSFER_ID)?.phase).toBe('written');
     });
 

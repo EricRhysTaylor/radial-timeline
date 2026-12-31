@@ -5,9 +5,9 @@ You can open your Radial Timeline vault on an iPad. Read your timeline, move sce
 - See your book in all four modes: Progress, Narrative, Chronologue and Gossamer.
 - Read and mark up your scenes in Writing Studio.
 - Use Timetable and Canvas.
-- Add a Story Vault, or import a Word document or Scrivener export.
+- Add a Story Vault, or [import a manuscript](Onboard-Existing-Manuscript).
 - Share your progress on Radial Timeline Community.
-- Export your manuscript to Markdown.
+- Export your manuscript to Markdown. This also fills in **Words** in each exported scene. To skip it for one export, turn off **Update Words in scene YAML** in the export window. If it is off for the book on your computer, it starts off here too.
 - Send your Writing Studio notes to an editor as a Word file. See [Notes as Word comments](Writing-Studio#notes-as-word-comments).
 
 ## What Needs A Computer
@@ -29,7 +29,7 @@ You can open your Radial Timeline vault on an iPad. Read your timeline, move sce
 2. With Obsidian Sync, turn on your community plugins in its settings, on both the computer and the iPad.
 3. Update Radial Timeline on every device you use.
 
-To import a Word document or Scrivener export on the iPad, turn on **Sync all other types** in Obsidian Sync's settings, on both devices.
+To import a Word file or Scrivener export that is in your vault, turn on **Sync all other types** in Obsidian Sync's settings, on both devices.
 
 Then open your vault on the iPad. See [Writing on several computers](Writing-On-Several-Computers) for how settings travel between devices.
 

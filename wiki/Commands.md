@@ -21,27 +21,28 @@ To browse alphabetically, leave the search box empty and scroll to **Radial Time
 10. **[Export to PDF, Word, Markdown](Manuscript-Export)** ← standalone guide
 11. **[Gossamer analysis](#gossamer-analysis)**
 12. **[Gossamer score manager](#gossamer-score-manager)**
-13. **[Inquiry ask all questions](#inquiry-ask-all-questions)**
-14. **Inquiry open**: opens the [Inquiry View](Inquiry).
-15. **[Manuscript import](#onboard-manuscript)**
-16. **[Marker add](Manuscript-Markers)**: adds a marker to the scene you're editing.
-17. **[Markers open](Manuscript-Markers)**: opens the Markers sidebar.
-18. **[Note create](#create-note)**
-19. **[Planetary time calculator](#planetary-time-calculator)**
-20. **[Runtime estimator](#runtime-estimator)**
-21. **[Scene promote note](#scene-promote-note)**
-22. **[Scene pulse analysis (manuscript order)](#scene-pulse-analysis-manuscript-order)**
-23. **[Scene pulse analysis (subplot order)](#scene-pulse-analysis-subplot-order)**
-24. **[Scene time assignment](Scene-Time)** ← standalone guide
-25. **[Subplot manager](#manage-subplots)**
-26. **[Summary scene refresh](#summary-refresh)**
-27. **Timeline open**: opens the [Radial Timeline View](Radial-Timeline-View).
-28. **[Timeline search](#search-timeline)**
-29. **[Timetable open](#timetable-open)**
-30. **[Timetable reset columns to recommended](#timetable-reset-columns-to-recommended)**
-31. **[Timetable restore a Radial Timetable view](#timetable-restore-a-radial-timetable-view)**
-32. **[Welcome screen](#welcome-screen)**
-33. **[Writing Studio open](Writing-Studio)** ← standalone guide
+13. **[Import a manuscript](#import-a-manuscript)**
+14. **[Inquiry ask all questions](#inquiry-ask-all-questions)**
+15. **Inquiry open**: opens the [Inquiry View](Inquiry).
+16. **[Manuscript import](#onboard-manuscript)**
+17. **[Marker add](Manuscript-Markers)**: adds a marker to the scene you're editing.
+18. **[Markers open](Manuscript-Markers)**: opens the Markers sidebar.
+19. **[Note create](#create-note)**
+20. **[Planetary time calculator](#planetary-time-calculator)**
+21. **[Runtime estimator](#runtime-estimator)**
+22. **[Scene promote note](#scene-promote-note)**
+23. **[Scene pulse analysis (manuscript order)](#scene-pulse-analysis-manuscript-order)**
+24. **[Scene pulse analysis (subplot order)](#scene-pulse-analysis-subplot-order)**
+25. **[Scene time assignment](Scene-Time)** ← standalone guide
+26. **[Subplot manager](#manage-subplots)**
+27. **[Summary scene refresh](#summary-refresh)**
+28. **Timeline open**: opens the [Radial Timeline View](Radial-Timeline-View).
+29. **[Timeline search](#search-timeline)**
+30. **[Timetable open](#timetable-open)**
+31. **[Timetable reset columns to recommended](#timetable-reset-columns-to-recommended)**
+32. **[Timetable restore a Radial Timetable view](#timetable-restore-a-radial-timetable-view)**
+33. **[Welcome screen](#welcome-screen)**
+34. **[Writing Studio open](Writing-Studio)** ← standalone guide
 
 ## Conditional Visibility
 
@@ -74,12 +75,20 @@ Related: [Scene Properties (Core + Advanced)](YAML-Frontmatter).
 
 ---
 
+## Import a manuscript
+
+Opens the drop screen. Drop in a Scrivener export, a Word file, or a folder of scenes, and see your book on the timeline before anything is made. Set its title, acts and subplots, then click **Import**.
+
+See [Import a manuscript](Onboard-Existing-Manuscript).
+
+---
+
 <a name="onboard-manuscript"></a>
 ## Manuscript import
 
-Opens the guided flow for importing a Scrivener export, a Word document, or one large text file. **Structure only — no AI** is the default; AI assistance is an explicit choice.
+Opens the older import window. Use it to change where scenes split, get help from AI, review the cast, or make character and place notes. To bring in a book without those, use [Import a manuscript](#import-a-manuscript). **Structure only — no AI** is the default; AI assistance is an explicit choice.
 
-Choose the source, check export readiness and narrative order, confirm scene boundaries and metadata mappings, then review before applying. The Welcome flow accepts a source folder without prior Book Manager setup. Imports create a separate book folder and preserve the original source.
+Choose the source, check export readiness and narrative order, confirm scene boundaries and metadata mappings, then review before applying. Imports create a separate book folder and preserve the original source.
 
 See [Import a manuscript](Onboard-Existing-Manuscript) for Scrivener export instructions and one-time metadata mapping.
 

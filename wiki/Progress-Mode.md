@@ -7,7 +7,7 @@ Progress Mode gives each subplot a ring and colors scenes by writing status and 
 ## Key Features
 
 *   **Thread Separation**: Every subplot renders in its own ring, with the main plot emphasized and other threads muted, so each arc is easy to follow.
-*   **Act Structure**: Like Narrative Mode, scenes are distributed across your configured act count (default 3). Each act spans an equal segment of the 360° circle.
+*   **Act Structure**: Like Narrative Mode, scenes are distributed across the book's acts (default 3). Set the number for each book in **Settings → Core → Acts → Act count**. Each act spans an equal segment of the 360° circle.
 
 <a name="status-and-progress-stage"></a>
 ## Status & Progress Stage

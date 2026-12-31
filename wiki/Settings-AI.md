@@ -205,7 +205,7 @@ Pulse sends three scenes together and requires structured JSON results. Choose a
 
 ### Onboarding And Local Model Hardware
 
-[Import a manuscript](Onboard-Existing-Manuscript) defaults to **Structure only — no AI**, which needs no model or special AI hardware. Choose **AI assisted** explicitly to use an available local or configured cloud engine.
+[Import a manuscript](Onboard-Existing-Manuscript) reads your book without AI. The older [Manuscript import](Onboard-Existing-Manuscript#manuscript-import) window can use AI, and starts on **Structure only — no AI**, which needs no model or special AI hardware. Choose **AI assisted** explicitly to use an available local or configured cloud engine.
 
 The verified hardware setup is a **Mac Studio M4 Max with 64GB unified memory** running **Qwen3-Next-80B-A3B-Instruct (4-bit)**. Earlier testing also used **Qwen3-30B-A3B-2507 (4-bit)**, with weaker results. Treat these as tested setups and validate your chosen model before importing a manuscript. For models that fit your own computer, see [Recommended models](#recommended-models).
 

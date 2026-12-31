@@ -88,26 +88,8 @@ function recordOf(settings: SetsSettings): SavedColorSetsRecord {
         : { schemaVersion: SAVED_COLOR_SETS_SCHEMA_VERSION, stages: [], rings: [] };
 }
 
-/**
- * Every set under a name of its own. Two computers can each save a set called "My colors"; one then reads "My colors 2".
- * The id decides which, so both computers say the same.
- */
-function withOwnNames(sets: readonly ColorSet[]): ColorSet[] {
-    const key = (name: string): string => name.trim().toLowerCase();
-    const taken = new Set(sets.map(set => key(set.name)));
-    const seen = new Set<string>();
-    const names = new Map<string, string>();
-    for (const { id, name } of [...sets].sort((a, b) => a.id < b.id ? -1 : 1)) {
-        let own = name;
-        for (let n = 2; seen.has(key(own)) || (own !== name && taken.has(key(own))); n++) own = `${name} ${n}`;
-        seen.add(key(own));
-        names.set(id, own);
-    }
-    return sets.map(set => ({ ...set, name: names.get(set.id) ?? set.name }));
-}
-
 /** The author's own sets, in the order they were saved. */
-export const savedColorSets = (settings: SetsSettings, kind: ColorSetKind): readonly ColorSet[] => withOwnNames(recordOf(settings)[kind]);
+export const savedColorSets = (settings: SetsSettings, kind: ColorSetKind): readonly ColorSet[] => recordOf(settings)[kind];
 
 /**
  * The persisted record, checked on load: the colors are written into SVG markup. A newer version's record stays as
@@ -155,12 +137,10 @@ function writeSets(settings: SetsSettings, kind: ColorSetKind, sets: ColorSet[])
     settings.savedColorSets = { ...recordOf(settings), [kind]: sets };
 }
 
-/** Keep these colors as a set. A set that already has the name takes the new colors. The caller saves settings. */
+/** Keep these colors as a new set. The caller sees that the name is free, and saves settings. */
 export function saveColorSet(settings: SetsSettings, kind: ColorSetKind, name: string, colors: readonly string[]): ColorSet {
-    const sets = savedColorSets(settings, kind);
-    const existing = colorSetNamed(settings, kind, name);
-    const set: ColorSet = { id: existing?.id ?? crypto.randomUUID(), name: name.trim(), colors: [...colors] };
-    writeSets(settings, kind, existing ? sets.map(saved => saved.id === existing.id ? set : saved) : [...sets, set]);
+    const set: ColorSet = { id: crypto.randomUUID(), name: name.trim(), colors: [...colors] };
+    writeSets(settings, kind, [...savedColorSets(settings, kind), set]);
     return set;
 }
 

@@ -2,7 +2,6 @@ import { Notice, Setting as Settings, type DropdownComponent, type ExtraButtonCo
 import { t } from '../../i18n';
 import type RadialTimelinePlugin from '../../main';
 import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
-import type { ColorSet } from '../../types/settings';
 import { NamePromptModal } from '../../ui/NamePromptModal';
 import {
     COLOR_THEMES, COLOR_THEME_IDS, colorSetNamed, colorSetsWritable, freeColorSetName, removeColorSet, renameColorSet,
@@ -45,12 +44,12 @@ export function renderColorThemeRow(
     const buttons: Partial<Record<'save' | 'rename' | 'remove', ExtraButtonComponent>> = {};
     let picked: string | undefined;
     const worn = () => wornColors(plugin.settings, kind, read(), picked);
-    /** Another computer's settings can arrive while a question is open. A yes counts only for the set it was asked about. */
-    const unchanged = (was: ColorSet, is: ColorSet | undefined): boolean => {
-        if (is && is.id === was.id && is.name === was.name && sameColors(is.colors, was.colors)) return true;
-        new Notice(t('ui.colorThemes.changedNotice'));
-        update();
-        return false;
+    /** Whether a set other than `own` has the name, with a notice that says so. */
+    const nameTaken = (name: string, own?: string): boolean => {
+        const taken = colorSetNamed(plugin.settings, kind, name);
+        if (!taken || taken.id === own) return false;
+        new Notice(t('ui.colorThemes.nameTaken', { name: taken.name }));
+        return true;
     };
 
     const update = (): void => {
@@ -94,16 +93,7 @@ export function renderColorThemeRow(
             actionLabel: t('ui.colorThemes.saveAction'),
             emptyNotice: t('ui.colorThemes.emptyName'),
             onSubmit: async (name) => {
-                const existing = colorSetNamed(plugin.settings, kind, name);
-                if (existing) {
-                    const confirmed = await confirmWithErtModal(plugin.app, {
-                        title: t('ui.colorThemes.replaceTitle', { name: existing.name }),
-                        message: t('ui.colorThemes.replaceMessage'),
-                        confirmText: t('ui.colorThemes.replaceAction'),
-                        cancelText: t('common.cancel'),
-                    });
-                    if (!confirmed || !unchanged(existing, colorSetNamed(plugin.settings, kind, name))) return false;
-                }
+                if (nameTaken(name)) return false;
                 picked = saveColorSet(plugin.settings, kind, name, colors).id;
                 await plugin.saveSettings();
                 update();
@@ -121,11 +111,7 @@ export function renderColorThemeRow(
             actionLabel: t('ui.colorThemes.renameAction'),
             emptyNotice: t('ui.colorThemes.emptyName'),
             onSubmit: async (name) => {
-                const taken = colorSetNamed(plugin.settings, kind, name);
-                if (taken && taken.id !== id) {
-                    new Notice(t('ui.colorThemes.nameTaken', { name: taken.name }));
-                    return false;
-                }
+                if (nameTaken(name, id)) return false;
                 renameColorSet(plugin.settings, kind, id, name);
                 await plugin.saveSettings();
                 update();
@@ -144,8 +130,12 @@ export function renderColorThemeRow(
             cancelText: t('common.cancel'),
         });
         if (!confirmed) return;
+        // Another computer's settings can arrive while the question is open. A yes counts only for the set it was asked about.
         const still = worn();
-        if (!unchanged(now.set, still && 'set' in still ? still.set : undefined)) return;
+        if (!still || !('set' in still) || still.set.id !== id || still.set.name !== name || !sameColors(still.set.colors, now.set.colors)) {
+            new Notice(t('ui.colorThemes.changedNotice'));
+            return update();
+        }
         removeColorSet(plugin.settings, kind, id);
         await apply(COLOR_THEMES.standard[kind]);
         update();

@@ -174,7 +174,7 @@ describe('the Theme menus', () => {
         expect(savedColorSets(settings, 'rings')).toHaveLength(1);
     });
 
-    it('saves colors under a name, and asks before it replaces a set', async () => {
+    it('saves colors under a name, and turns down a name that a set already has', async () => {
         const { settings, stages } = open();
         await stages.type(0, '#010203');
         await stages.press('save');
@@ -182,12 +182,11 @@ describe('the Theme menus', () => {
         expect(stages.shown()).toBe('★ Noir');
         await stages.type(0, '#040506');
         await stages.press('save');
-        vi.mocked(confirmWithErtModal).mockResolvedValueOnce(false);
         expect(await prompts[1].onSubmit('noir')).toBe(false);
-        expect(savedColorSets(settings, 'stages')[0].colors[0]).toBe('#010203');
-        vi.mocked(confirmWithErtModal).mockResolvedValueOnce(true);
-        await prompts[1].onSubmit('noir');
-        expect(savedColorSets(settings, 'stages').map(set => [set.name, set.colors[0]])).toEqual([['noir', '#040506']]);
+        expect(savedColorSets(settings, 'stages').map(set => [set.name, set.colors[0]])).toEqual([['Noir', '#010203']]);
+        await prompts[1].onSubmit('Dusk');
+        expect(savedColorSets(settings, 'stages').map(set => [set.name, set.colors[0]])).toEqual([['Noir', '#010203'], ['Dusk', '#040506']]);
+        expect(stages.shown()).toBe('★ Dusk');
     });
 
     it('renames a set, and removes one only after a yes', async () => {
@@ -223,25 +222,18 @@ describe('the Theme menus', () => {
 
     it('leaves a set alone that another computer changed while the question was open', async () => {
         const { settings, stages } = open();
-        const arrives = (colors: string[]) => async () => {
-            settings.savedColorSets = { schemaVersion: 1, rings: [], stages: savedColorSets(settings, 'stages').map(set => ({ ...set, colors })) };
-            settings.publishStageColors = stageColorsFrom(colors);
-            return true;
-        };
-        const [first, second] = [COLOR_THEMES.wildflower.stages, COLOR_THEMES.printShop.stages].map(colors => ['#0a0b0c', ...colors.slice(1)]);
+        const theirs = ['#0a0b0c', ...COLOR_THEMES.wildflower.stages.slice(1)];
         await stages.type(0, '#010203');
         await stages.press('save');
         await prompts[0].onSubmit('Noir');
-        vi.mocked(confirmWithErtModal).mockImplementationOnce(arrives(first));
+        vi.mocked(confirmWithErtModal).mockImplementationOnce(async () => {
+            settings.savedColorSets = { schemaVersion: 1, rings: [], stages: savedColorSets(settings, 'stages').map(set => ({ ...set, colors: theirs })) };
+            settings.publishStageColors = stageColorsFrom(theirs);
+            return true;
+        });
         await stages.press('trash-2');
-        expect(savedColorSets(settings, 'stages')[0].colors).toEqual(first);
-        expect(stageColorList(settings.publishStageColors)).toEqual(first);
-
-        await stages.type(1, '#040506');
-        await stages.press('save');
-        vi.mocked(confirmWithErtModal).mockImplementationOnce(arrives(second));
-        expect(await prompts[1].onSubmit('Noir')).toBe(false);
-        expect(savedColorSets(settings, 'stages')[0].colors).toEqual(second);
+        expect(savedColorSets(settings, 'stages')[0].colors).toEqual(theirs);
+        expect(stageColorList(settings.publishStageColors)).toEqual(theirs);
     });
 
     it('names the rings again when a theme has a color that a subplot already owns', async () => {

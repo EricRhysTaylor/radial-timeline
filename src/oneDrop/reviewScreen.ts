@@ -350,7 +350,6 @@ function renderScenes(host: ReviewHost, panel: HTMLElement): void {
     }
 }
 
-/** After typing: the rows show the new titles while the box the author is in stays as it is. */
 /** While a title is typed: the list's names, and the warning, without a redraw. */
 export function refreshSceneTitles(panel: HTMLElement, book: DraftBook): void {
     const warning = panel.querySelector<HTMLElement>('.ert-one-drop__long-titles');

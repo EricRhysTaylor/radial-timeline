@@ -88,7 +88,7 @@ describe('measuring the labels on the ring', () => {
                 getComputedTextLength: () => 80, getNumberOfChars: () => 8, getSubStringLength: () => 10,
                 getStartPositionOfChar: (index: number) => { events.push(`measure ${id}`); return { x: 600 * Math.cos(i + index / 60), y: 600 * Math.sin(i + index / 60) }; },
             };
-            return { path, label: { querySelector: () => textPath, getAttribute: () => null }, textPath };
+            return { path, label: { querySelector: () => textPath, getAttribute: () => null, style: { setProperty: () => undefined, removeProperty: () => undefined } }, textPath };
         });
         const container = {
             isConnected: true,
@@ -106,9 +106,9 @@ describe('measuring the labels on the ring', () => {
     });
 });
 
-describe('Gossamer names that grow with the text size', () => {
+describe('Beat names that grow with the text size', () => {
     // Ten names around the ring. The length is measured at the size the renderer drew.
-    const ring = (normalLength: number, labelScale: number, zoom = 1) => {
+    const ring = (normalLength: number, labelScale: number, zoom = 1, mode = 'gossamer') => {
         const radius = 600;
         const names = Array.from({ length: 10 }, (_, i) => {
             const angle = -Math.PI / 2 + i * 2 * Math.PI / 10;
@@ -132,7 +132,7 @@ describe('Gossamer names that grow with the text size', () => {
             removeProperty: (key: string) => name.style.delete(key),
         } }));
         const svg = {
-            dataset: { mode: 'gossamer' }, style: { getPropertyValue: () => String(labelScale) },
+            dataset: { mode }, style: { getPropertyValue: () => String(labelScale) },
             getBoundingClientRect: () => ({ width: 800 }), getScreenCTM: () => ({ a: 1 / zoom, b: 0 }),
             ownerDocument: { win: { electronWindow: { webContents: { getZoomFactor: () => zoom } } } },
         } as unknown as SVGSVGElement; // SAFE: the fit reads the mode, the label scale, the transform and the zoom
@@ -160,6 +160,11 @@ describe('Gossamer names that grow with the text size', () => {
         const names = ring(350, 1.15);
         expect(names.hidden()).toBe(0);
         expect(names.sizes()).toEqual(new Set([20]));
+    });
+
+    it('keeps Narrative names, In This Book names included, from running past a full turn', () => {
+        expect(ring(200, 1.15, 1, 'narrative').sizes()).toEqual(new Set([23]));
+        expect(ring(350, 1.15, 1, 'narrative').sizes()).toEqual(new Set([20]));
     });
 
     it('hides no more names when zoomed in', () => {

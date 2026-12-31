@@ -240,7 +240,7 @@ export function adjustBeatLabelsAfterRender(container: HTMLElement, attempt: num
         if (!pathElement || !geometry) return;
         pathElement.setAttribute('d', arcPath(geometry.radius, geometry.originalStartAngle, MEASURE_ARC_SPAN));
         // An earlier fit can have drawn the name smaller than the renderer asked for.
-        if (gossamer) (label as SVGTextElement).style.removeProperty('font-size');
+        (label as SVGTextElement).style.removeProperty('font-size');
     });
 
     const labelData: LabelData[] = [];
@@ -321,7 +321,7 @@ export function adjustBeatLabelsAfterRender(container: HTMLElement, attempt: num
         const { element, pathElement, pathId, radius } = data;
         pathElement.setAttribute('d', arcPath(radius, startAngle, pathAngleSpan));
         const fontSize = String(Number(element.getAttribute('font-size')) * size);
-        if (gossamer) element.style.setProperty('font-size', fontSize + 'px');
+        element.style.setProperty('font-size', fontSize + 'px');
 
         let separator = container.querySelector<SVGTextElement>(`#plot-separator-${pathId}`);
         if (dashAngle === undefined) {
@@ -345,12 +345,15 @@ export function adjustBeatLabelsAfterRender(container: HTMLElement, attempt: num
         separator.setAttribute('transform', `translate(${formatNumber(x)}, ${formatNumber(y)}) rotate(${formatNumber(deg)})`);
     });
 
+    const pastOneTurn = (placements: Placement[]) =>
+        placements[placements.length - 1].end > seamLabel.originalStartAngle + TWO_PI;
+
     if (gossamer && seamLabel) {
         const layouts = [1, 1 / enlargedBy(svgRoot)].map(size => {
             let placements = place(size);
             // A cascade longer than one turn drifts away from the actual beats.
             // Re-anchor the names and omit collisions instead of wrapping twice.
-            if (placements[placements.length - 1].end > seamLabel.originalStartAngle + TWO_PI) {
+            if (pastOneTurn(placements)) {
                 placements = placements.map(item => ({ ...item, startAngle: originAngle(item.data), dashAngle: undefined }));
             }
             return { placements, labels: placements.map(({ data, startAngle, textAngleSpan }) =>
@@ -375,8 +378,10 @@ export function adjustBeatLabelsAfterRender(container: HTMLElement, attempt: num
         };
         fitNames.set(svgRoot, fit);
         fit(wheelScale(svgRoot));
-    } else {
-        draw(place(1));
+    } else if (svgRoot && seamLabel) {
+        // Larger names must not run past a full turn and cover the first ones.
+        const large = place(1);
+        draw(pastOneTurn(large) ? place(1 / enlargedBy(svgRoot)) : large);
     }
 
     bringChapterMarkersToFront(container);

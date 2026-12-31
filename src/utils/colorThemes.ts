@@ -88,8 +88,26 @@ function recordOf(settings: SetsSettings): SavedColorSetsRecord {
         : { schemaVersion: SAVED_COLOR_SETS_SCHEMA_VERSION, stages: [], rings: [] };
 }
 
+/**
+ * Every set under a name of its own. Two computers can each save a set called "My colors"; one then reads "My colors 2".
+ * The id decides which, so both computers say the same.
+ */
+function withOwnNames(sets: readonly ColorSet[]): ColorSet[] {
+    const key = (name: string): string => name.trim().toLowerCase();
+    const taken = new Set(sets.map(set => key(set.name)));
+    const seen = new Set<string>();
+    const names = new Map<string, string>();
+    for (const { id, name } of [...sets].sort((a, b) => a.id < b.id ? -1 : 1)) {
+        let own = name;
+        for (let n = 2; seen.has(key(own)) || (own !== name && taken.has(key(own))); n++) own = `${name} ${n}`;
+        seen.add(key(own));
+        names.set(id, own);
+    }
+    return sets.map(set => ({ ...set, name: names.get(set.id) ?? set.name }));
+}
+
 /** The author's own sets, in the order they were saved. */
-export const savedColorSets = (settings: SetsSettings, kind: ColorSetKind): readonly ColorSet[] => recordOf(settings)[kind];
+export const savedColorSets = (settings: SetsSettings, kind: ColorSetKind): readonly ColorSet[] => withOwnNames(recordOf(settings)[kind]);
 
 /**
  * The persisted record, checked on load: the colors are written into SVG markup. A newer version's record stays as
@@ -118,11 +136,12 @@ export const sameColors = (a: readonly string[], b: readonly string[]): boolean 
 /** What the colors in use are: a theme that ships, one of the author's sets, or colors that are in neither. */
 export type WornColors = { theme: ColorThemeId } | { set: ColorSet } | null;
 
-export function wornColors(settings: SetsSettings, kind: ColorSetKind, colors: readonly string[]): WornColors {
+/** `picked` is the id of the set the author last picked: it is the one in use where another has the same colors. */
+export function wornColors(settings: SetsSettings, kind: ColorSetKind, colors: readonly string[], picked?: string): WornColors {
+    const sets = savedColorSets(settings, kind).filter(saved => sameColors(saved.colors, colors));
     const theme = COLOR_THEME_IDS.find(id => sameColors(COLOR_THEMES[id][kind], colors));
-    if (theme) return { theme };
-    const set = savedColorSets(settings, kind).find(saved => sameColors(saved.colors, colors));
-    return set ? { set } : null;
+    const set = sets.find(saved => saved.id === picked) ?? (theme ? undefined : sets[0]);
+    return set ? { set } : theme ? { theme } : null;
 }
 
 const sameName = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -141,7 +160,7 @@ export function saveColorSet(settings: SetsSettings, kind: ColorSetKind, name: s
     const sets = savedColorSets(settings, kind);
     const existing = colorSetNamed(settings, kind, name);
     const set: ColorSet = { id: existing?.id ?? crypto.randomUUID(), name: name.trim(), colors: [...colors] };
-    writeSets(settings, kind, existing ? sets.map(saved => saved === existing ? set : saved) : [...sets, set]);
+    writeSets(settings, kind, existing ? sets.map(saved => saved.id === existing.id ? set : saved) : [...sets, set]);
     return set;
 }
 

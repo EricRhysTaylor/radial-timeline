@@ -2,10 +2,11 @@ import { Notice, Setting as Settings, type DropdownComponent, type ExtraButtonCo
 import { t } from '../../i18n';
 import type RadialTimelinePlugin from '../../main';
 import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
+import type { ColorSet } from '../../types/settings';
 import { NamePromptModal } from '../../ui/NamePromptModal';
 import {
     COLOR_THEMES, COLOR_THEME_IDS, colorSetNamed, colorSetsWritable, freeColorSetName, removeColorSet, renameColorSet,
-    saveColorSet, savedColorSets, wornColors, type ColorSetKind, type ColorThemeId,
+    sameColors, saveColorSet, savedColorSets, wornColors, type ColorSetKind, type ColorThemeId,
 } from '../../utils/colorThemes';
 import { withTooltip } from '../../utils/domTooltip';
 
@@ -42,7 +43,15 @@ export function renderColorThemeRow(
         .setDesc(t(kind === 'stages' ? 'ui.colorThemes.stagesDesc' : 'ui.colorThemes.ringsDesc'));
     let menu: DropdownComponent | undefined;
     const buttons: Partial<Record<'save' | 'rename' | 'remove', ExtraButtonComponent>> = {};
-    const worn = () => wornColors(plugin.settings, kind, read());
+    let picked: string | undefined;
+    const worn = () => wornColors(plugin.settings, kind, read(), picked);
+    /** Another computer's settings can arrive while a question is open. A yes counts only for the set it was asked about. */
+    const unchanged = (was: ColorSet, is: ColorSet | undefined): boolean => {
+        if (is && is.id === was.id && is.name === was.name && sameColors(is.colors, was.colors)) return true;
+        new Notice(t('ui.colorThemes.changedNotice'));
+        update();
+        return false;
+    };
 
     const update = (): void => {
         const now = worn();
@@ -61,8 +70,8 @@ export function renderColorThemeRow(
     };
 
     const pick = async (option: string): Promise<void> => {
-        const colors = COLOR_THEME_IDS.filter(id => themeOption(id) === option).map(id => COLOR_THEMES[id][kind])[0]
-            ?? savedColorSets(plugin.settings, kind).find(set => setOption(set.id) === option)?.colors;
+        const set = savedColorSets(plugin.settings, kind).find(saved => setOption(saved.id) === option);
+        const colors = set?.colors ?? COLOR_THEME_IDS.filter(id => themeOption(id) === option).map(id => COLOR_THEMES[id][kind])[0];
         if (!colors) return update();
         if (!worn()) {
             if (!colorSetsWritable(plugin.settings)) {
@@ -72,27 +81,35 @@ export function renderColorThemeRow(
             const kept = saveColorSet(plugin.settings, kind, freeColorSetName(plugin.settings, kind, t('ui.colorThemes.keptName')), read());
             new Notice(t('ui.colorThemes.keptNotice', { name: kept.name }));
         }
+        picked = set?.id;
         await apply(colors);
         update();
     };
 
-    const save = (): void => new NamePromptModal(plugin.app, {
-        title: t('ui.colorThemes.saveTitle'),
-        initialValue: freeColorSetName(plugin.settings, kind, t('ui.colorThemes.keptName')),
-        actionLabel: t('ui.colorThemes.saveAction'),
-        emptyNotice: t('ui.colorThemes.emptyName'),
-        onSubmit: async (name) => {
-            if (colorSetNamed(plugin.settings, kind, name) && !await confirmWithErtModal(plugin.app, {
-                title: t('ui.colorThemes.replaceTitle', { name }),
-                message: t('ui.colorThemes.replaceMessage'),
-                confirmText: t('ui.colorThemes.replaceAction'),
-                cancelText: t('common.cancel'),
-            })) return false;
-            saveColorSet(plugin.settings, kind, name, read());
-            await plugin.saveSettings();
-            update();
-        },
-    }).open();
+    const save = (): void => {
+        const colors = [...read()];
+        new NamePromptModal(plugin.app, {
+            title: t('ui.colorThemes.saveTitle'),
+            initialValue: freeColorSetName(plugin.settings, kind, t('ui.colorThemes.keptName')),
+            actionLabel: t('ui.colorThemes.saveAction'),
+            emptyNotice: t('ui.colorThemes.emptyName'),
+            onSubmit: async (name) => {
+                const existing = colorSetNamed(plugin.settings, kind, name);
+                if (existing) {
+                    const confirmed = await confirmWithErtModal(plugin.app, {
+                        title: t('ui.colorThemes.replaceTitle', { name: existing.name }),
+                        message: t('ui.colorThemes.replaceMessage'),
+                        confirmText: t('ui.colorThemes.replaceAction'),
+                        cancelText: t('common.cancel'),
+                    });
+                    if (!confirmed || !unchanged(existing, colorSetNamed(plugin.settings, kind, name))) return false;
+                }
+                picked = saveColorSet(plugin.settings, kind, name, colors).id;
+                await plugin.saveSettings();
+                update();
+            },
+        }).open();
+    };
 
     const rename = (): void => {
         const now = worn();
@@ -127,6 +144,8 @@ export function renderColorThemeRow(
             cancelText: t('common.cancel'),
         });
         if (!confirmed) return;
+        const still = worn();
+        if (!unchanged(now.set, still && 'set' in still ? still.set : undefined)) return;
         removeColorSet(plugin.settings, kind, id);
         await apply(COLOR_THEMES.standard[kind]);
         update();

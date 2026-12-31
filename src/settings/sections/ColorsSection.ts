@@ -527,6 +527,8 @@ function renderSubplotRingColors(subplotSection: HTMLElement, plugin: RadialTime
         await applyColorChange(plugin);
         updateColorsBookRow();
         void markOwnShared();
+        // A subplot whose own color is in the new palette takes that slot out of use, and the names below it move.
+        void labelSlots();
     };
     const updateRingTheme = renderColorThemeRow(subplotSection, plugin, 'rings', ringColors, async (colors) => {
         const saved = saveRings(colors);

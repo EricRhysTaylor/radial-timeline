@@ -100,6 +100,17 @@ describe('the author’s own sets', () => {
         expect(settings.savedColorSets).toEqual(newer);
     });
 
+    it('tells apart two sets that two computers gave one name, the same way on both', () => {
+        const [a, b, c] = [{ id: 'a', name: 'My colors', colors: mine('#111111') }, { id: 'b', name: 'my colors', colors: mine('#222222') }, { id: 'c', name: 'My colors 2', colors: mine('#333333') }];
+        for (const rings of [[a, b, c], [c, b, a]]) {
+            const settings: Pick<RadialTimelineSettings, 'savedColorSets'> = { savedColorSets: { schemaVersion: 1, stages: [], rings } };
+            const names = () => Object.fromEntries(savedColorSets(settings, 'rings').map(set => [set.id, set.name]));
+            expect(names()).toEqual({ a: 'My colors', b: 'my colors 3', c: 'My colors 2' });
+            saveColorSet(settings, 'rings', 'my colors 3', mine('#444444'));
+            expect(savedColorSets(settings, 'rings').map(set => [set.id, set.colors[15]]).sort()).toEqual([['a', '#111111'], ['b', '#444444'], ['c', '#333333']]);
+        }
+    });
+
     it('keeps the sets saved on two computers, and a removal on one of them', () => {
         const file = (names: string[]) => ({ savedColorSets: { schemaVersion: 1, stages: [], rings: names.map(name => ({ id: name, name, colors: mine('#111111') })) } });
         const names = (was: Record<string, unknown>, ours: Record<string, unknown>, theirs: Record<string, unknown>) => {

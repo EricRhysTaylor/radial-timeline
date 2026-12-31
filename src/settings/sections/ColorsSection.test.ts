@@ -9,7 +9,8 @@ import type { TimelineItem } from '../../types';
 import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
 import type { RadialTimelineSettings } from '../../types/settings';
 import { bookSetup, changeBookSetup, syncBookSetups } from '../../utils/bookSetup';
-import { COLOR_THEMES, savedColorSets, stageColorList } from '../../utils/colorThemes';
+import { setOwnSubplotColor } from '../../utils/ownSubplotColors';
+import { COLOR_THEMES, savedColorSets, stageColorList, stageColorsFrom } from '../../utils/colorThemes';
 import { DEFAULT_SETTINGS } from '../defaults';
 import { renderColorsSection } from './ColorsSection';
 
@@ -106,7 +107,7 @@ describe('the Theme menus', () => {
     });
 
     type Row = FakeSetting & { extras: Array<{ icon: string; extraSettingsEl: FakeElement; click: () => unknown }> };
-    const open = () => {
+    const open = (subplots: string[] = []) => {
         const settings: RadialTimelineSettings = {
             ...DEFAULT_SETTINGS, activeBookId: 'a',
             books: [{ id: 'a', title: 'Odyssey', sourceFolder: 'Odyssey' }, { id: 'b', title: 'Emma', sourceFolder: 'Emma' }],
@@ -114,7 +115,7 @@ describe('the Theme menus', () => {
         syncBookSetups(settings, 'a');
         const plugin = {
             settings, registerDomEvent: vi.fn(), saveSettings: vi.fn(async () => undefined), setCSSColorVariables: vi.fn(), onSettingChanged: vi.fn(),
-            getTimelineSceneData: async () => [],
+            getTimelineSceneData: async () => subplots.flatMap((subplot, i) => Array.from({ length: subplots.length - i }, () => scenes('Odyssey', subplot)).flat()),
         } as unknown as RadialTimelinePlugin; // SAFE: the members the section reads
         const container = new FakeElement();
         drawSvg();
@@ -131,7 +132,7 @@ describe('the Theme menus', () => {
             fields: () => fields.slice(from, from + count).map(field => field.value),
             type: async (i: number, hex: string) => { await typed.get(fields[from + i])!(hex); },
         });
-        return { settings, plugin, stages: part(stages, 0, 4), rings: part(rings, 4, 16), ringsOf: (id: string) => bookSetup(settings, id).subplotColors };
+        return { settings, plugin, stages: part(stages, 0, 4), rings: part(rings, 4, 16), labels: () => container.find('ert-color-grid-label').map(label => label.content), ringsOf: (id: string) => bookSetup(settings, id).subplotColors };
     };
     const settle = () => new Promise(resolve => setTimeout(resolve));
 
@@ -205,6 +206,51 @@ describe('the Theme menus', () => {
         expect(stages.shown()).toBe('Standard');
         expect(stages.fields()).toEqual(COLOR_THEMES.standard.stages);
         expect(savedColorSets(settings, 'stages')).toEqual([]);
+    });
+
+    it('renames the set that was picked when another has the same colors', async () => {
+        const { settings, stages } = open();
+        const colors = ['#010203', ...COLOR_THEMES.standard.stages.slice(1)];
+        settings.savedColorSets = { schemaVersion: 1, rings: [], stages: [{ id: 'a', name: 'Noir', colors }, { id: 'b', name: 'Dusk', colors }] };
+        await stages.type(0, '#010203');
+        expect(stages.shown()).toBe('★ Noir');
+        await stages.pick('★ Dusk');
+        expect(stages.shown()).toBe('★ Dusk');
+        await stages.press('pencil');
+        await prompts[0].onSubmit('Dawn');
+        expect(savedColorSets(settings, 'stages').map(set => set.name)).toEqual(['Noir', 'Dawn']);
+    });
+
+    it('leaves a set alone that another computer changed while the question was open', async () => {
+        const { settings, stages } = open();
+        const arrives = (colors: string[]) => async () => {
+            settings.savedColorSets = { schemaVersion: 1, rings: [], stages: savedColorSets(settings, 'stages').map(set => ({ ...set, colors })) };
+            settings.publishStageColors = stageColorsFrom(colors);
+            return true;
+        };
+        const [first, second] = [COLOR_THEMES.wildflower.stages, COLOR_THEMES.printShop.stages].map(colors => ['#0a0b0c', ...colors.slice(1)]);
+        await stages.type(0, '#010203');
+        await stages.press('save');
+        await prompts[0].onSubmit('Noir');
+        vi.mocked(confirmWithErtModal).mockImplementationOnce(arrives(first));
+        await stages.press('trash-2');
+        expect(savedColorSets(settings, 'stages')[0].colors).toEqual(first);
+        expect(stageColorList(settings.publishStageColors)).toEqual(first);
+
+        await stages.type(1, '#040506');
+        await stages.press('save');
+        vi.mocked(confirmWithErtModal).mockImplementationOnce(arrives(second));
+        expect(await prompts[1].onSubmit('Noir')).toBe(false);
+        expect(savedColorSets(settings, 'stages')[0].colors).toEqual(second);
+    });
+
+    it('names the rings again when a theme has a color that a subplot already owns', async () => {
+        const { settings, rings, labels } = open(['Romance', 'Family', 'Letters']);
+        setOwnSubplotColor(settings.books[0], 'Romance', COLOR_THEMES.jazzAge.rings[1]);
+        await rings.pick('Print Shop');
+        await vi.waitFor(() => expect(labels().slice(5, 8)).toEqual(['Family', 'Letters', 'Ring 4']));
+        await rings.pick('Jazz Age');
+        await vi.waitFor(() => expect(labels().slice(5, 8)).toEqual(['Ring 2', 'Family', 'Letters']));
     });
 
     it('keeps the author’s colors on the timeline when a newer version saved their sets', async () => {

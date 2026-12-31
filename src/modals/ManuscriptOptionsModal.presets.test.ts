@@ -359,7 +359,10 @@ describe.each([['the computer', true], ['a tablet', false]] as const)('the remem
     it('leaves the scene range to the preset picked last', async () => {
         const { modal } = await openWindow();
         const { finish, call } = slow();
-        Object.assign(modal, { totalScenes: 10, rangeStart: 3, rangeEnd: 8, updateRangeUI: vi.fn(), updateBadgeSceneCount: vi.fn(), loadScenesForOrder: call });
+        Object.assign(modal, {
+            totalScenes: 10, rangeStart: 3, rangeEnd: 8, updateRangeUI: vi.fn(), updateBadgeSceneCount: vi.fn(),
+            loadScenesForOrder: () => { modal['sourceLoadId'] += 1; return call(); },
+        });
         const first = modal['applyTemplateById']('builtin:ai-review');
         const second = modal['applyTemplateById']('off');
         // Loading a preset puts the range back to the whole book.
@@ -392,6 +395,75 @@ describe.each([['the computer', true], ['a tablet', false]] as const)('the remem
         openBook('a');
         expect(modal['exportWordCounts']).toBe(false);
         expect(modal['updateWordCounts']).toBe(!desktop);
+    });
+
+    it('does not put the scene range of one book on the next', async () => {
+        const { modal, openBook } = await openWindow();
+        const { finish, call } = slow();
+        Object.assign(modal, {
+            totalScenes: 10, rangeStart: 3, rangeEnd: 8, updateRangeUI: vi.fn(), updateBadgeSceneCount: vi.fn(),
+            loadScenesForOrder: () => { modal['sourceLoadId'] += 1; return call(); },
+        });
+        const picking = modal['applyTemplateById']('builtin:ai-review');
+        openBook('b');
+        const loading = modal['loadScenesForOrder']();
+        Object.assign(modal, { rangeStart: 1, rangeEnd: 10 });
+        finish[1]();
+        await loading;
+        finish[0]();
+        await picking;
+        expect([modal['rangeStart'], modal['rangeEnd']]).toEqual([1, 10]);
+    });
+
+    it('still restores the scene range of a built-in preset once its scenes are in', async () => {
+        const { modal } = await openWindow();
+        Object.assign(modal, {
+            totalScenes: 10, rangeStart: 3, rangeEnd: 8, updateRangeUI: vi.fn(), updateBadgeSceneCount: vi.fn(),
+            loadScenesForOrder: async () => { modal['sourceLoadId'] += 1; Object.assign(modal, { rangeStart: 1, rangeEnd: 10 }); },
+        });
+        await modal['applyTemplateById']('builtin:ai-review');
+        expect([modal['rangeStart'], modal['rangeEnd']]).toEqual([3, 8]);
+    });
+
+    it('keeps a preset\'s own Words choice when it is updated with a file open, after a visit to the book', async () => {
+        const { modal, settings, openBook, openFile } = await openWindow();
+        openFile();
+        await modal['applyTemplateById']('off');
+        openBook('a');
+        expect(modal['exportWordCounts']).toBe(true);
+        openFile();
+        await modal['saveTemplate']('off', 'off');
+        expect(settings.exportProfiles?.find(preset => preset.id === 'off')?.updateWordCounts).toBe(false);
+        openBook('a');
+        await modal['saveTemplate']('off', 'off');
+        expect(settings.exportProfiles?.find(preset => preset.id === 'off')?.updateWordCounts).toBe(true);
+    });
+
+    it('does not give one book\'s Words choice to another after a file', async () => {
+        const { modal, settings, openBook, openFile } = await openWindow();
+        const saved = settings.bookPublishingPreferences?.[0]?.lastUsedExportProfileSnapshot;
+        if (saved) saved.updateWordCounts = false;
+        openBook('b');
+        expect(modal['exportWordCounts']).toBe(true);
+        openFile();
+        await modal['applyTemplateById']('off');
+        openBook('a');
+        expect(modal['exportWordCounts']).toBe(false);
+    });
+
+    it.each(['picked', 'saved'])('leaves the active book without a preset when one %s for another book is slow', async how => {
+        const { modal, settings, openBook } = await openWindow({ kind: 'book', bookId: 'b' });
+        Object.assign(settings, { activeBookId: 'a', bookPublishingPreferences: [] });
+        const save = modal['plugin'].saveSettings.bind(modal['plugin']);
+        const { finish, call } = slow();
+        if (how === 'saved') Object.assign(modal['plugin'], { saveSettings: async () => { await save(); await call(); } });
+        else Object.assign(modal, { loadScenesForOrder: call });
+        const working = how === 'saved' ? modal['saveTemplate']('Draft') : modal['applyTemplateById']('on');
+        openBook('a');
+        for (let i = 0; i < 10; i += 1) { finish.shift()?.(); await Promise.resolve(); await Promise.resolve(); }
+        await working;
+        const id = how === 'saved' ? settings.exportProfiles?.[0]?.id : 'on';
+        expect(settings.bookPublishingPreferences?.map(book => [book.bookId, book.lastUsedExportProfileId])).toEqual([['b', id]]);
     });
 
     it('still takes the Words choice of a preset picked for the book', async () => {

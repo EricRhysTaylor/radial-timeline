@@ -340,7 +340,8 @@ export class ManuscriptOptionsModal extends Modal {
     /** The book's own word count choice, set aside while a preset is used for a folder or single file. */
     private bookWordCounts?: { computer: boolean; tablet?: boolean };
     private savedChoicesLoading = false;
-    private presetLoadId = 0;
+    /** Goes up each time the author picks or saves a preset, so a slower earlier one can tell it was replaced. */
+    private presetPickId = 0;
 
     private refreshTabletWordCountHelp(): void {
         this.tabletWordCountHelp?.setText(this.updateWordCounts
@@ -364,19 +365,21 @@ export class ManuscriptOptionsModal extends Modal {
     }
 
     /**
-     * Back from a folder or single file, the book has its own choice again.
+     * Back from a folder or single file, the same book has its own choice again.
      * On a tablet, another book brings its own saved choice. A switch the author turned off stays off.
      */
     private followBookWordCounts(): void {
         const book = this.getSourceBook();
         if (!book) return;
-        if (this.bookWordCounts) {
-            this.updateWordCounts = this.bookWordCounts.computer;
-            this.tabletWordCounts = this.bookWordCounts.tablet;
-            this.bookWordCounts = undefined;
+        const setAside = this.bookWordCounts;
+        this.bookWordCounts = undefined;
+        if (book.id === this.wordCountBookId) {
+            if (!setAside) return;
+            this.updateWordCounts = setAside.computer;
+            this.tabletWordCounts = setAside.tablet;
             this.syncWordCountsToggle();
+            return;
         }
-        if (book.id === this.wordCountBookId) return;
         this.wordCountBookId = book.id;
         if (this.desktop) return;
         const preferences = this.getActiveBookPublishingPreferences();
@@ -1297,6 +1300,7 @@ export class ManuscriptOptionsModal extends Modal {
                 this.syncExportUi();
                 this.updateTemplateActionButtonState();
                 this.updateExportProfileSummary();
+                this.presetPickId += 1;
                 void this.rememberLastUsedTemplate(null);
                 return;
             }
@@ -2056,6 +2060,13 @@ export class ManuscriptOptionsModal extends Modal {
     private async rememberLastUsedTemplate(templateId: string | null): Promise<void> {
         if (this.bookLastUsedBelongsToComputer()) return;
         if (!this.lastUsedBelongsToComputer()) this.plugin.settings.lastUsedExportProfileId = templateId || undefined;
+        this.rememberForBook(templateId);
+        await this.plugin.saveSettings();
+    }
+
+    /** The book's own part of it. The caller saves. */
+    private rememberForBook(templateId: string | null): void {
+        if (this.bookLastUsedBelongsToComputer()) return;
         const activeBook = this.getSourceBook();
         if (activeBook) {
             const preferences = Array.isArray(this.plugin.settings.bookPublishingPreferences)
@@ -2075,7 +2086,6 @@ export class ManuscriptOptionsModal extends Modal {
             }
             this.plugin.settings.bookPublishingPreferences = preferences;
         }
-        await this.plugin.saveSettings();
     }
 
     private refreshTemplateDropdown(): void {
@@ -2175,6 +2185,8 @@ export class ManuscriptOptionsModal extends Modal {
     private createTemplateSnapshot(name: string, existingId?: string): ModalExportProfile {
         const mode = this.getUiMode();
         const selectedLayoutId = this.resolveLayoutIdForProfile(this.selectedExportProfile);
+        // The switch is hidden for a folder or file, so a saved preset keeps its own choice.
+        const kept = this.source && this.source.kind !== 'book' ? this.getTemplateList().find(item => item.id === existingId) : undefined;
         return {
             id: existingId ?? `${Date.now()}`,
             name,
@@ -2190,7 +2202,7 @@ export class ManuscriptOptionsModal extends Modal {
             includeMatter: mode.showIncludeMatter ? this.includeMatterUserChoice : false,
             includeSynopsis: mode.isOutline ? this.includeSynopsisUserChoice : false,
             // Save the computer preference. The tablet toggle is only for this export.
-            updateWordCounts: mode.showWordCount && this.updateWordCounts,
+            updateWordCounts: mode.showWordCount && (kept ? !!kept.updateWordCounts : this.updateWordCounts),
             saveMarkdownArtifact: mode.showSavePrecompile ? this.saveMarkdownArtifact : false,
             lineBreaksAsParagraphs: mode.showLineBreaksAsParagraphs ? this.lineBreaksAsParagraphs : false,
             cleanup: mode.isManuscript
@@ -2339,11 +2351,15 @@ export class ManuscriptOptionsModal extends Modal {
         const template = this.createTemplateSnapshot(name, existingId);
         const current = this.getTemplateList().filter(item => item.id !== template.id);
         current.unshift(template);
-        // Selected and remembered before the save finishes, for the book open now. A later pick then wins.
+        // Selected and remembered for the book open now, before the save finishes. A later pick then wins.
+        const pickId = ++this.presetPickId;
+        const bookId = this.getSourceBook()?.id;
+        this.rememberForBook(template.id);
         const saving = this.persistTemplateList(current);
         this.selectedExportProfileId = template.id;
         this.selectedExportProfile = template;
-        await Promise.all([saving, this.rememberLastUsedTemplate(template.id)]);
+        await saving;
+        if (pickId === this.presetPickId && this.getSourceBook()?.id === bookId) await this.rememberLastUsedTemplate(template.id);
         this.refreshTemplateDropdown();
         this.updateExportProfileSummary();
         new Notice(existingId
@@ -2412,8 +2428,14 @@ export class ManuscriptOptionsModal extends Modal {
         if (this.wordCountBookId && this.source?.kind !== 'book') {
             this.bookWordCounts ??= { computer: this.updateWordCounts, tablet: this.tabletWordCounts };
         }
-        // Remembered before the scenes load, for the book open now. The last pick wins, however long each one loads.
-        await Promise.all([this.rememberLastUsedTemplate(template.id), this.applyTemplate(template)]);
+        // Remembered for the book open now, before the scenes load. The last pick wins, however long each one loads.
+        const pickId = ++this.presetPickId;
+        const bookId = this.getSourceBook()?.id;
+        this.rememberForBook(template.id);
+        await this.applyTemplate(template);
+        // The preset last used anywhere waits: every save hands it to the active book when that book has nothing saved.
+        if (pickId === this.presetPickId && this.getSourceBook()?.id === bookId) await this.rememberLastUsedTemplate(template.id);
+        else await this.plugin.saveSettings();
     }
 
     private async applyTemplate(
@@ -2432,7 +2454,6 @@ export class ManuscriptOptionsModal extends Modal {
             return;
         }
         const showNotice = options?.showNotice ?? true;
-        const loadId = ++this.presetLoadId;
 
         this.exportType = template.exportType;
         this.manuscriptPreset = template.usageContext;
@@ -2478,12 +2499,13 @@ export class ManuscriptOptionsModal extends Modal {
         this.subplotDropdown?.setValue(this.subplot);
 
         this.syncExportUi();
-        await this.loadScenesForOrder();
-        // Another preset was picked while this one loaded; the window shows that one.
-        if (loadId !== this.presetLoadId) return;
+        const loading = this.loadScenesForOrder();
+        const loadId = this.sourceLoadId;
+        await loading;
         // loadScenesForOrder resets range to the full book; restore the
-        // template's saved range (if any) against the book as it stands now.
-        const savedRange = this.source?.kind === 'book' && !requestedOpenScenes
+        // template's saved range (if any) against the book as it stands now,
+        // unless another preset or book has loaded its own scenes meanwhile.
+        const savedRange = loadId === this.sourceLoadId && this.source?.kind === 'book' && !requestedOpenScenes
             ? restoreSceneRange(template.rangeStart, template.rangeEnd, this.totalScenes)
             : null;
         if (savedRange) {
@@ -2495,7 +2517,7 @@ export class ManuscriptOptionsModal extends Modal {
         this.refreshTemplateDropdown();
         this.updateExportProfileSummary();
 
-        if (showNotice) {
+        if (showNotice && this.selectedExportProfileId === template.id) {
             new Notice(t('ui.manuscriptOptionsModal.presetApplied', { name: template.name }));
         }
     }

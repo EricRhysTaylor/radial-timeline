@@ -63,8 +63,6 @@ export class FakeElement {
     value = '';
     placeholder = '';
     draggable = false;
-    /** A fake element counts as on screen until a test says otherwise. */
-    isConnected = true;
     /** A text box's selection, as the last `setSelectionRange` left it. */
     selectionStart: number | null = null;
     selectionEnd: number | null = null;
@@ -183,13 +181,6 @@ export class FakeElement {
         if (!match) throw new Error(`The fake DOM can't read the selector ${selector}`);
         const [, tag, name, value] = match;
         return this.all().find(el => (!tag || el.tag === tag) && el.attributes[name] === value) ?? null;
-    }
-
-    /** Every element under this one holding `[attribute]`, or of `.class`. */
-    querySelectorAll(selector: string): FakeElement[] {
-        const match = /^(?:\[([\w-]+)\]|\.([\w-]+))$/.exec(selector);
-        if (!match) throw new Error(`The fake DOM can't list the selector ${selector}`);
-        return match[1] ? this.all().filter(el => match[1] in el.attributes) : this.find(match[2]);
     }
 
     get tagName(): string { return this.tag.toUpperCase(); }

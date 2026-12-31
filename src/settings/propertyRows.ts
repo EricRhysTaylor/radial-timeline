@@ -8,7 +8,6 @@ import { t } from '../i18n';
 import { setAccessibleLabel, setTooltip } from '../utils/domTooltip';
 import { closeIconPicker, openIconPicker } from './iconPicker';
 import { createModalBar } from '../ui/modalBar';
-import { ERT_DATA } from '../ui/classes';
 
 /** The hover icon a property has until the author picks one. Saved as is in hover settings. */
 export const DEFAULT_HOVER_ICON = 'align-vertical-space-around';
@@ -211,13 +210,13 @@ function renderDraftRow(listEl: HTMLElement, footer: HTMLElement, onAdd: Propert
     const nameInput = row.createDiv({ cls: 'ert-prop-row__name' }).createEl('input', {
         type: 'text',
         cls: 'ert-prop-row__input ert-prop-row__input--name',
-        attr: { placeholder: newName, [ERT_DATA.DRAFT]: 'true' },
+        attr: { placeholder: newName },
     });
     setAccessibleLabel(nameInput, newName);
     const valueInput = row.createDiv({ cls: 'ert-prop-row__value' }).createEl('input', {
         type: 'text',
         cls: 'ert-prop-row__input',
-        attr: { placeholder: t('ui.propertyRows.noDefault'), [ERT_DATA.DRAFT]: 'true' },
+        attr: { placeholder: t('ui.propertyRows.noDefault') },
     });
     setAccessibleLabel(valueInput, t('ui.propertyRows.valueLabel', { name: newName }));
     const hoverBox = createHoverCheckbox(row, newName, false);

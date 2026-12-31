@@ -179,6 +179,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this.inquiryPanel = undefined;
         this._redrawSocialHeader = undefined;
         this._redrawCommunitySection = undefined;
+        this._refreshBookCards = undefined;
         this._advancedSectionLifecycle?.dispose();
         this._advancedSectionLifecycle = undefined;
         this._advancedBookStale = false;
@@ -269,6 +270,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
 
     private _redrawSocialHeader?: () => void;
     private _redrawCommunitySection?: () => void;
+    /** Show a book that joined, left or moved in Book Manager from outside its cards. */
+    private _refreshBookCards?: () => void;
     private _advancedSectionLifecycle?: AdvancedSectionLifecycle;
     /** The active book changed while Advanced was hidden: refresh it when it is shown. */
     private _advancedBookStale = false;
@@ -340,6 +343,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         if (this._coreHeaderContext?.isConnected) {
             this._coreHeaderContext.setText(this.plugin.getActiveBookTitle());
         }
+        if (this.dashboardEl?.isConnected) this._refreshBookCards?.();
         if (this.publishHost?.isConnected) draw([this.publishHost], () => this.renderPublishPanel());
         // Social's title bar, Community's active book, and Advanced's chapter/renumber state follow the active book too.
         draw([this._tabContentEls.social], () => this._redrawSocialHeader?.());
@@ -986,7 +990,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         });
         const generalStack = generalSection.createDiv({ cls: ERT_CLASSES.STACK });
         this.renderGuarded(t('ui.settingsTab.guardGeneral'), generalStack, () => {
-            renderGeneralSection({
+            this._refreshBookCards = renderGeneralSection({
                 app: this.app,
                 plugin: this.plugin,
                 attachFolderSuggest: (text) => this.attachFolderSuggest(text),

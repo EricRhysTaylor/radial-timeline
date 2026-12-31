@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Component, TFile, TFolder } from 'obsidian';
 import { FakeElement, notices, resetFakeDom } from '../../../tests/mocks/fakeDom';
 import type RadialTimelinePlugin from '../../main';
@@ -154,6 +154,8 @@ function mount(settings: Settings = makeSettings(), otherNotes: string[] = []) {
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 describe('Story beats Design tab', () => {
+    // Every element of the open Settings page is on screen.
+    beforeAll(() => { Object.defineProperty(FakeElement.prototype, 'isConnected', { get: () => true, configurable: true }); });
     beforeEach(() => vi.mocked(confirmWithErtModal).mockReset());
 
     it('says when a renamed beat no longer matches its note, still after Settings closes, and only in its own beat set', async () => {
@@ -186,6 +188,43 @@ describe('Story beats Design tab', () => {
         const drawn = view.row('Birlstone').find('ert-beat-range-input')[0];
         expect(drawn).not.toBe(range);
         expect(FakeElement.focused).toBe(drawn);
+    });
+
+    it('follows a beat without an ID that the rename moves to another act', async () => {
+        const settings = makeSettings();
+        const tabA = settings.books[0].beatWorkspace.tabsById['tab-a'];
+        tabA.beats = [{ name: 'Untitled death', act: 1 }, { name: '1.01 The Coded Warning', act: 1 }] as typeof tabA.beats; // SAFE: beats found in the manuscript can lack an ID
+        const view = mount(settings);
+        view.app.metadataCache.getFileCache = (file: TFile) => ({ frontmatter: { Class: 'Beat', Act: file.path.includes('Birlstone') ? 2 : 1, 'Beat Model': 'Mystery' } });
+        await settle();
+        view.row('Untitled').find('ert-beat-range-input')[0].focus();
+        view.rename('Untitled', '3.01 The Birlstone Murder');
+        await settle();
+        const names = view.container.find('ert-beat-name-input').map(input => input.value).filter(Boolean);
+        expect(names).toEqual(['1.01 The Coded Warning', '3.01 The Birlstone Murder']);
+        expect(FakeElement.focused).toBe(view.row('Birlstone').find('ert-beat-range-input')[0]);
+    });
+
+    it('keeps a new beat that is typed and not added while the list is drawn again', async () => {
+        const view = mount();
+        await settle();
+        const type = (cls: string, text: string) => {
+            const field = view.container.find('ert-custom-beat-add-row')[0].find(cls)[0];
+            field.value = text;
+            field.dispatch('input');
+        };
+        type('ert-beat-name-input', 'The Second Cipher');
+        type('ert-beat-range-input', '40-50');
+        view.rename('Birlstone', '3.01 The Birlstone Murder at the Manor');
+        await settle();
+        const addRow = view.container.find('ert-custom-beat-add-row')[0];
+        expect(addRow.find('ert-beat-name-input')[0].value).toBe('The Second Cipher');
+        expect(addRow.find('ert-beat-range-input')[0].value).toBe('40-50');
+        // Added, it leaves the row empty for the next one.
+        addRow.find('ert-beat-name-input')[0].dispatch('keydown', { key: 'Enter' });
+        await settle();
+        expect(view.row('Second Cipher').find('ert-beat-range-input')[0].value).toBe('40-50');
+        expect(view.container.find('ert-custom-beat-add-row')[0].find('ert-beat-name-input')[0].value).toBe('');
     });
 
     it('keeps the first note through a second rename', async () => {

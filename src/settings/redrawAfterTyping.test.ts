@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FakeElement } from '../../tests/mocks/fakeDom';
-import { ERT_DATA } from '../ui/classes';
 import { redrawAfterTyping } from './redrawAfterTyping';
 
-function panelWith(field: { type?: string; draft?: boolean } = {}) {
-    const panel = new FakeElement('div');
-    const input = panel.createEl('input', { type: field.type ?? 'text', attr: field.draft ? { [ERT_DATA.DRAFT]: 'true' } : {} });
-    Object.assign(panel, { isConnected: true });
+function panelWith(field: { type?: string } = {}) {
+    const panel = Object.assign(new FakeElement('div'), { isConnected: true });
+    const input = panel.createEl('input', { type: field.type ?? 'text' });
     Object.assign(input, { type: field.type ?? 'text' });
     return { panel, input, el: panel as unknown as HTMLElement }; // SAFE: the fake holds what redrawAfterTyping reads
 }
@@ -53,14 +51,14 @@ describe('redrawAfterTyping', () => {
         expect(redraw).toHaveBeenCalledOnce();
     });
 
-    it('keeps text that a button beside the field still has to save', () => {
-        const { panel, input, el } = panelWith({ draft: true });
-        input.value = 'New beat';
+    it('waits for other text the panel holds', () => {
+        const { panel, el } = panelWith();
+        let folderTyped = true;
         const redraw = vi.fn();
-        redrawAfterTyping([el], redraw);
+        redrawAfterTyping([el], redraw, () => folderTyped);
         leave(panel, null);
         expect(redraw).not.toHaveBeenCalled();
-        input.value = '';
+        folderTyped = false;
         leave(panel, null);
         expect(redraw).toHaveBeenCalledOnce();
     });
@@ -70,7 +68,7 @@ describe('redrawAfterTyping', () => {
         input.focus();
         const redraw = vi.fn();
         redrawAfterTyping([el], redraw);
-        Object.assign(panel, { isConnected: false });
+        panel.isConnected = false;
         leave(panel, null);
         expect(redraw).not.toHaveBeenCalled();
     });

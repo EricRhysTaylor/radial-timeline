@@ -56,7 +56,7 @@ afterEach(() => {
 
 function fakePanel(isConnected = true) {
     return {
-        isConnected, empty: vi.fn(), querySelector: () => null, querySelectorAll: () => [] as unknown[], contains: () => true,
+        isConnected, empty: vi.fn(), querySelector: () => null, contains: () => true,
         ownerDocument: { activeElement: null as { tagName: string; type: string } | null },
         addEventListener: vi.fn(), removeEventListener: vi.fn(),
     };

@@ -39,7 +39,7 @@ export function renderGeneralSection(params: {
     attachFolderSuggest: (text: TextComponent) => void;
     containerEl: HTMLElement;
     addAiRelatedElement?: (el: HTMLElement) => void;
-}): void {
+}): () => void {
     const { app, plugin, containerEl } = params;
 
     // --- Books Manager ---
@@ -195,13 +195,19 @@ export function renderGeneralSection(params: {
     };
 
     /** The list, once the author is out of its fields. A folder typed but not taken stays for them to correct. */
-    const renderBooksManagerAfterTyping = () => redrawAfterTyping([booksPanel], renderBooksManager, () =>
+    const renderBooksManagerAfterTyping = (redraw = () => renderBooksManager()) => redrawAfterTyping([booksPanel], redraw, () =>
         (plugin.settings.books ?? []).some(book => { // SAFE: no books, no folders typed
             const typed = folderInputs.get(book.id)?.value.trim();
-            return typed !== undefined && (typed ? normalizePath(typed) : '') !== book.sourceFolder;
+            const saved = (book.sourceFolder || '').trim();
+            return typed !== undefined && (typed ? normalizePath(typed) : '') !== (saved ? normalizePath(saved) : '');
         }));
 
+    /** The books the cards show, in order. */
+    const bookIds = () => JSON.stringify((plugin.settings.books ?? []).map(book => book.id)); // SAFE: a new vault has no books
+    let shownIds: string | undefined;
+
     const renderBooksManager = () => {
+        shownIds = bookIds();
         booksPanel.empty();
         folderInputs.clear();
 
@@ -239,10 +245,12 @@ export function renderGeneralSection(params: {
             dragState.index = null;
         };
 
-        const reorderBooks = async (fromIndex: number, toIndex: number) => {
-            if (fromIndex === toIndex) return;
-            if (fromIndex < 0 || fromIndex >= books.length || toIndex < 0 || toIndex >= books.length) return;
-            const nextBooks = [...books];
+        const reorderBooks = async (fromCard: number, toCard: number) => {
+            // The cards may be older than the list: a book can be added elsewhere while they are open.
+            const nextBooks = [...(plugin.settings.books ?? [])]; // SAFE: no books, nothing to move
+            const fromIndex = nextBooks.findIndex(book => book.id === books[fromCard]?.id);
+            const toIndex = nextBooks.findIndex(book => book.id === books[toCard]?.id);
+            if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return;
             const [moved] = nextBooks.splice(fromIndex, 1);
             nextBooks.splice(toIndex, 0, moved);
             plugin.settings.books = nextBooks;
@@ -688,7 +696,7 @@ export function renderGeneralSection(params: {
             trashButton.setIcon('trash-2');
             withTooltip(trashButton, t('ui.generalSection.removeProfileTooltip'));
             trashButton.onClick(async () => {
-                plugin.settings.books = books.filter(b => b.id !== book.id);
+                plugin.settings.books = (plugin.settings.books ?? []).filter(b => b.id !== book.id); // SAFE: the list holds at least this book
                 // The subplots its Canvas cards were given go with the book.
                 const memory = forgetBookSubplotMemory(plugin.settings.canvasSubplotMemory, book.id);
                 if (memory) plugin.settings.canvasSubplotMemory = memory;
@@ -706,4 +714,9 @@ export function renderGeneralSection(params: {
     };
 
     renderBooksManager();
+
+    /** A book was added, removed or moved elsewhere: show it, once the author is out of the cards' fields. */
+    return () => {
+        if (bookIds() !== shownIds) renderBooksManagerAfterTyping(() => { if (bookIds() !== shownIds) renderBooksManager(); });
+    };
 }

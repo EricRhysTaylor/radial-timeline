@@ -23,8 +23,9 @@ describe('Writing Studio book model', () => {
             scene('4.md', '4 Scene 1', { chapter: 'Island' }),
             scene('5.md', '5 The jetty', { chapter: 'Morning' }),
             scene('6.md', '6 Tide', { chapter: 'Tide' }),
-            scene('7.md', '7 Evening', { act: 2 }),
+            scene('7.md', '7 Evening', { actNumber: 2 }),
         ]);
+        expect(book.scenes.slice(-2).map(s => s.act)).toEqual([1, 2]);
         expect(book.scenes.map(s => chapterIsSceneLabel(chapterAt(book, s.index), s)))
             .toEqual([false, true, true, true, false, false, false]);
     });

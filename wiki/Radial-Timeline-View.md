@@ -109,7 +109,7 @@ Click the open-book button, first in the title bar, to read the active book as o
 
 ## Scene title size
 
-Choose **Settings → Advanced → Readability size → Follow Obsidian** to enlarge scene titles with Obsidian’s font size. On desktop builds that support zoom, you can also raise **Zoom level** in Obsidian’s Appearance settings. Narrow rings may have less room for larger text. See [Timeline display](Settings-Advanced#timeline-display).
+Choose **Settings → Advanced → Readability size → Follow Obsidian** to enlarge scene titles with Obsidian’s font size. The desktop zoom preview also follows **Zoom level** in Obsidian’s Appearance settings. Zoom support is still in development. Narrow rings may have less room for larger text. See [Timeline display](Settings-Advanced#timeline-display).
 
 ## Long books
 

@@ -641,7 +641,8 @@ export class WritingStudioView extends ItemView {
         });
         this.captionEl.createSpan({ cls: 'ert-studio__caption-num', text: scene.prefix ?? String(scene.index + 1) });
         const body = this.captionEl.createSpan({ cls: 'ert-studio__caption-body' });
-        body.createSpan({ cls: 'ert-studio__caption-title', text: scene.name });
+        const chapter = chapterAt(book, scene.index);
+        body.createSpan({ cls: 'ert-studio__caption-title', text: chapter && chapterIsSceneLabel(chapter, scene) ? chapter.title : scene.name });
         const when = [actLabel(scene.act), scene.when ? formatExportWhen(scene.when) : ''].filter(Boolean).join(' · ');
         body.createSpan({ cls: 'ert-studio__caption-quiet', text: when });
         body.createSpan({ cls: 'ert-studio__caption-quiet', text: scene.subplots.join(', ') });

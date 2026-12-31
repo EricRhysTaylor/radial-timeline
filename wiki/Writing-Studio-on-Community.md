@@ -29,7 +29,7 @@ To save at once, choose **Save** from the **Writing tools** menu.
 ## Move between scenes
 
 *   The arrows beside **‹ 2 of 14 ›** step to the scene before or after. On the last scene, the right arrow starts a new one.
-*   **Contents**, in the side panel, lists every scene by act and chapter. Click one to open it.
+*   **Contents**, in the side panel, lists every scene by act and chapter. If a chapter has one scene with the same name or an automatic **Scene 1** label, click the chapter title to open it directly. When the scene has its own name, both titles appear.
 *   **+ New scene** asks for a title and where it goes: **After this scene** or **At the end of the book**. Click **Create and open it**.
 *   **← Scene list** takes you back to the list of all your scenes.
 

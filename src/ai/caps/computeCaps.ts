@@ -18,6 +18,16 @@ import type { AIProviderId, AIOverrides, ModelInfo } from '../types';
  */
 export const INPUT_TOKEN_GUARD_FACTOR = 0.9;
 
+/**
+ * Room a Local request keeps for the server's own count. A local model's
+ * tokenizer can count more than the estimate, and the server wraps the prompt
+ * in its chat template. Input and answer share one context window there, so
+ * without this room an answer limit of half the window left nothing spare and
+ * the server refused the request or cut it off (issue #78).
+ */
+const LOCAL_TOKEN_COUNT_FACTOR = 1.15;
+const LOCAL_CHAT_TEMPLATE_TOKENS = 256;
+
 export interface RetryPolicy {
     maxAttempts: number;
     baseDelayMs: number;
@@ -130,12 +140,15 @@ export function resolveLocalOutputTokens(model: Pick<ModelInfo, 'contextWindow' 
  * it, and a model is suggested for a request only when the request is within it.
  */
 export function effectiveInputCeiling(
-    model: Pick<ModelInfo, 'contextWindow'>,
+    model: Pick<ModelInfo, 'provider' | 'contextWindow'>,
     caps: Pick<ComputedCaps, 'maxInputTokens' | 'maxOutputTokens'>
 ): number {
+    const besideAnswer = model.contextWindow - caps.maxOutputTokens;
     return Math.max(0, Math.min(
         Math.floor(caps.maxInputTokens * INPUT_TOKEN_GUARD_FACTOR),
-        model.contextWindow - caps.maxOutputTokens
+        model.provider === 'ollama'
+            ? Math.floor((besideAnswer - LOCAL_CHAT_TEMPLATE_TOKENS) / LOCAL_TOKEN_COUNT_FACTOR)
+            : besideAnswer
     ));
 }
 

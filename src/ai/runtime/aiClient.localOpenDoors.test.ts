@@ -118,6 +118,30 @@ describe('a Local model may try every feature', () => {
         expect(result.aiStatus).toBe('rejected');
         expect(result.error).toContain('Raise Context window or lower Answer limit in Settings → AI → Local LLM Configuration.');
     });
+
+    // The schema is written into the prompt, and a Local server gets no second copy.
+    it('counts the answer schema once, so a request that fits is sent', async () => {
+        const plugin = makeLocalPlugin();
+        const aiSettings = plugin.settings.aiSettings!; // SAFE: makeLocalPlugin always sets aiSettings
+        aiSettings.localLlm = withContextWindowForActiveModel(aiSettings.localLlm, 32768);
+        const client = new AIClient(plugin);
+        const answer = injectLocalProvider(client);
+        const beats = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`beat${i}`, { type: 'number', description: 'Momentum at this beat' }]));
+        const request = { ...requestFor('Gossamer', ['jsonStrict']), responseSchema: { type: 'object', properties: beats } };
+        const prepare = async (words: number) => {
+            const prepared = await client.prepareRunEstimate({ ...request, userInput: 'word '.repeat(words) });
+            if (!prepared.ok) throw new Error('No estimate');
+            return prepared.estimate;
+        };
+        const small = await prepare(100);
+        expect(small.tokenEstimateInput).toBe(Math.ceil(`${small.systemPrompt}${small.userPrompt}`.length / 4));
+        const words = 100 + Math.floor((small.effectiveInputCeiling - small.tokenEstimateInput) * 4 / 5) - 5;
+
+        const result = await client.run({ ...request, userInput: 'word '.repeat(words) });
+
+        expect(answer).toHaveBeenCalledTimes(1);
+        expect(result.aiStatus).toBe('success');
+    });
 });
 
 it('connects a local run to reported usage without an extra request or manuscript text', async () => {

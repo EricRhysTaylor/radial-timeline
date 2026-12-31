@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { computeCaps } from './computeCaps';
+import { computeCaps, effectiveInputCeiling } from './computeCaps';
 import { isValidLocalAnswerLimit, LOCAL_ANSWER_LIMIT_MIN } from '../settings/aiSettings';
 import { BUILTIN_MODELS } from '../registry/builtinModels';
 
@@ -143,6 +143,41 @@ describe('computeCaps', () => {
             expect(caps.maxOutputTokens).toBe(LOCAL_ANSWER_LIMIT_MIN);
             expect(isValidLocalAnswerLimit(LOCAL_ANSWER_LIMIT_MIN)).toBe(true);
         });
+
+        // Seth, issue #78: the server counts tokens its own way, and adds its
+        // chat template. Input and answer share one window, so a large answer
+        // limit used to leave no room for either.
+        describe('room for the server\'s own token count', () => {
+            const ceiling = (contextWindow: number, maxOutput: number) => {
+                const model = { ...local, contextWindow, maxOutput };
+                return effectiveInputCeiling(model, computeCaps({ provider: 'ollama', model, feature: 'InquiryMode' }));
+            };
+
+            it('keeps room spare when the answer limit takes half the window', () => {
+                expect(ceiling(32768, 16384)).toBe(14024);
+            });
+
+            it.each([
+                [8192, 4096], [16384, 8192], [32768, 16384], [131072, 65536], [262144, 131072]
+            ])('a request at the limit still fits a %i window with a %i answer limit when the server counts 15 percent more', (contextWindow, maxOutput) => {
+                const limit = ceiling(contextWindow, maxOutput);
+                const serverCount = (tokens: number) => Math.ceil(tokens * 1.15) + 256;
+                expect(serverCount(limit) + maxOutput).toBeLessThanOrEqual(contextWindow);
+                expect(serverCount(limit + 1) + maxOutput).toBeGreaterThan(contextWindow);
+            });
+
+            it.each([[32000, 4000, 17280], [131072, 32000, 70778]])('leaves a %i window with a %i answer limit as it was', (contextWindow, maxOutput, today) => {
+                expect(ceiling(contextWindow, maxOutput)).toBe(today);
+            });
+        });
+    });
+
+    it('leaves every cloud model\'s input limit as it was', () => {
+        for (const model of BUILTIN_MODELS.filter(entry => entry.provider !== 'ollama' && entry.provider !== 'none')) {
+            const caps = computeCaps({ provider: model.provider, model, feature: 'InquiryMode' });
+            expect(effectiveInputCeiling(model, caps), model.alias)
+                .toBe(Math.max(0, Math.min(Math.floor(caps.maxInputTokens * 0.9), model.contextWindow - caps.maxOutputTokens)));
+        }
     });
 });
 

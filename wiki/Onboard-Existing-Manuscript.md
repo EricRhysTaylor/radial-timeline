@@ -32,9 +32,9 @@ Scrivener gives its own notes names such as "Dawn Notes" and "Dawn MetaData". A 
 
 * The folder also holds a text file.
 * You drop the outline CSV with it.
-* Everything else in the folder is one file with the whole book.
+* The folder holds only one other file. That file is read as the whole book.
 
-The review names each file it leaves out. If one is a scene, take "Notes" or "MetaData" off the end of its file name, then choose the manuscript again. In a folder that holds only Markdown scenes, every file is a scene.
+The review names each file it leaves out. If one is a scene, take "Notes" or "MetaData" off the end of its file name, then choose the manuscript again. In any other folder, a Markdown file with a name like that is a scene like the rest.
 
 A Scrivener project itself (`.scriv`) needs to be exported first. Save a PDF as a Word or text file.
 

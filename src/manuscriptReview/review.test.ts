@@ -1,0 +1,178 @@
+import { describe, expect, it } from 'vitest';
+import { MarkdownView } from 'obsidian';
+import type RadialTimelinePlugin from '../main';
+import { DEFAULT_SETTINGS } from '../settings/defaults';
+import { validSpan, checkedEdit } from './duration';
+import { inspect, selection, currentBook } from './inspect';
+import { commitReview, preview, restoreTarget, ReviewStore, type Target } from './journal';
+
+const scope = { id: 'novel', folder: 'Novel' };
+const makeNote = (key: string, id = 'first') =>
+    '---\nClass: Scene\n' + (id ? 'ID: ' + id + '\n' : '') + 'When: "1812-03-06" # leave\n' + key +
+    'Unrelated: "a # b"\n---\n\nThe ball lasted two hours.\n';
+
+function fixture(notes = [makeNote('Duration:\n')]) {
+    const files = notes.map((text, index) => ({
+        name: index + ' Ball.md', basename: index + ' Ball', path: 'Novel/' + index + ' Ball.md', text, stat: { mtime: 1, size: text.length }
+    }));
+    const settings = { ...DEFAULT_SETTINGS, books: [{ id: 'novel', sourceFolder: 'Novel', title: 'Novel' }],
+        activeBookId: 'novel', enableCustomMetadataMapping: true, frontmatterMappings: { Elapsed: 'Duration' } };
+    let stored: unknown;
+    const hooks = { beforeWrite: () => {}, afterWrite: () => {}, failStorage: false, writes: 0 };
+    const app = {
+        metadataCache: { unresolvedLinks: {}, getFirstLinkpathDest: () => undefined },
+        workspace: { iterateAllLeaves: () => {} },
+        vault: {
+            getMarkdownFiles: () => files,
+            getFileByPath: (path: string) => files.find(file => file.path === path),
+            read: async (file: typeof files[number]) => file.text,
+            process: async (file: typeof files[number], edit: (text: string) => string) => {
+                hooks.beforeWrite();
+                file.text = edit(file.text);
+                file.stat.mtime++;
+                file.stat.size = file.text.length;
+                hooks.writes++;
+                hooks.afterWrite();
+            }
+        },
+        loadLocalStorage: () => structuredClone(stored),
+        saveLocalStorage: (_: string, data: unknown) => {
+            if (hooks.failStorage) throw new Error('Full');
+            stored = structuredClone(data);
+        }
+    };
+    const plugin = { app, settings, getActiveBook: () => settings.books[0] } as unknown as RadialTimelinePlugin; // SAFE: test double for the inspected vault
+    const state = () => new ReviewStore(plugin.app, scope);
+    const read = () => inspect(plugin, scope);
+    const store = state();
+    const plan = async () => {
+        const book = await read();
+        const choices = book.rows.map(row => selection(row, '2 h'));
+        store.save(choices);
+        return choices.map((pick, i) => preview(book.rows[i], pick, book)).filter((target): target is Target => target !== null);
+    };
+    const commit = (targets: Target[], current = store) => commitReview(plugin, scope, current, targets, () => true);
+    return { files, store, state, read, plan, commit, settings, hooks, plugin, stored: () => JSON.stringify(stored) };
+}
+
+describe('Saved manuscript review', () => {
+    it.each([
+        ['Elapsed: "1 hour" # keep\n', 'Elapsed: "2 h" # keep\n'],
+        ["duration: '1 h'\n", "duration: '2 h'\n"],
+        ['Duration:  # empty\n', 'Duration: 2 h  # empty\n'],
+        ['Duration:\n', 'Duration: 2 h\n'],
+        ['', 'Elapsed: 2 h\n'],
+    ])('previews and restores exactly, including absent and empty fields (%s)', async (field, expected) => {
+        const before = makeNote(field).replaceAll('\n', '\r\n');
+        const f = fixture([before]);
+        const targets = await f.plan();
+        expect(targets).toHaveLength(1);
+        expect(f.files[0].text).toBe(before);
+        const result = await f.commit(targets);
+        expect(result.applied).toHaveLength(1);
+        const after = field ? before.replace(field.trimEnd(), expected.trimEnd()) :
+            before.replace('\r\n---\r\n\r\n', '\r\nElapsed: 2 h\r\n---\r\n\r\n');
+        expect(f.files[0].text).toBe(after);
+        expect(f.stored()).not.toContain('The ball');
+        const reopened = f.state();
+        const fresh = await f.read();
+        const undo = restoreTarget(fresh.rows[0], reopened.history[0], fresh);
+        expect(undo).not.toBeNull();
+        expect((await f.commit([undo!], reopened)).applied).toHaveLength(1);
+        expect(f.files[0].text).toBe(before);
+        expect(reopened.history).toHaveLength(0);
+    });
+
+    it('allows a path with no ID only for the exact same file and content', async () => {
+        const f = fixture([makeNote('', '')]);
+        const targets = await f.plan();
+        expect(targets).toHaveLength(1);
+        f.files[0].path = 'Novel/Elsewhere.md';
+        expect((await f.commit(targets)).skipped).toHaveLength(1);
+    });
+
+    it('blocks duplicate IDs, ambiguous and complex fields and unsafe duration inputs', async () => {
+        expect(await fixture([makeNote(''), makeNote('')]).plan()).toHaveLength(0);
+        for (const field of ['Elapsed: 3 h\nDuration: 1 h\n', 'Duration: &span 1 h\n', 'Duration: [1 h]\n', 'Duration: |\n  2 hours\n']) {
+            expect(await fixture([makeNote(field)]).plan()).toHaveLength(0);
+        }
+        for (const value of ['0', '0 h', '-1 h', '1.2.3 h', '3 hours\nOther: x']) expect(validSpan(value)).toBe(false);
+    });
+
+    it('rechecks the editor revision, scope, mappings and source even inside process', async () => {
+        for (const mutation of ['text', 'clock', 'mapping', 'book', 'revision', 'duplicate', 'editor']) {
+            const f = fixture();
+            const targets = await f.plan();
+            f.hooks.beforeWrite = () => {
+                if (mutation === 'text') f.files[0].text += 'Later text';
+                if (mutation === 'mapping') f.settings.frontmatterMappings = { Elapsed: 'When' };
+                if (mutation === 'clock') Object.assign(f.settings.books[0], { homeTimeZone: 'Europe/Rome' });
+                if (mutation === 'book') f.settings.activeBookId = 'another';
+                if (mutation === 'revision') f.files[0].stat.mtime++;
+                if (mutation === 'editor') {
+                    const view = Object.assign(Object.create(MarkdownView.prototype) as MarkdownView, { file: f.files[0], getViewData: () => 'Unsaved' });
+                    Object.assign(f.plugin.app.workspace, { iterateAllLeaves: (cb: (leaf: unknown) => void) => cb({ view }) });
+                }
+                if (mutation === 'duplicate') f.files.push({ ...f.files[0], path: 'Novel/New.md' });
+            };
+            expect((await f.commit(targets)).skipped).toHaveLength(1);
+            expect(f.hooks.writes).toBe(0);
+            expect(f.store.history).toHaveLength(0);
+            if (mutation === 'book') expect(currentBook(f.plugin)).toBeNull();
+        }
+    });
+
+    it('can unwind consecutive duration edits on the same scene', async () => {
+        const f = fixture();
+        const original = f.files[0].text;
+        await f.commit(await f.plan());
+        const book = await f.read();
+        const pick = selection(book.rows[0], '3 h');
+        f.store.save([pick]);
+        await f.commit([preview(book.rows[0], pick, book)!]);
+        for (const index of [1, 0]) {
+            const latest = await f.read();
+            const undo = restoreTarget(latest.rows[0], f.store.history[index], latest);
+            expect(undo).not.toBeNull();
+            expect((await f.commit([undo!])).applied).toHaveLength(1);
+        }
+        expect(f.files[0].text).toBe(original);
+    });
+
+    it('keeps unrelated approvals across a date edit and refuses later changes on undo', async () => {
+        const f = fixture([makeNote(''), makeNote('', 'other')]);
+        const targets = await f.plan();
+        f.files[0].text = f.files[0].text.replace('1812', '1813');
+        const result = await f.commit(targets);
+        expect(result.skipped).toEqual([f.files[0].path]);
+        expect(result.applied).toEqual([f.files[1].path]);
+        const book = await f.read();
+        const undo = restoreTarget(book.rows[1], f.store.history[0], book)!;
+        f.files[1].text += 'Authored later';
+        expect((await f.commit([undo])).skipped).toHaveLength(1);
+        expect(f.files[1].text).toContain('Authored later');
+    });
+
+    it('stops before writing if the verified recovery record is unavailable', async () => {
+        const f = fixture();
+        const targets = await f.plan();
+        f.hooks.failStorage = true;
+        expect((await f.commit(targets)).failed).toHaveLength(1);
+        expect(f.hooks.writes).toBe(0);
+    });
+
+    it('recovers an interrupted write with a pending second scene without duplicating either', async () => {
+        const f = fixture([makeNote(''), makeNote('', 'other')]);
+        const targets = await f.plan();
+        f.hooks.afterWrite = () => { throw new Error('Interrupted'); };
+        const result = await f.commit(targets);
+        expect(result.failed).toHaveLength(1);
+        expect(result.pending).toHaveLength(1);
+        const fresh = await f.read();
+        const resumed = f.state();
+        resumed.reconcile(fresh.rows);
+        expect(resumed.pending.map(p => p.path)).toEqual([f.files[1].path]);
+        expect(restoreTarget(fresh.rows[0], resumed.history[0], fresh)).not.toBeNull();
+        expect(checkedEdit(f.files[0].text, { ...resumed.history[0], original: 'foreign' }, fresh.mapping, true)).toBeNull();
+    });
+});

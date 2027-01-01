@@ -21,6 +21,7 @@ import { showsHomeClock } from '../utils/sceneClock';
 import { executeCommandById, openSettingsTab } from '../utils/obsidianInternals';
 import { ItemView, WorkspaceLeaf, MarkdownView, TFile, Notice, setIcon, Menu, Component, Platform, getFrontMatterInfo } from 'obsidian';
 import { TimelineScaffoldModal } from '../modals/TimelineScaffoldModal';
+import { openManuscriptReview } from '../manuscriptReview/Review';
 import { TimelineAuditModal } from '../modals/TimelineAuditModal';
 import { AuthorProgressModal } from '../modals/AuthorProgressModal';
 import { SubplotCanvasModal } from '../timetable/SubplotCanvasModal';
@@ -528,6 +529,11 @@ export class RadialTimelineView extends ItemView {
     onPaneMenu(menu: Menu, source: string): void {
         super.onPaneMenu(menu, source);
         this.quickTour.addMenu(menu);
+        menu.addItem(item => item
+            .setTitle(t('ui.savedReview.title'))
+            .setIcon('book-check')
+            .setSection('pane')
+            .onClick(() => { void openManuscriptReview(this.plugin, this); }));
         menu.addItem(item => item
             .setTitle(t('commands.timelineDateScaffold'))
             .setIcon('calendar-plus')

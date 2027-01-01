@@ -205,7 +205,7 @@ interface OnboardingSession {
 }
 
 let activeSession: OnboardingSession | null = null;
-/** How many windows have opened. One closed before the latest may still be stopping its AI work, and must not save over it. */
+/** How many windows have opened. One closed before the latest may still be stopping its AI work. */
 let windowsOpened = 0;
 
 /** All the text of one big file, and the places of the pieces the author left out of the book. */
@@ -297,7 +297,10 @@ export class OnboardingModal extends Modal {
 
   /** Snapshot the run into the module-scoped session so dismissal loses nothing. */
   private persistSession(stage: OnboardingSession['stage']): void {
-    if (this.windowNumber !== windowsOpened) return;
+    // A window closed earlier still saves the scenes it read, unless text was
+    // switched on or off in this file since: its save would undo that choice.
+    const saved = activeSession?.fileText;
+    if (this.windowNumber < windowsOpened && saved && saved !== this.fileText && saved.model === this.fileText?.model) return;
     activeSession = {
       sourceBook: this.book,
       folder: this.book?.sourceFolder ?? '', // SAFE: no book selected yet; the empty path is the "nothing chosen" state the form renders

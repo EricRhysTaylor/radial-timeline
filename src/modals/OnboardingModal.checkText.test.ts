@@ -46,6 +46,7 @@ interface Window {
     manuscriptChars: number;
     proposals: SceneProposal[];
     survey: object | null;
+    publishStage: string;
     splitPlans: Map<string, ScenePlan>;
     service: {
         proposeSplits: (plans: ScenePlan[]) => Promise<Map<string, 'split'>>;
@@ -175,6 +176,22 @@ describe('one big file in Manuscript import', () => {
         expect(listed(third)).toEqual(['My Novel', 'Ann', 'Jo']);
         third.aiAvailable = false;
         expect((await imported(third)).map(([, body]) => body)).toEqual(['It was dark.', 'Ann slept.', 'Second Jo.']);
+    });
+
+    it('keeps the scenes AI has read when the window is opened and closed again before it has stopped', async () => {
+        const modal = await confirmScenes('Book.txt', BOOK);
+        ai(modal);
+        const read = { sourceRef: 'x', title: 'Read', frontmatter: {}, body: 'It was dark.', flags: [], characters: [], places: [] };
+        let stop = (): void => undefined;
+        modal.survey = { subplots: [] };
+        modal.publishStage = 'Press';
+        modal.service.extractScenes = () => new Promise(resolve => { stop = () => resolve([read]); });
+        const reading = modal.runExtraction();
+        modal.onClose();
+        reopen(modal).onClose();
+        stop();
+        await reading;
+        expect(reopen(modal)).toMatchObject({ proposals: [read], survey: { subplots: [] }, publishStage: 'Press' });
     });
 
     it('surveys the book again after a switch, so nothing learned from left-out text goes to AI', async () => {

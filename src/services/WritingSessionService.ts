@@ -228,7 +228,7 @@ function dateRangeSet(endDate: string, days: number): { startDate: string; dates
 }
 
 function dateKey(value: string | undefined): string {
-    const raw = value ?? '';
+    const raw = typeof value === 'string' ? value : ''; // a damaged record can hold another type
     if (raw.includes('T')) {
         const parsed = new Date(raw);
         if (!Number.isNaN(parsed.getTime())) {
@@ -629,8 +629,8 @@ export type SessionPostDayEntry = Pick<WritingSessionRecord, 'id' | 'mode' | 'se
  * session minutes; a "both" session counts words when it has drafted words and
  * a word target, else minutes. Undefined when that target is not set, for
  * words when the session itself adds none to the day's drafted words, and when
- * the session is credited to an earlier day and `sessions` is at its limit:
- * that day may have had sessions it no longer holds.
+ * the session is not credited to today and `sessions` is at its limit: that day
+ * may have had sessions it no longer holds.
  */
 export function buildSessionPostDay(params: {
     session: SessionPostDayEntry;
@@ -642,7 +642,7 @@ export function buildSessionPostDay(params: {
     const { session } = params;
     const targetMode = coerceTargetMode(params.targetMode);
     const date = coerceSessionDate(session.sessionDate, session.endedAt);
-    if (params.sessions.length >= MAX_SESSION_RECORDS && date < dateKey(session.startedAt)) return undefined;
+    if (params.sessions.length >= MAX_SESSION_RECORDS && date !== formatLocalDateKey()) return undefined;
     const day = buildDailyWritingSessionProgress({
         date,
         sessions: [...params.sessions.filter(other => other.id !== session.id), { ...session, source: 'timer' }],

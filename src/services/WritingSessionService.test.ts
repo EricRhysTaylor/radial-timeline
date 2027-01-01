@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TFile, TFolder } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import type { TimelineItem } from '../types';
@@ -1146,7 +1146,19 @@ describe('the day a feed post shows, when settings are full', () => {
         return service.getSessionPostDay(now, 'words');
     };
 
-    it('leaves a backdated day out, and keeps the day the session was written', () => {
+    beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 0, 501, 15)); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('leaves out a session saved days after it was written', () => {
+        expect(dayOf(session('now', 3, 300), full)).toBeUndefined();
+    });
+
+    it('still works with a damaged record in settings', () => {
+        const damaged = { ...session('bad', 2, 40), sessionDate: undefined, endedAt: 5 } as unknown as WritingSessionRecord;
+        expect(dayOf(session('now', 501, 300), [damaged, session('a', 501, 20)])).toEqual({ unit: 'words', done: 320, target: 500 });
+    });
+
+    it('leaves a backdated day out, and keeps today', () => {
         expect(dayOf(session('now', 501, 300, 2), full)).toBeUndefined();
         expect(dayOf(session('now', 501, 300, 3), full)).toBeUndefined();
         expect(dayOf(session('now', 501, 300), full)).toEqual({ unit: 'words', done: 350, target: 500 });

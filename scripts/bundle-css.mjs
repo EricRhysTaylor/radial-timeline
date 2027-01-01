@@ -5,12 +5,11 @@ import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-// Depending on where this script is run, usually from root.
-// We'll assume it's run from root, so src/ is ./src
+const rootDir = path.resolve(__dirname, '..');
 
-const srcDir = path.join(process.cwd(), 'src');
+const srcDir = path.join(rootDir, 'src');
 const stylesDir = path.join(srcDir, 'styles');
-const outputFile = path.join(process.cwd(), 'styles.css');
+const outputFile = path.join(rootDir, 'styles.css');
 
 const fontUrlEmbeds = new Map([
     [

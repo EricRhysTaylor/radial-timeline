@@ -59,3 +59,7 @@ jobs:
 
       - name: Unit tests
         run: npm run test:quiet
+
+      # Uses the Google Chrome that GitHub's Ubuntu runners come with.
+      - name: Layout in a browser
+        run: node scripts/check-layout.mjs

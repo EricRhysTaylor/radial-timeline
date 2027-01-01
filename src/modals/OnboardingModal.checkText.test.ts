@@ -9,6 +9,7 @@ import { TFile, TFolder, type App } from 'obsidian';
 import { FakeElement } from '../../tests/mocks/fakeDom';
 import type RadialTimelinePlugin from '../main';
 import type { SceneProposal } from '../onboarding/OnboardingService';
+import { flattenScenes, type ManuscriptModel } from '../onboarding/adapters/manuscriptModel';
 import type { ScenePlan } from '../onboarding/sceneSplitting';
 
 interface Switch { isOn: boolean; isDisabled: boolean; flip: () => void }
@@ -44,13 +45,21 @@ interface Window {
     aiAvailable: boolean;
     manuscriptChars: number;
     proposals: SceneProposal[];
-    service: { proposeSplits: (plans: ScenePlan[]) => Promise<Map<string, 'split'>> };
+    survey: object | null;
+    splitPlans: Map<string, ScenePlan>;
+    service: {
+        proposeSplits: (plans: ScenePlan[]) => Promise<Map<string, 'split'>>;
+        survey: (model: ManuscriptModel) => Promise<object>;
+        extractScenes: (model: ManuscriptModel, survey: object | null, options: { reuse: Map<string, SceneProposal> }) => Promise<SceneProposal[]>;
+    };
     plugin: { aiActivity: object };
     showPreflight(): Promise<void>;
     showSplitCheckpoint(): void;
     runExtraction(): Promise<void>;
     runSplitProposal(): Promise<void>;
     showReviewCheckpoint(): void;
+    onOpen(): void;
+    onClose(): void;
     renderBusy(): void;
     renderStageHeader(): void;
     renderStatusRow(): void;
@@ -58,7 +67,7 @@ interface Window {
     engineStillCurrent(): boolean;
 }
 
-/** The window on a folder with this one file, at **Confirm scenes**. */
+/** The window, opened on a folder with this one file, at **Confirm scenes**. */
 async function confirmScenes(name: string, content: string | Uint8Array<ArrayBuffer>): Promise<Window> {
     const folder = Object.assign(Object.create(TFolder.prototype) as TFolder, { path: 'Draft', name: 'Draft' });
     const file = Object.assign(Object.create(TFile.prototype) as TFile, { path: `Draft/${name}`, name, extension: name.slice(name.lastIndexOf('.') + 1), parent: folder });
@@ -70,9 +79,11 @@ async function confirmScenes(name: string, content: string | Uint8Array<ArrayBuf
         },
         metadataCache: { getFileCache: () => null },
     } as unknown as App; // SAFE: reading one file uses only these vault methods
-    const modal = new OnboardingModal(app, { app, settings: {} } as RadialTimelinePlugin) as unknown as Window; // SAFE: as above
+    const modal = new OnboardingModal(app, { app, settings: {} } as RadialTimelinePlugin, { folder: 'another book' }) as unknown as Window; // SAFE: as above
+    Object.assign(modal, { contentEl: new FakeElement(), modalEl: new FakeElement(), selectSourceFolder: vi.fn() });
+    modal.onOpen();
     Object.assign(modal, {
-        contentEl: new FakeElement(), book: { title: 'Draft', sourceFolder: 'Draft' },
+        book: { title: 'Draft', sourceFolder: 'Draft' },
         renderBusy: vi.fn(), renderStageHeader: vi.fn(), renderStatusRow: vi.fn(), refreshSpendLabel: vi.fn(), showReviewCheckpoint: vi.fn(),
     });
     await modal.showPreflight();
@@ -87,6 +98,22 @@ const listed = (modal: Window): string[] => all(modal.contentEl, 'ert-onb-scene_
 async function imported(modal: Window): Promise<Array<[string, string]>> {
     await modal.runExtraction();
     return modal.proposals.map(({ title, body }) => [title, body]);
+}
+
+/** AI is on, and its activity list is a stand-in. */
+function ai(modal: Window): void {
+    modal.aiAvailable = true;
+    modal.plugin.aiActivity = { begin: () => ({ id: 1, end: vi.fn(), markStopping: vi.fn(), setProgress: vi.fn() }) };
+    modal.engineStillCurrent = () => true;
+}
+
+/** The command again, after the window was closed. */
+function reopen(closed: Window): Window {
+    switches.length = 0;
+    const modal = new OnboardingModal(closed.app, closed.plugin as unknown as RadialTimelinePlugin) as unknown as Window; // SAFE: as in confirmScenes
+    Object.assign(modal, { contentEl: new FakeElement(), modalEl: new FakeElement(), renderStageHeader: vi.fn(), refreshSpendLabel: vi.fn(), showReviewCheckpoint: vi.fn(), engineStillCurrent: () => true });
+    modal.onOpen();
+    return modal;
 }
 
 const CONTACT = 'Ann Author, 12 Rose Lane, Portland, OR 97201 | ann@example.com';
@@ -130,24 +157,62 @@ describe('one big file in Manuscript import', () => {
         expect((await imported(modal)).map(([, body]) => body)).toEqual(['It was dark.', 'First Jo.', 'She ran.', 'Ann slept.', 'Second Jo.']);
     });
 
-    it('opens again as the author left it', async () => {
+    it('opens again as the author left it, also when the window closed before is still stopping', async () => {
         const modal = await confirmScenes('Book.txt', BOOK);
+        ai(modal);
+        let stop = (): void => undefined;
+        modal.service.survey = () => new Promise(resolve => { stop = () => resolve({ subplots: [] }); });
+        const reading = modal.runExtraction();
+        modal.onClose();
+        const second = reopen(modal);
         flip(1);
+        expect(listed(second)).toEqual(['My Novel', 'Ann', 'Jo']);
+        stop();
+        await reading;
         switches.length = 0;
-        const again = new OnboardingModal(modal.app, modal.plugin as unknown as RadialTimelinePlugin) as unknown as Window & { onOpen(): void }; // SAFE: as in confirmScenes
-        Object.assign(again, { contentEl: new FakeElement(), modalEl: new FakeElement(), titleEl: new FakeElement(), renderStageHeader: vi.fn(), showReviewCheckpoint: vi.fn() });
-        again.onOpen();
+        const third = reopen(modal);
         expect(switches.map(({ isOn }) => isOn)).toEqual([false, false]);
-        expect(listed(again)).toEqual(['My Novel', 'Ann', 'Jo']);
-        expect((await imported(again)).map(([, body]) => body)).toEqual(['It was dark.', 'Ann slept.', 'Second Jo.']);
+        expect(listed(third)).toEqual(['My Novel', 'Ann', 'Jo']);
+        third.aiAvailable = false;
+        expect((await imported(third)).map(([, body]) => body)).toEqual(['It was dark.', 'Ann slept.', 'Second Jo.']);
+    });
+
+    it('surveys the book again after a switch, so nothing learned from left-out text goes to AI', async () => {
+        const modal = await confirmScenes('Book.txt', BOOK);
+        ai(modal);
+        const surveyed: string[][] = [];
+        modal.service.survey = model => { surveyed.push(flattenScenes(model).map(scene => scene.rawText)); return Promise.resolve({ subplots: [] }); };
+        modal.service.extractScenes = () => Promise.resolve([]);
+        modal.survey = { subplots: [{ name: 'The first Jo' }] };
+        flip(1);
+        expect(modal.survey).toBeNull();
+        await modal.runExtraction();
+        expect(surveyed).toEqual([['It was dark.', 'Ann slept.', 'Second Jo.']]);
+    });
+
+    it('reads a scene again when its break has moved, and keeps the ones that are the same', async () => {
+        const modal = await confirmScenes('Book.txt', 'Chapter One\n\nA\n\nB\n\nC\n\nChapter Two\n\nD');
+        ai(modal);
+        const plan = [...modal.splitPlans.values()][0];
+        const reused: string[][] = [];
+        modal.service.extractScenes = (model, _survey, { reuse }) => {
+            reused.push([...reuse.values()].map(({ body }) => body));
+            return Promise.resolve(flattenScenes(model).map(scene => ({ sourceRef: scene.sourceRef, title: '', frontmatter: {}, body: scene.rawText, flags: [], characters: [], places: [] })));
+        };
+        modal.survey = { subplots: [] };
+        plan.breaks = [1];
+        await modal.runExtraction();
+        plan.breaks = [2];
+        await modal.runExtraction();
+        expect(reused).toEqual([[], ['D']]);
+        expect(modal.proposals.map(({ body }) => body)).toEqual(['A\n\nB', 'C', 'D']);
     });
 
     it('sends AI only the text that is in the book', async () => {
         const modal = await confirmScenes('Book.txt', BOOK);
         const sent: string[] = [];
         modal.service.proposeSplits = plans => { sent.push(...plans.flatMap(plan => plan.paragraphs)); return Promise.resolve(new Map()); };
-        modal.plugin.aiActivity = { begin: () => ({ id: 1, end: vi.fn(), markStopping: vi.fn() }) };
-        modal.engineStillCurrent = () => true;
+        ai(modal);
         await modal.runSplitProposal();
         expect(sent).toEqual(['It was dark.', 'First Jo.', 'Ann slept.', 'Second Jo.']);
     });

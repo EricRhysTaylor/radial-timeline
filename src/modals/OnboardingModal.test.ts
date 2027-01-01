@@ -142,7 +142,7 @@ describe('onboarding AI opt-in', () => {
     const forecastTokens = vi.fn(() => ({ stages: { extraction: 'remaining read' } }));
     Object.assign(harness, {
       model: { chapters: [{ scenes: [{ sourceRef: 'one', rawText: 'Morning.' }, { sourceRef: 'two', rawText: 'Night.' }] }] },
-      survey: {}, proposals: [{ sourceRef: 'one', frontmatter: { Class: 'Scene' } }, { sourceRef: 'two' }], forecastTokens
+      survey: {}, proposals: [{ sourceRef: 'one', body: 'Morning.', frontmatter: { Class: 'Scene' } }, { sourceRef: 'two' }], forecastTokens
     });
     expect(harness.remainingReadCalls({})).toEqual(['remaining read']);
     expect(forecastTokens).toHaveBeenCalledWith(1, 6);

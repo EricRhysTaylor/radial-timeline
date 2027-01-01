@@ -106,18 +106,19 @@ function warnLongTitles(place: HTMLElement, book: DraftBook): void {
 export const isLeftOut = (edits: ImportEdits, doubt: DoubtfulText): boolean => doubt.scenes.every(id => edits.leftOut.includes(id));
 
 /** Text that may not be part of the book, each with a switch. */
-function renderDoubts(host: ReviewHost, panel: HTMLElement): void {
+export function renderDoubts(host: ReviewHost, panel: HTMLElement): void {
     const { doubts } = host.reading;
     if (doubts.length === 0) return;
     const section = panel.createDiv({ cls: 'ert-one-drop__section' });
+    const flipped = (doubt: DoubtfulText): ImportEdits | null => setIncluded(host.edits, host.book, doubt.scenes, isLeftOut(host.edits, doubt));
     renderCheckText(section, doubts, {
         isIn: doubt => !isLeftOut(host.edits, doubt),
+        canFlip: doubt => flipped(doubt) !== null,
         flip: doubt => {
-            const next = setIncluded(host.edits, host.book, doubt.scenes, isLeftOut(host.edits, doubt));
-            return next && (() => {
-                if (host.openScene !== null && next.leftOut.includes(host.openScene)) host.openScene = null;
-                host.commit(next);
-            });
+            const next = flipped(doubt);
+            if (!next) return;
+            if (host.openScene !== null && next.leftOut.includes(host.openScene)) host.openScene = null;
+            host.commit(next);
         },
         onSwitch: (el, index) => { keep(el, `doubt-${index}`); },
     });

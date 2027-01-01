@@ -16,8 +16,10 @@ import { truncate } from './OnboardingScrivenerReview';
 
 export interface CheckTextOptions {
     isIn: (doubt: DoubtfulText) => boolean;
-    /** What flipping this switch does, or null when it can't be flipped: a book needs some text. */
-    flip: (doubt: DoubtfulText) => (() => void) | null;
+    /** False when this switch would leave nothing in the book. */
+    canFlip: (doubt: DoubtfulText) => boolean;
+    /** Called when the switch is used, which can be long after it was drawn: read what is current here. */
+    flip: (doubt: DoubtfulText) => void;
     /** Each switch as it is made, so the caller can put the focus back after drawing again. */
     onSwitch?: (el: HTMLElement, index: number) => void;
 }
@@ -36,8 +38,7 @@ export function renderCheckText(section: HTMLElement, doubts: readonly DoubtfulT
         about.createDiv({ text: nameOf(doubt) });
         about.createDiv({ cls: 'ert-one-drop__muted', text: truncate(doubt.text.replace(/\s+/g, ' '), 160) });
         row.createSpan({ cls: 'ert-one-drop__count', text: tCount('word', doubt.words) });
-        const flip = options.flip(doubt);
-        const toggle = new ToggleComponent(row).setValue(isIn).setDisabled(!flip).onChange(() => flip?.());
+        const toggle = new ToggleComponent(row).setValue(isIn).setDisabled(!options.canFlip(doubt)).onChange(() => options.flip(doubt));
         setAccessibleLabel(toggle.toggleEl, t('ui.oneDrop.keepText', { name: nameOf(doubt) }));
         options.onSwitch?.(toggle.toggleEl, index);
     }

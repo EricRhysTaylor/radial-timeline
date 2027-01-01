@@ -205,6 +205,8 @@ interface OnboardingSession {
 }
 
 let activeSession: OnboardingSession | null = null;
+/** The window opened last. One closed before it may still be stopping its AI work, and must not save over it. */
+let sessionWindow: object | null = null;
 
 /** All the text of one big file, and the places of the pieces the author left out of the book. */
 interface FileText extends OneFileReading {
@@ -293,6 +295,7 @@ export class OnboardingModal extends Modal {
 
   /** Snapshot the run into the module-scoped session so dismissal loses nothing. */
   private persistSession(stage: OnboardingSession['stage']): void {
+    if (sessionWindow !== this) return;
     activeSession = {
       sourceBook: this.book,
       folder: this.book?.sourceFolder ?? '', // SAFE: no book selected yet; the empty path is the "nothing chosen" state the form renders
@@ -350,6 +353,7 @@ export class OnboardingModal extends Modal {
   }
 
   onOpen(): void {
+    sessionWindow = this;
     const { modalEl, contentEl } = this;
     // Sizing and top-edge placement live on .ert-modal--onboarding (onboarding.css).
     modalEl.classList.add('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal--onboarding');
@@ -842,20 +846,20 @@ export class OnboardingModal extends Modal {
     section.empty();
     const switches: HTMLElement[] = [];
     const pieces = flattenScenes(fileText.model).length;
+    const flipped = (doubt: DoubtfulText): Set<number> => new Set(isTextOut(fileText, doubt)
+      ? [...fileText.leftOut].filter((place) => !doubt.scenes.includes(place))
+      : [...fileText.leftOut, ...doubt.scenes]);
     renderCheckText(section, fileText.doubts, {
       isIn: (doubt) => !isTextOut(fileText, doubt),
+      canFlip: (doubt) => flipped(doubt).size < pieces,
       flip: (doubt) => {
-        const leftOut = new Set(isTextOut(fileText, doubt)
-          ? [...fileText.leftOut].filter((place) => !doubt.scenes.includes(place))
-          : [...fileText.leftOut, ...doubt.scenes]);
-        if (leftOut.size >= pieces) return null;
-        return () => {
-          fileText.leftOut = leftOut;
-          this.useText(fileText.model);
-          this.persistSession('confirm');
-          this.renderFileText(section, fileText, onChange).at(fileText.doubts.indexOf(doubt))?.focus();
-          onChange();
-        };
+        this.fileText = fileText = { ...fileText, leftOut: flipped(doubt) };
+        this.useText(fileText.model);
+        // The survey read the book as it was; its subplot names go into every later AI call.
+        this.survey = null;
+        this.persistSession('confirm');
+        this.renderFileText(section, fileText, onChange).at(fileText.doubts.indexOf(doubt))?.focus();
+        onChange();
       },
       onSwitch: (el) => { switches.push(el); },
     });
@@ -1235,11 +1239,7 @@ export class OnboardingModal extends Modal {
       this.survey = this.survey ?? await this.service.survey(model, { signal, onBatchStop, activityJobId: job.id });
 
       // Resume: scenes already extracted in an interrupted run are reused.
-      const reuse = new Map(
-        this.proposals
-          .filter((proposal) => proposal.frontmatter)
-          .map((proposal) => [proposal.sourceRef, proposal] as const)
-      );
+      const reuse = this.proposalsReadFor(model);
       // A survey that stopped itself, or that the author stopped, sends no
       // scenes. Reading on after Stop would return no scenes and replace the
       // ones an earlier run already read and paid for.
@@ -1827,12 +1827,18 @@ export class OnboardingModal extends Modal {
     }
   }
 
+  /** Scenes AI has read already, where the text is still the same. A break that moved makes a different scene. */
+  private proposalsReadFor(model: ManuscriptModel): Map<string, SceneProposal> {
+    const text = new Map(flattenScenes(model).map(scene => [scene.sourceRef, scene.rawText] as const));
+    return new Map(this.proposals.filter(row => row.frontmatter && text.get(row.sourceRef) === row.body).map(row => [row.sourceRef, row] as const));
+  }
+
   private remainingReadCalls(stages: ReturnType<typeof forecastOnboardingTokens>['stages']): OnboardingStageTokens[] {
     const calls = this.survey ? [] : [stages.survey];
-    const reuse = new Set(this.proposals.filter(row => row.frontmatter).map(row => row.sourceRef));
-    if (!this.model || !reuse.size) return [...calls, stages.extraction];
-    const pending = flattenScenes(applySplitsToModel(this.model, this.splitPlans))
-      .filter(scene => !reuse.has(scene.sourceRef));
+    if (!this.model || !this.proposals.some(row => row.frontmatter)) return [...calls, stages.extraction];
+    const model = applySplitsToModel(this.model, this.splitPlans);
+    const reuse = this.proposalsReadFor(model);
+    const pending = flattenScenes(model).filter(scene => !reuse.has(scene.sourceRef));
     if (pending.length) {
       const chars = pending.reduce((sum, scene) => sum + scene.rawText.length, 0);
       calls.push(this.forecastTokens(pending.length, chars).stages.extraction);

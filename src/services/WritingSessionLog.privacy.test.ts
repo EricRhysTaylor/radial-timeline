@@ -101,6 +101,14 @@ describe('WritingSessionLog privacy boundary', () => {
             assertNoTracers(out, [TRACERS.note]);
         });
 
+        it('carries the day against the daily target as two figures, and nothing when there is none', () => {
+            const day = { unit: 'words' as const, done: 620, target: 500 };
+            const out = projectSessionFeedPost(tracedRecord(), undefined, day);
+            expect(out.stats).toEqual({ minutes: 47, words: 312, mode: 'drafting', day });
+            assertNoTracers(out, [TRACERS.note]);
+            expect(projectSessionFeedPost(tracedRecord()).stats).not.toHaveProperty('day');
+        });
+
         it('composes a stats headline and caps the body at the server limit', () => {
             const out = projectSessionFeedPost(tracedRecord({ note: 'x'.repeat(2000) }));
             expect(out.body.startsWith('Drafting · 47 min · 312 words')).toBe(true);

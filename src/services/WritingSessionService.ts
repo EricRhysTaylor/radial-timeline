@@ -16,7 +16,7 @@ import { getActiveBook, isSceneInBook } from '../utils/books';
 import { isCompleteStatus, normalizePublishStage } from '../progress/progressSnapshot';
 import { getRuntimeSettings } from '../utils/runtimeEstimator';
 import { normalizeStatus, countWords } from '../utils/text';
-import { buildPrivateSessionLog, type PrivateSessionLogRow } from './WritingSessionLog';
+import { buildPrivateSessionLog, type PrivateSessionLogRow, type SessionPostDay } from './WritingSessionLog';
 import { rebaseSessionPath, rebaseSessionTimeJournal } from './WritingSessionTimeAllocation';
 import { extractBodyText } from '../utils/manuscript';
 import { RT_SYSTEM_FOLDER } from '../utils/systemFolder';
@@ -228,7 +228,7 @@ function dateRangeSet(endDate: string, days: number): { startDate: string; dates
 }
 
 function dateKey(value: string | undefined): string {
-    const raw = value ?? '';
+    const raw = typeof value === 'string' ? value : ''; // a damaged record can hold another type
     if (raw.includes('T')) {
         const parsed = new Date(raw);
         if (!Number.isNaN(parsed.getTime())) {
@@ -618,6 +618,45 @@ export function buildDailyWritingSessionProgress(params: {
         overGoalMinutes,
         overGoalWords,
     };
+}
+
+/** What a session adds to its day. `sessionDate` is the day it is credited to. */
+export type SessionPostDayEntry = Pick<WritingSessionRecord, 'id' | 'mode' | 'sessionDate' | 'startedAt' | 'endedAt' | 'elapsedMs' | 'wordsAdded'>;
+
+/**
+ * The day's total a session's community feed post shows against the author's
+ * daily target, this session included. A words session counts words, a time
+ * session minutes; a "both" session counts words when it has drafted words and
+ * a word target, else minutes. Undefined when that target is not set, for
+ * words when the session itself adds none to the day's drafted words, and when
+ * the session is not credited to today and `sessions` is at its limit: that day
+ * may have had sessions it no longer holds.
+ */
+export function buildSessionPostDay(params: {
+    session: SessionPostDayEntry;
+    targetMode?: WritingSessionTargetMode;
+    sessions: WritingSessionRecord[];
+    dailyTargetMinutes?: number;
+    dailyTargetWords?: number;
+}): SessionPostDay | undefined {
+    const { session } = params;
+    const targetMode = coerceTargetMode(params.targetMode);
+    const date = coerceSessionDate(session.sessionDate, session.endedAt);
+    if (params.sessions.length >= MAX_SESSION_RECORDS && date !== formatLocalDateKey()) return undefined;
+    const day = buildDailyWritingSessionProgress({
+        date,
+        sessions: [...params.sessions.filter(other => other.id !== session.id), { ...session, source: 'timer' }],
+        dailyTargetMinutes: params.dailyTargetMinutes,
+        dailyTargetWords: params.dailyTargetWords,
+    });
+    const addsWords = coerceMode(session.mode) === 'drafting' && positiveInteger(session.wordsAdded) !== undefined;
+    if (targetMode !== 'time' && addsWords && day.dailyTargetWords) {
+        return { unit: 'words', done: day.wordsLogged, target: day.dailyTargetWords };
+    }
+    if (targetMode !== 'words' && day.dailyTargetMinutes) {
+        return { unit: 'minutes', done: day.minutesLogged, target: day.dailyTargetMinutes };
+    }
+    return undefined;
 }
 
 export function buildWritingRangeStats(params: {
@@ -1356,6 +1395,17 @@ export class WritingSessionService {
             date,
             sessions: this.getSettings().records,
             targetMode: this.getDefaultTargetMode(),
+            dailyTargetMinutes: this.getDefaultGoalMinutes(),
+            dailyTargetWords: this.getDefaultGoalWords(),
+        });
+    }
+
+    /** The day a session's feed post shows, for a session about to be saved (buildSessionPostDay). */
+    getSessionPostDay(session: SessionPostDayEntry, targetMode: WritingSessionTargetMode | undefined): SessionPostDay | undefined {
+        return buildSessionPostDay({
+            session,
+            targetMode,
+            sessions: this.getSettings().records,
             dailyTargetMinutes: this.getDefaultGoalMinutes(),
             dailyTargetWords: this.getDefaultGoalWords(),
         });

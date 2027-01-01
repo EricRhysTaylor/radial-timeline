@@ -4,6 +4,7 @@ import { ButtonComponent, Modal, Notice, Setting, TextAreaComponent, TextCompone
 import type { App } from 'obsidian';
 import type { ActiveWritingSession } from '../types/settings';
 import type { WritingSessionCompletionInput, WritingSessionSceneSuggestion } from '../services/WritingSessionService';
+import type { SessionPostDay } from '../services/WritingSessionLog';
 import { formatLocalDateKey } from '../utils/date';
 import { t } from '../i18n';
 import { createModalBar } from '../ui/modalBar';
@@ -23,6 +24,8 @@ export interface WritingSessionFeedShareOption {
     eligible: boolean;
     /** Remembered toggle state from the last save. */
     defaultOn: boolean;
+    /** The daily target the post will show for these figures; undefined = none. */
+    dayFor: (figures: { sessionDate: string; elapsedMs: number; wordsAdded?: number }) => SessionPostDay | undefined;
 }
 
 export interface WritingSessionCompletionWordStats {
@@ -76,7 +79,8 @@ export class WritingSessionCompletionModal extends Modal {
         private feedShare: WritingSessionFeedShareOption,
         private pendingTime: boolean,
         private recoveredCompletion: WritingSessionCompletionResult | undefined,
-        private onSubmit: (result: WritingSessionCompletionResult) => Promise<void>
+        /** `shownDay`: the daily target figures on screen at Save, undefined when none were. */
+        private onSubmit: (result: WritingSessionCompletionResult, shownDay: SessionPostDay | undefined) => Promise<void>
     ) {
         super(app);
     }
@@ -330,7 +334,21 @@ export class WritingSessionCompletionModal extends Modal {
             });
         noteSetting.settingEl.addClass('ert-writing-session-note');
 
+        let shownDay: SessionPostDay | undefined;
         if (this.feedShare.eligible) {
+            let dayLine: HTMLElement | undefined;
+            // The post's daily target, from the figures in the dialog now.
+            const syncDayLine = () => {
+                if (!dayLine) return;
+                const day = postToFeed
+                    ? this.feedShare.dayFor({ sessionDate, elapsedMs: Math.max(1, minutes) * 60000, wordsAdded })
+                    : undefined;
+                shownDay = day;
+                dayLine.hidden = !day;
+                dayLine.setText(day
+                    ? t(day.unit === 'words' ? 'ui.writingSessionCompletionModal.postDayWords' : 'ui.writingSessionCompletionModal.postDayMinutes', { done: day.done, target: day.target })
+                    : '');
+            };
             const feedSetting = new Setting(shareGroup)
                 .setName(t('ui.writingSessionCompletionModal.postToFeedName'))
                 .setDesc(t('ui.writingSessionCompletionModal.postToFeedDesc'))
@@ -339,10 +357,14 @@ export class WritingSessionCompletionModal extends Modal {
                     toggle.onChange(value => {
                         postToFeed = value;
                         syncFeedAccent();
+                        syncDayLine();
                     });
                 });
             feedSetting.settingEl.addClass('ert-writing-session-feed-share');
+            dayLine = feedSetting.descEl.createDiv();
+            form.addEventListener('input', syncDayLine);
             syncFeedAccent();
+            syncDayLine();
         }
 
         const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
@@ -368,7 +390,7 @@ export class WritingSessionCompletionModal extends Modal {
                 note,
                 postToFeed: this.feedShare.eligible ? postToFeed : undefined,
             };
-            try { await this.onSubmit(result); this.close(); } catch { saving = false; }
+            try { await this.onSubmit(result, shownDay); this.close(); } catch { saving = false; }
         };
 
         new ButtonComponent(actions)

@@ -189,6 +189,14 @@ book active when the session began. Each scene is placed in a book by its
 source folder (`getBookIdForPath`). The server matches the id only inside the
 author's own books.
 
+Since 2027-01-01 the post also carries `stats.day`: the day's total in minutes
+or words, this session included, and the author's daily target from Settings
+(`buildSessionPostDay`). It is two figures and a unit, never the date and never
+the other sessions behind the total. It is left out when that target is not
+set, and for any day but today once settings hold their limit of 500 sessions. The save
+modal shows the two figures under the toggle, and the post carries exactly
+what it showed.
+
 ### Any level, per session: the Desk Lamp
 
 The Desk Lamp is independent of the sharing level: it works at Private too.
@@ -375,7 +383,8 @@ bookTitle:            'PRIVACY_TRACER_TITLE_DO_NOT_LEAK'
 
 - `src/services/WritingSessionLog.privacy.test.ts` covers the exits in the
   log module: `projectPrivate` (baseline: all tracers present),
-  `projectSessionFeedPost` (note and the book's id allowed, nothing else), and
+  `projectSessionFeedPost` (note, the book's id and the day's two figures
+  allowed, nothing else), and
   `buildCommunityHourModeMix`.
 - `src/communityShare/communitySharePreview.test.ts` covers the wire path:
   `buildCommunityDailyEntries` and `buildCommunitySharePreview`, fed traced

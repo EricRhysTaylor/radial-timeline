@@ -1,13 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TFile, TFolder } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import type { TimelineItem } from '../types';
 import type { WritingSessionRecord } from '../types/settings';
 import { mergeSettings } from '../settings/settingsMerge';
+import { formatLocalDateKey } from '../utils/date';
 import {
     buildDailyWritingStats,
     buildDailyWritingSessionProgress,
     buildCorruptSessionLogPath,
+    buildSessionPostDay,
     buildWritingRangeStats,
     collectSceneCompletionEvents,
     followSessionPathRename,
@@ -184,6 +186,41 @@ describe('WritingSessionService pure helpers', () => {
         expect(stats.sessionsCompleted).toBe(2);
         expect(stats.remainingMinutes).toBe(5);
         expect(stats.overGoalMinutes).toBe(0);
+    });
+
+    describe('the daily target on a community feed post', () => {
+        const at = (id: string, over: Partial<WritingSessionRecord> = {}): WritingSessionRecord => ({
+            id, mode: 'drafting', startedAt: '2026-05-12T16:00:00.000Z', endedAt: '2026-05-12T16:30:00.000Z',
+            sessionDate: '2026-05-12', elapsedMs: 30 * 60000, wordsAdded: 300, source: 'timer', ...over,
+        });
+        const both = { dailyTargetMinutes: 60, dailyTargetWords: 500 };
+        const earlier = [at('a', { wordsAdded: 320 }), at('b', { mode: 'revising', wordsAdded: 50, elapsedMs: 10 * 60000 }), at('c', { sessionDate: '2026-05-11' })];
+
+        it('totals the session\'s own day, counting the session once', () => {
+            const session = at('now');
+            const words = { unit: 'words', done: 620, target: 500 };
+            expect(buildSessionPostDay({ session, targetMode: 'words', sessions: earlier, ...both })).toEqual(words);
+            expect(buildSessionPostDay({ session, targetMode: 'words', sessions: [...earlier, session], ...both })).toEqual(words);
+            expect(buildSessionPostDay({ session, targetMode: 'time', sessions: earlier, ...both })).toEqual({ unit: 'minutes', done: 70, target: 60 });
+        });
+
+        it('credits a backdated session to the day it is saved under', () => {
+            expect(buildSessionPostDay({ session: at('now', { sessionDate: '2026-05-11' }), targetMode: 'words', sessions: earlier, ...both }))
+                .toEqual({ unit: 'words', done: 600, target: 500 });
+        });
+
+        it('uses minutes for a "both" session with no drafted words or no word target', () => {
+            const minutes = { unit: 'minutes', done: 70, target: 60 };
+            expect(buildSessionPostDay({ session: at('now'), targetMode: 'both', sessions: earlier, ...both })?.unit).toBe('words');
+            expect(buildSessionPostDay({ session: at('now', { wordsAdded: undefined }), targetMode: 'both', sessions: earlier, ...both })).toEqual(minutes);
+            expect(buildSessionPostDay({ session: at('now'), targetMode: 'both', sessions: earlier, dailyTargetMinutes: 60 })).toEqual(minutes);
+        });
+
+        it('is absent when the target for that kind of session is not set', () => {
+            expect(buildSessionPostDay({ session: at('now'), targetMode: 'words', sessions: earlier, dailyTargetMinutes: 60 })).toBeUndefined();
+            expect(buildSessionPostDay({ session: at('now'), targetMode: 'time', sessions: earlier, dailyTargetWords: 500 })).toBeUndefined();
+            expect(buildSessionPostDay({ session: at('now', { mode: 'revising' }), targetMode: 'words', sessions: earlier, ...both })).toBeUndefined();
+        });
     });
 
     it('starts a new day fresh when there are no completed sessions for that date', () => {
@@ -1089,6 +1126,50 @@ describe('WritingSessionService per-scene activity', () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+});
+
+describe('the day a feed post shows, when settings are full', () => {
+    const session = (id: string, day: number, words: number, credited = day): WritingSessionRecord => {
+        const noon = new Date(2026, 0, day, 12).toISOString();
+        return { id, mode: 'drafting', startedAt: noon, endedAt: noon, sessionDate: formatLocalDateKey(new Date(2026, 0, credited, 12)), elapsedMs: 30 * 60000, wordsAdded: words, source: 'timer' };
+    };
+    // 500 sessions, the limit: the oldest is on January 2, and one more from that day was dropped.
+    const full = Array.from({ length: 500 }, (_, i) => session(`s${i}`, i + 2, i === 0 ? 320 : 50));
+    const dayOf = (now: WritingSessionRecord, records: WritingSessionRecord[], archive?: string) => {
+        const read = vi.fn(async () => archive ?? '');
+        const service = new WritingSessionService({
+            settings: { writingSessions: { records } },
+            app: { vault: { getAbstractFileByPath: (path: string) => (archive === undefined ? null : new TFile(path)), read } },
+        } as any);
+        vi.spyOn(service, 'getDefaultGoalWords').mockReturnValue(500);
+        return service.getSessionPostDay(now, 'words');
+    };
+
+    beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 0, 501, 15)); });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it('leaves out a session saved days after it was written', () => {
+        expect(dayOf(session('now', 3, 300), full)).toBeUndefined();
+    });
+
+    it('still works with a damaged record in settings', () => {
+        const damaged = { ...session('bad', 2, 40), sessionDate: undefined, endedAt: 5 } as unknown as WritingSessionRecord;
+        expect(dayOf(session('now', 501, 300), [damaged, session('a', 501, 20)])).toEqual({ unit: 'words', done: 320, target: 500 });
+    });
+
+    it('leaves a backdated day out, and keeps today', () => {
+        expect(dayOf(session('now', 501, 300, 2), full)).toBeUndefined();
+        expect(dayOf(session('now', 501, 300, 3), full)).toBeUndefined();
+        expect(dayOf(session('now', 501, 300), full)).toEqual({ unit: 'words', done: 350, target: 500 });
+    });
+
+    it('counts a backdated day while every session is still kept', () => {
+        expect(dayOf(session('now', 501, 300, 2), full.slice(0, 499))).toEqual({ unit: 'words', done: 620, target: 500 });
+    });
+
+    it('never depends on the archive in the vault, damaged or not', () => {
+        expect(dayOf(session('now', 2, 300), [session('a', 2, 320)], '{"records":[{"id":"x","endedAt":5}]}')).toEqual({ unit: 'words', done: 620, target: 500 });
     });
 });
 

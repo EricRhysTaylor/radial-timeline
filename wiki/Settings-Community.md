@@ -26,6 +26,8 @@ Connecting lists each of your Book Manager books privately on **My Books** as a 
 
 A writing session you post goes under the book you were writing in, when that book is public on Radial Timeline Community. Other progress posts go to one book you choose on the website with **Post to another book…**.
 
+If you set a daily target in **Settings → Core → Sessions**, the post also shows it, as in "620 of 500 words" for that day. The save window shows the figures before you post.
+
 ## Sharing Levels
 
 *   **Level 1 — Private** — your profile and activity stay in this vault, and your book list stops syncing to My Books. The [Mailbox](Radial-Timeline-View#community-mailbox) and [Desk Lamps](Desk-Lamps) still work.

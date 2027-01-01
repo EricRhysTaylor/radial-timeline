@@ -4,6 +4,7 @@ import type RadialTimelinePlugin from '../main';
 import type { TimelineItem } from '../types';
 import type { WritingSessionRecord } from '../types/settings';
 import { mergeSettings } from '../settings/settingsMerge';
+import { formatLocalDateKey } from '../utils/date';
 import {
     buildDailyWritingStats,
     buildDailyWritingSessionProgress,
@@ -1125,6 +1126,50 @@ describe('WritingSessionService per-scene activity', () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+});
+
+describe('the day a feed post shows, from the whole history', () => {
+    const LOG = 'Radial Timeline/Writing Sessions.json';
+    const saved = (id: string, day: number, words: number): WritingSessionRecord => {
+        const noon = new Date(2026, 0, day, 12).toISOString();
+        return { id, mode: 'drafting', startedAt: noon, endedAt: noon, sessionDate: formatLocalDateKey(new Date(noon)), elapsedMs: 30 * 60000, wordsAdded: words, source: 'timer' };
+    };
+    // Settings are full: 500 sessions, the oldest on January 2. One more from that day was dropped.
+    const dropped = saved('dropped', 2, 100);
+    const kept = Array.from({ length: 500 }, (_, i) => saved(`s${i}`, i + 2, i === 0 ? 320 : 50));
+    const dayOn = async (date: string, records: WritingSessionRecord[], archive: string | null | Error) => {
+        const service = new WritingSessionService({
+            settings: { dailyTargetWords: 500, writingSessions: { records } },
+            app: { vault: {
+                getAbstractFileByPath: (path: string) => (path === LOG && archive !== null ? new TFile(LOG) : null),
+                read: async () => { if (archive instanceof Error) throw archive; return archive; },
+            } },
+        } as any);
+        vi.spyOn(service, 'getDefaultGoalWords').mockReturnValue(500);
+        return service.getSessionPostDay({ ...saved('now', 900, 300), sessionDate: date }, 'words', await service.readSessionHistory());
+    };
+    const archived = (...records: WritingSessionRecord[]) => JSON.stringify({ records });
+
+    it('counts the sessions settings no longer keep, each session once', async () => {
+        const before = saved('first', 1, 10);
+        expect(await dayOn('2026-01-02', kept, archived(before, dropped, ...kept))).toEqual({ unit: 'words', done: 720, target: 500 });
+        expect(await dayOn('2026-01-01', kept, archived(saved('zero', 0, 5), before, dropped, ...kept))).toEqual({ unit: 'words', done: 310, target: 500 });
+    });
+
+    it('leaves the figure out on a day whose sessions may have been dropped, and keeps it on later days', async () => {
+        for (const archive of [null, '{ not json', new Error('locked')]) {
+            expect(await dayOn('2026-01-02', kept, archive)).toBeUndefined();
+            expect(await dayOn('2026-01-01', kept, archive)).toBeUndefined();
+            expect(await dayOn('2026-01-03', kept, archive)).toEqual({ unit: 'words', done: 350, target: 500 });
+        }
+    });
+
+    it('knows the first day of a short history, unless the archive can\'t be read', async () => {
+        const first = [saved('a', 2, 320)];
+        expect(await dayOn('2026-01-02', [], null)).toEqual({ unit: 'words', done: 300, target: 500 });
+        expect(await dayOn('2026-01-02', first, archived(...first))).toEqual({ unit: 'words', done: 620, target: 500 });
+        expect(await dayOn('2026-01-02', first, '{ not json')).toBeUndefined();
     });
 });
 

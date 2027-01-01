@@ -79,7 +79,8 @@ export class WritingSessionCompletionModal extends Modal {
         private feedShare: WritingSessionFeedShareOption,
         private pendingTime: boolean,
         private recoveredCompletion: WritingSessionCompletionResult | undefined,
-        private onSubmit: (result: WritingSessionCompletionResult) => Promise<void>
+        /** `shownDay`: the daily target figures on screen at Save, undefined when none were. */
+        private onSubmit: (result: WritingSessionCompletionResult, shownDay: SessionPostDay | undefined) => Promise<void>
     ) {
         super(app);
     }
@@ -333,14 +334,16 @@ export class WritingSessionCompletionModal extends Modal {
             });
         noteSetting.settingEl.addClass('ert-writing-session-note');
 
+        let shownDay: SessionPostDay | undefined;
         if (this.feedShare.eligible) {
             let dayLine: HTMLElement | undefined;
             // The post's daily target, from the figures in the dialog now.
             const syncDayLine = () => {
+                if (!dayLine) return;
                 const day = postToFeed
                     ? this.feedShare.dayFor({ sessionDate, elapsedMs: Math.max(1, minutes) * 60000, wordsAdded })
                     : undefined;
-                if (!dayLine) return;
+                shownDay = day;
                 dayLine.hidden = !day;
                 dayLine.setText(day
                     ? t(day.unit === 'words' ? 'ui.writingSessionCompletionModal.postDayWords' : 'ui.writingSessionCompletionModal.postDayMinutes', { done: day.done, target: day.target })
@@ -387,7 +390,7 @@ export class WritingSessionCompletionModal extends Modal {
                 note,
                 postToFeed: this.feedShare.eligible ? postToFeed : undefined,
             };
-            try { await this.onSubmit(result); this.close(); } catch { saving = false; }
+            try { await this.onSubmit(result, shownDay); this.close(); } catch { saving = false; }
         };
 
         new ButtonComponent(actions)

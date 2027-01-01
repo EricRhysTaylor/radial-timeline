@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { App } from 'obsidian';
 import type { ActiveWritingSession, WritingSessionRecord } from '../types/settings';
@@ -24,8 +25,10 @@ vi.mock('../../tests/mocks/obsidian', async (original) => {
 
 import { WritingSessionCompletionModal } from './WritingSessionCompletionModal';
 
+// Noon on this computer's clock, so the session is on May 12 in every time zone.
+const noon = new Date(2026, 4, 12, 12).toISOString();
 const active: ActiveWritingSession = {
-    id: 'now', mode: 'drafting', startedAt: '2026-05-12T16:00:00.000Z', lastResumedAt: '2026-05-12T16:00:00.000Z',
+    id: 'now', mode: 'drafting', startedAt: noon, lastResumedAt: noon,
     elapsedMsBeforePause: 0, targetMode: 'words', typedWords: 300,
 } as ActiveWritingSession;
 const earlier: WritingSessionRecord[] = [{
@@ -33,7 +36,7 @@ const earlier: WritingSessionRecord[] = [{
     elapsedMs: 10 * 60000, wordsAdded: 320, source: 'timer',
 }];
 
-function open(options: { eligible?: boolean; defaultOn?: boolean; dailyTargetWords?: number; dailyTargetMinutes?: number; targetMode?: 'words' | 'time' }): FakeModal {
+function open(options: { eligible?: boolean; defaultOn?: boolean; dailyTargetWords?: number; dailyTargetMinutes?: number; targetMode?: 'words' | 'time' }, submit: (result: unknown, shownDay?: unknown) => Promise<void> = async () => undefined): FakeModal {
     new WritingSessionCompletionModal({} as App, active, 30 * 60000, [], { typedWords: 300 }, [], {
         eligible: options.eligible ?? true,
         defaultOn: options.defaultOn ?? true,
@@ -42,7 +45,7 @@ function open(options: { eligible?: boolean; defaultOn?: boolean; dailyTargetWor
             targetMode: options.targetMode ?? 'words', sessions: earlier,
             dailyTargetWords: options.dailyTargetWords, dailyTargetMinutes: options.dailyTargetMinutes,
         }),
-    }, false, undefined, async () => undefined).open();
+    }, false, undefined, submit).open();
     return FakeModal.opened[0];
 }
 const setting = (modal: FakeModal, name: string): FakeSetting => {
@@ -85,6 +88,30 @@ describe('the daily target a community post will show, in the save dialog', () =
         expect(dayLine(modal)).toContain('620 of 500 words');
         await setting(modal, 'Post to community feed').toggle?.flip(false);
         expect(dayLine(modal)).toBeNull();
+    });
+
+    it('hands over the figures it showed, or that it showed none, when a target arrives before Save', async () => {
+        const submit = vi.fn(async () => undefined);
+        const save = (modal: FakeModal) => modal.contentEl.buttonNamed('Save').click();
+        // Obsidian Sync brings the other computer's target in while the window is open.
+        const none: { dailyTargetWords?: number } = {};
+        const unset = open(none, submit);
+        none.dailyTargetWords = 500;
+        await save(unset);
+        expect(submit).toHaveBeenLastCalledWith(expect.objectContaining({ postToFeed: true }), undefined);
+
+        resetFakeDom();
+        const was = { dailyTargetWords: 500 };
+        const set = open(was, submit);
+        was.dailyTargetWords = 900;
+        expect(dayLine(set)).toBe('The post also shows your daily target: 620 of 500 words that day.');
+        await save(set);
+        expect(submit).toHaveBeenLastCalledWith(expect.anything(), { unit: 'words', done: 620, target: 500 });
+    });
+
+    it('is the only source of the figures the post carries', () => {
+        const view = readFileSync('src/view/TimeLineView.ts', 'utf8');
+        expect(view).toContain('projectSessionFeedPost(record, this.sessionPostBook(record), shownDay)');
     });
 
     it('says nothing without a daily target', () => {

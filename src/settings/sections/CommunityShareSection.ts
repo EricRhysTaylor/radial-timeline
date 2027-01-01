@@ -911,6 +911,8 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
                     fitSelectToSelectedLabel(dropdown.selectEl, { minPx: 112, maxPx: 460, extraPx: 18 });
                     return;
                 }
+                // Read before the report comes down: taking it offline turns automatic sharing off.
+                const wasSharing = getCommunitySettings(plugin).scheduledPublishEnabled;
                 if (nextMode === 'private' && latestReportState(getCommunitySettings(plugin)) === 'live') {
                     const confirmed = await confirmWithErtModal(plugin.app, {
                         title: t('ui.communityShareSection.makePrivateTitle'),
@@ -941,7 +943,7 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
                     || JSON.stringify(update.fieldPolicy) !== JSON.stringify(settings.fieldPolicy);
                 // Read now: sharing can have begun, or a report arrived, since this page was drawn.
                 const before = getCommunitySettings(plugin);
-                if (before.scheduledPublishEnabled && nextMode !== mode && reportChanges) {
+                if ((wasSharing || before.scheduledPublishEnabled) && nextMode !== mode && reportChanges) {
                     update.scheduledPublishEnabled = false;
                     new Notice(nextMode === 'private'
                         ? t('ui.communityShareSection.privateOfflineNotice')

@@ -79,6 +79,7 @@ class DomElement {
         setProperty(k: string, v: string) { this[k] = v; },
     };
     button: DomButton | null = null;
+    dropdown: DomDropdown | null = null;
     setting: DomSetting | null = null;
     attributes: Record<string, string> = {};
     private listeners = new Map<string, Array<(evt?: unknown) => void>>();
@@ -396,6 +397,7 @@ class DomSetting {
     addButton(cb: (btn: DomButton) => unknown): this { cb(new DomButton(this.controlEl)); return this; }
     addDropdown(cb: (dd: DomDropdown) => unknown): this {
         this.dropdown = new DomDropdown();
+        this.dropdown.selectEl.dropdown = this.dropdown;
         this.controlEl.appendChild(this.dropdown.selectEl);
         cb(this.dropdown);
         return this;
@@ -687,6 +689,9 @@ function createWorkbenchHarness(options: {
                 }),
             };
         }
+        if (req.url.endsWith('/community-share-revoke')) {
+            return { status: 200, text: JSON.stringify({ ok: true, publish_id: parsed.publish_id, status: 'revoked', revoked_at: '2026-12-13T18:05:00Z' }) };
+        }
         if (req.url.endsWith('/community-share-publish')) {
             return {
                 status: 200,
@@ -840,6 +845,23 @@ describe('Settings → Community Instrument Panel workbench', () => {
         forgetBookTransferList();
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
+    });
+
+    it('choosing Private takes the live report down and says so', async () => {
+        const { plugin, container, reqSpy, mount } = createWorkbenchHarness();
+        plugin.settings.communityShare.publishHistory = [{
+            id: 'publish-1', action: 'publish', status: 'success', at: '2026-12-13T18:00:00Z', publishId: '33333333-3333-4333-8333-333333333333', message: '',
+        }];
+        mount();
+        const level = container.all().map(el => el.dropdown).find(each => each?.options.some(option => option.value === 'private'));
+        const chosen = level!.choose('private');
+        await vi.waitFor(() => expect(DomModal.opened.at(-1)?.isOpen).toBe(true));
+        const confirm = DomModal.opened.at(-1)!.contentEl.buttons.find(each => each.text === t('ui.communityShareSection.makePrivateConfirm'));
+        await confirm!.click();
+        await chosen;
+        expect(reqSpy.mock.calls.some(([request]) => (request as { url: string }).url.endsWith('/community-share-revoke'))).toBe(true);
+        expect(plugin.settings.communityShare.scheduledPublishEnabled).toBe(false);
+        expect(domNotices).toContain(t('ui.communityShareSection.privateOfflineNotice'));
     });
 
     it('shows the connection controls without pricing promises or the retired hero card', async () => {

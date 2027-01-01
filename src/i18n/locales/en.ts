@@ -4305,6 +4305,7 @@ export const en = {
             detailsScenes: 'Scenes',
             detailsPostsGoTo: 'Progress posts go to',
             detailsSceneCountsFrom: 'Scene counts from',
+            detailsDailyScenesFrom: 'Scenes per day from',
             detailsPerDay: 'Per day',
             detailsPerDayValue: 'A total for each day',
             detailsWordsPerDay: 'Words per day',

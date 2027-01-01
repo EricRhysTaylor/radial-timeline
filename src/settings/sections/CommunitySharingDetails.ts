@@ -175,7 +175,7 @@ function websiteZone(input: SharingDetailsInput): SharingDetailsZone {
     return zone;
 }
 
-function vaultZones(input: SharingDetailsInput): SharingDetailsZone[] {
+function vaultZones(input: SharingDetailsInput, bookTitle: string | undefined): SharingDetailsZone[] {
     const dates: SharingDetailsZone = {
         title: t('ui.communityShareSection.fromVaultKicker'),
         rows: [
@@ -209,6 +209,8 @@ function vaultZones(input: SharingDetailsInput): SharingDetailsZone[] {
         if (reported) activity.rows.push({ label: t('ui.communityShareSection.detailsSceneCountsFrom'), value: reported.title });
         if (input.sendsDailyActivity) {
             activity.rows.push({ label: t('ui.communityShareSection.detailsPerDay'), value: t('ui.communityShareSection.detailsPerDayValue') });
+            // The scenes finished each day are counted in the active book, whichever book the report is about.
+            if (reported && bookTitle) activity.rows.push({ label: t('ui.communityShareSection.detailsDailyScenesFrom'), value: bookTitle });
             if (input.wordsShared) {
                 activity.rows.push({ label: t('ui.communityShareSection.detailsWordsPerDay'), value: t('ui.communityShareSection.detailsWordsPerDayValue') });
             }
@@ -257,7 +259,7 @@ export function describeSharingDetails(input: SharingDetailsInput): SharingDetai
         ]
     };
 
-    const zones = [head, websiteZone(input), ...vaultZones(input), stays];
+    const zones = [head, websiteZone(input), ...vaultZones(input, bookTitle), stays];
     const { preview } = input;
     const status: SharingDetailsRow | null = preview.ready
         ? {

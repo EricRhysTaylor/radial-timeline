@@ -153,7 +153,7 @@ Set how many acts each book has and what they are called. Each book keeps its ow
 
 *   **For (your book)**: Names the book these settings change, the one open on the timeline. To change another book, switch to it in the timeline's title bar.
 *   **Use in all books**: Gives every book this book's act count and act labels. If a book has scenes in a later act, they show in its last act. The button shows when your books differ.
-*   **Act count**: Sets the number of acts (minimum 3). This divides the Progress, Narrative, and Gossamer rings. Before you change a book's acts, update Radial Timeline on every device you write on.
+*   **Act count**: Sets the number of acts, from 3 to 200. This divides the Progress, Narrative, and Gossamer rings. Before you change a book's acts, update Radial Timeline on every device you write on.
 *   **Act labels**: Optional custom names for your acts.
 *   **Show act labels**: Toggle to hide labels and show only act numbers.
 

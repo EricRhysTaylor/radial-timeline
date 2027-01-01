@@ -8835,6 +8835,7 @@ export const en = {
                 runtime: 'Runtime AI',
                 summary: 'Summary refresh',
                 pulse: 'Pulse',
+                pulseLinks: 'Pulse links',
                 gossamer: 'Gossamer',
                 inquiry: 'Inquiry',
                 onboarding: 'Manuscript import',

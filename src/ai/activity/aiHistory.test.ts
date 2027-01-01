@@ -51,6 +51,24 @@ describe('Vault-local AI history', () => {
         expect(JSON.stringify([...data])).not.toContain('private response');
     });
 
+    it('merges a late reply and log with jobs written by a reloaded plugin', () => {
+        const { activity: old, reload, day } = fixture();
+        const job = old.begin({ name: 'Pulse', features: ['PulseAnalysis'] });
+        const late = old.noteCallSent('PulseAnalysis', job.id);
+        old.noteCallFinished(old.noteCallSent('PulseAnalysis', job.id), { kind: 'priced', costUSD: 1 });
+        job.end('stopped');
+        const fresh = reload();
+        fresh.noteCallFinished(fresh.noteCallSent('TimelineAuditAI'), { kind: 'priced', costUSD: 0.5 });
+        old.noteCallFinished(late, { kind: 'priced', costUSD: 0.25 });
+        old.linkLog(job.id, 'late.md');
+        for (const instance of [fresh, reload()]) {
+            expect(instance.today().costUSD).toBe(1.75);
+            expect(instance.history.range(day(), 1, 0)[0]).toMatchObject({
+                requests: 3, costUSD: 1.75, runs: [{ costUSD: 0.5 }, { costUSD: 1.25, log: 'late.md' }]
+            });
+        }
+    });
+
     it('counts a late reply on its return day and updates only its own stopped run', () => {
         const { activity: a, day, advance, reload } = fixture();
         const old = a.begin({ name: 'Inquiry', features: ['Inquiry'] });

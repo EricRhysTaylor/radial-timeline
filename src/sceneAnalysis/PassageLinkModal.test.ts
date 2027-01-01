@@ -2,13 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type RadialTimelinePlugin from '../main';
 import { makeFile } from '../../tests/helpers/obsidianFixtures';
 import { FakeElement, resetFakeDom } from '../../tests/mocks/fakeDom';
+import { AiActivity } from '../ai/activity/aiActivity';
+import { requestProvider } from '../api/providerTransport';
+import { buildDefaultAiSettings } from '../ai/settings/aiSettings';
 import { getCredential } from '../ai/credentials/credentials';
 import { validateProviderKeyQuick } from '../ai/credentials/keyValidation';
 import { locatePassages } from './locatePassages';
 import { reservePulseRun, revokePulsePermission } from './pulseRunGuard';
 import { checkPassageKeys, passagePicker, suggestedLinker } from './passagePicker';
 import { linkingScope, PassageLinkModal } from './PassageLinkModal';
-import { passageFindings, pulseLinesFrom } from './passageLookup';
+import { passageFindings, passageInput, pulseLinesFrom } from './passageLookup';
 import type { SavedPassages } from './PulsePassageStore';
 
 const dom = vi.hoisted(() => ({
@@ -75,7 +78,15 @@ vi.mock('../../tests/mocks/obsidian', async importOriginal => {
     };
 });
 vi.mock('../utils/domTooltip', () => ({ setTooltip: vi.fn(), setAccessibleLabel: vi.fn() }));
-vi.mock('../ai/credentials/credentials', () => ({ getCredential: vi.fn() }));
+vi.mock('../ai/credentials/credentials', async original => ({
+    ...await original<typeof import('../ai/credentials/credentials')>(), getCredential: vi.fn()
+}));
+vi.mock('../api/providerTransport', async original => ({
+    ...await original<typeof import('../api/providerTransport')>(), requestProvider: vi.fn()
+}));
+vi.mock('../ai/log', async original => ({
+    ...await original<typeof import('../ai/log')>(), ensurePulseLogsRoot: async () => null
+}));
 vi.mock('../ai/credentials/keyValidation', () => ({ validateProviderKeyQuick: vi.fn() }));
 vi.mock('./locatePassages', () => ({ locatePassages: vi.fn(), locatingPassages: vi.fn(() => false) }));
 
@@ -210,6 +221,8 @@ describe('saved Pulse linking', () => {
         vi.mocked(getCredential).mockImplementation(async (_, provider) => provider === 'openai' ? 'sk-test' : '');
         const plugin = {
             app: {},
+            aiActivity: new AiActivity(),
+            showAiActivity: vi.fn(),
             settings: {
                 activeBookId: 'b1', sourcePath: 'Book', showFullTripletAnalysis: true,
                 enableAiSceneAnalysis: true, pulsePassageDefault: 'luna',
@@ -220,6 +233,90 @@ describe('saved Pulse linking', () => {
         } as unknown as RadialTimelinePlugin;
         return plugin;
     }
+
+    it.each(['finished', 'stopped'])('counts a pinned Haiku reply once for Pulse links and Today when %s', async outcome => {
+        const plugin = aiLinkingFixture();
+        const activity = plugin.aiActivity;
+        const saved = (await plugin.pulsePassages.scanBook(() => true)).saved[0];
+        plugin.settings.aiSettings = buildDefaultAiSettings();
+        plugin.settings.pulsePassageDefault = 'haiku';
+        vi.mocked(getCredential).mockImplementation(async (_, provider) => provider === 'anthropic' ? 'fixture' : '');
+        const commit = vi.fn(async () => true);
+        Object.assign(plugin.pulsePassages, { prepare: async () => ({
+            input: passageInput(saved.findings, { current: 'The pin caught the light.' }), guard: async () => true, commit
+        }) });
+        const real = await vi.importActual<typeof import('./locatePassages')>('./locatePassages');
+        vi.mocked(locatePassages).mockImplementationOnce(real.locatePassages);
+        vi.mocked(requestProvider).mockImplementationOnce(async () => {
+            if (outcome === 'stopped') activity.requestStop(activity.running()[0].id);
+            return {
+                status: 200, headers: {}, text: '', retryCount: 0,
+                json: { stop_reason: 'end_turn', content: [{ type: 'text', text: '{"F1":"C1"}' }],
+                    usage: { input_tokens: 1200, output_tokens: 20 } }
+            };
+        });
+        const modal = new PassageLinkModal(plugin, { saved, pinned: () => true });
+        modal.open();
+        await vi.waitFor(() => expect(dom.selects.some(s => s.el.value === 'haiku')).toBe(true));
+        await modal.contentEl.buttonNamed('Find passages').click();
+        await vi.waitFor(() => expect(modal.contentEl.buttonNamed('Close')).toBeDefined());
+        expect(requestProvider).toHaveBeenCalledOnce();
+        if (outcome === 'stopped') expect(commit).not.toHaveBeenCalled();
+        else expect(commit).toHaveBeenCalledWith(expect.any(Object), expect.any(Function), 'claude-haiku-5-5');
+        expect(activity.today().pricedCalls).toBe(1);
+        expect(activity.today().costUSD).toBeGreaterThan(0);
+        expect(activity.last()).toMatchObject({ name: 'Pulse links', outcome, spend: activity.today() });
+        expect(activity.running()).toEqual([]);
+        await modal.contentEl.buttonNamed('AI activity').click();
+        expect(plugin.showAiActivity).toHaveBeenCalledOnce();
+    });
+
+    it.each(['panel', 'lookup', 'close'])('stops the whole batch from %s while a reply is pending', async source => {
+        const plugin = aiLinkingFixture();
+        const activity = plugin.aiActivity;
+        const saved = (await plugin.pulsePassages.scanBook(() => true)).saved[0];
+        vi.mocked(plugin.pulsePassages.scanBook).mockResolvedValueOnce({ saved: [saved, saved, saved], skipped: 0 });
+        let finish!: () => void;
+        let allowed!: () => boolean;
+        vi.mocked(locatePassages).mockResolvedValueOnce(undefined).mockImplementationOnce((_, _entry, _mode, valid) =>
+            new Promise(resolve => {
+                allowed = valid;
+                finish = () => resolve(undefined);
+            }));
+        const modal = new PassageLinkModal(plugin);
+        modal.open();
+        await vi.waitFor(() => expect(dom.selects.some(s => s.el.value === 'luna')).toBe(true));
+        expect(activity.running()).toEqual([]);
+        await modal.contentEl.buttonNamed('Find passages').click();
+        await vi.waitFor(() => expect(locatePassages).toHaveBeenCalledTimes(2));
+        const [job] = activity.running();
+        expect(job).toMatchObject({ name: 'Pulse links', current: 2, total: 3, canStop: true });
+        if (source === 'panel') activity.requestStop(job.id);
+        else if (source === 'lookup') await modal.contentEl.buttonNamed('Stop lookup').click();
+        else modal.close();
+        expect(allowed()).toBe(false);
+        expect(activity.running()[0].stopping).toBe(true);
+        if (source !== 'close') expect(modal.contentEl.buttonNamed('Stopping…').disabled).toBe(true);
+        finish();
+        await vi.waitFor(() => expect(activity.running()).toEqual([]));
+        expect(activity.last()?.outcome).toBe('stopped');
+        expect(locatePassages).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the reason when a spending cap switches linking to text search', async () => {
+        const plugin = aiLinkingFixture();
+        vi.mocked(locatePassages).mockImplementationOnce(async (_, _entry, _mode, _valid, batch) => {
+            batch?.recordFailure({ aiReason: 'spend_cap' });
+            return { count: 1, fallback: true };
+        });
+        const modal = new PassageLinkModal(plugin);
+        modal.open();
+        await vi.waitFor(() => expect(dom.selects.some(s => s.el.value === 'luna')).toBe(true));
+        await modal.contentEl.buttonNamed('Find passages').click();
+        await vi.waitFor(() => expect(modal.contentEl.buttonNamed('Close')).toBeDefined());
+        expect(modal.contentEl.content).toContain('Used text search');
+        expect(plugin.aiActivity.unseen()).toMatchObject({ outcome: 'stoppedItself', reason: 'spend_cap' });
+    });
 
     it('blocks Start with locateChanged if AI is disabled after the modal opened while an AI model is selected', async () => {
         const plugin = aiLinkingFixture();
@@ -252,6 +349,7 @@ describe('saved Pulse linking', () => {
         expect(allowed()).toBe(false);
         finish();
         await vi.waitFor(() => expect(modal.contentEl.buttons.some(b => b.text === 'Close')).toBe(true));
+        expect(plugin.aiActivity.last()?.outcome).toBe('stopped');
         const release = reservePulseRun(plugin);
         expect(release).toBeDefined();
         release?.();

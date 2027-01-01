@@ -1,3 +1,4 @@
+import { ButtonComponent } from 'obsidian';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import { t } from '../i18n';
 import { parseDuration, parseWhenClock, formatWhenDate } from '../utils/date';
@@ -19,9 +20,9 @@ export function coverage(times: DraftTiming[]): string {
 }
 
 export function timeButton(parent: HTMLElement, text: string, action: () => void, selected?: boolean): HTMLButtonElement {
-    const button = parent.createEl('button', { text, attr: { type: 'button' } });
+    const button = new ButtonComponent(parent).setButtonText(text).onClick(action).buttonEl;
+    button.type = 'button';
     if (selected !== undefined) button.setAttribute('aria-pressed', String(selected));
-    button.addEventListener('click', action);
     return button;
 }
 
@@ -111,13 +112,13 @@ export function renderChronology(host: ReviewHost, panel: HTMLElement, times: Dr
             const save = timeButton(tools, t('ui.dropTime.use'), () => accept(box.value.trim()));
             save.disabled = true;
             const hint = section.createDiv({ cls: 'ert-one-drop__muted' });
-            box.addEventListener('input', () => {
+            host.scope.registerDomEvent(box, 'input', () => {
                 const value = box.value.trim();
                 const valid = !!value && (name === 'When' ? !!parseWhenClock(value, true) : !!parseDuration(value));
                 save.disabled = !valid || value === timing[name];
                 hint.setText(value && !valid ? t(name === 'When' ? 'ui.dropTime.dateHint' : 'ui.dropTime.durationHint') : '');
             });
-            box.addEventListener('keydown', event => { if (event.key === 'Enter' && !save.disabled) save.click(); });
+            host.scope.registerDomEvent(box, 'keydown', event => { if (event.key === 'Enter' && !save.disabled) save.click(); });
             if (timing[name]) timeButton(tools, t('ui.dropTime.remove'), () => accept(''));
             if (suggestion) {
                 timeButton(section, t('ui.dropTime.suggestion', { value: suggestion }), () => accept(suggestion)).addClass('ert-review-time__use');

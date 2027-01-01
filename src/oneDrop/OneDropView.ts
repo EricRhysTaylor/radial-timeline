@@ -468,7 +468,7 @@ export class OneDropView extends ItemView {
                 const ack = label.createEl('input', { type: 'checkbox' });
                 ack.checked = !!review.confirmed;
                 label.createSpan({ text: t('ui.dropTime.exclude') });
-                ack.addEventListener('change', () => { review.confirmed = ack.checked; drawFoot(); });
+                host.scope.registerDomEvent(ack, 'change', () => { review.confirmed = ack.checked; drawFoot(); });
             }
             if (resume) {
                 line.createSpan({ text: t('ui.dropTime.saved') });

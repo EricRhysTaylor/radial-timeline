@@ -74,34 +74,30 @@ export function readStatusTile(fill: string): { status: Status; stage: string } 
 const PATTERN_STEP = 12;
 /** The opacity the built-in patterns are drawn at. One an author made fainter than this stays that much fainter. */
 const USUAL_OPACITY = 0.4;
-/** A stage color that must be more solid than this to stand out is too near the color under it. */
-const MOST_OPACITY = 0.8;
 
-/** The least opacity at which `ink` over `under` stands out by `step`. Null when even the solid color does not. */
-function opacityFor(under: Rgb, ink: Rgb, step: number): number | null {
-    for (let percent = 1; percent <= 100; percent++) {
+/** The least opacity at which `ink` over `under` stands out by `step`. */
+function opacityFor(under: Rgb, ink: Rgb, step: number): number {
+    for (let percent = 1; percent < 100; percent++) {
         const mix = (from: number, to: number): number => from + (to - from) * percent / 100;
         const seen = { r: mix(under.r, ink.r), g: mix(under.g, ink.g), b: mix(under.b, ink.b) };
         if (colorDifference(under, seen) >= step) return percent / 100;
     }
-    return null;
+    return 1;
 }
 
 /**
- * A pattern is drawn in the stage color, more solid where that color is weak on the one under it,
- * so every stage's pattern stands out about equally. Where the two are too close it is a darker or lighter shade.
+ * A pattern is a darker shade of the color under it, or a lighter one on a dark color. It takes nothing
+ * from the scene's stage, so a status looks the same in every stage.
  */
-function motifPaint(base: string, stageColor: string, ownOpacity: number): { color: string; opacity: number } {
+function motifPaint(base: string, ownOpacity: number): { color: string; opacity: number } {
+    // Black and white are strong, so a pattern is drawn lighter than its own opacity.
+    const usual = ownOpacity * 0.7;
     const under = hexToRgb(completeHexColor(base) ?? '');
-    const stage = hexToRgb(completeHexColor(stageColor) ?? '');
-    if (!under || !stage) return { color: stageColor, opacity: ownOpacity };
-    const step = PATTERN_STEP * Math.min(1, ownOpacity / USUAL_OPACITY);
-    const needed = opacityFor(under, stage, step);
-    if (needed !== null && needed <= MOST_OPACITY) return { color: stageColor, opacity: Math.max(ownOpacity, needed) };
+    if (!under) return { color: '#000000', opacity: usual };
     const dark = 0.299 * under.r + 0.587 * under.g + 0.114 * under.b < 110;
     const shade = dark ? { r: 255, g: 255, b: 255 } : { r: 0, g: 0, b: 0 };
-    // Black and white are stronger than a stage color, so they are drawn lighter.
-    return { color: dark ? '#ffffff' : '#000000', opacity: Math.max(ownOpacity * 0.7, opacityFor(under, shade, step) ?? 0) };
+    const step = PATTERN_STEP * Math.min(1, ownOpacity / USUAL_OPACITY);
+    return { color: dark ? '#ffffff' : '#000000', opacity: Math.max(usual, opacityFor(under, shade, step)) };
 }
 
 /**
@@ -116,7 +112,7 @@ export function renderStatusTile(id: string, status: Status, stageColor: string,
     if (pattern) {
         // Shipped colors are compared by their hex: the CSS variable holds the same one.
         const own = Number(pattern.fillOpacity);
-        const paint = motifPaint(statusBase(status, stageColor, looks, true), stageColor, Number.isFinite(own) ? own : USUAL_OPACITY);
+        const paint = motifPaint(statusBase(status, stageColor, looks, true), Number.isFinite(own) ? own : USUAL_OPACITY);
         const fillRule = pattern.fillRule === 'evenodd' || pattern.fillRule === 'nonzero' ? ` fill-rule="${pattern.fillRule}"` : '';
         motif = `
         <g transform="scale(${scale})">

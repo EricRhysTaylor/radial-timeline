@@ -72,12 +72,13 @@ describe('sanitizeStoredHeroPatterns', () => {
 });
 
 describe('renderDefs', () => {
-    it.each([false, true])('uses solid status tiles and preserves motif opacity (portable %s)', portable => {
+    it.each([false, true])('uses solid status tiles and keeps opacity to the motif (portable %s)', portable => {
         const svg = renderDefs({ Zero: '#123456' }, 1, portable, statusLooks({ workingPatternId: validPattern.id, customWorkingPatterns: [validPattern] }));
         const tiles = svg.match(/<pattern [^>]+>\s*<rect [^>]+>/g);
         expect(tiles).toHaveLength(2);
         for (const tile of tiles!) expect(tile).not.toMatch(/opacity=/);
-        expect(svg).toContain('fill-opacity="0.4"');
+        // 0.7 of the pattern's own 0.4: its ink is black.
+        expect(svg).toContain('fill="#000000" fill-opacity="0.28"');
         expect(svg).toContain('opacity="0.5"');
     });
 

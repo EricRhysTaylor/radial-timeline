@@ -620,12 +620,6 @@ export function buildDailyWritingSessionProgress(params: {
     };
 }
 
-/** The sessions on record, and whether ones older than these may be missing. */
-export interface SessionHistory {
-    sessions: WritingSessionRecord[];
-    olderMayBeMissing: boolean;
-}
-
 /** What a session adds to its day. `sessionDate` is the day it is credited to. */
 export type SessionPostDayEntry = Pick<WritingSessionRecord, 'id' | 'mode' | 'sessionDate' | 'startedAt' | 'endedAt' | 'elapsedMs' | 'wordsAdded'>;
 
@@ -635,21 +629,20 @@ export type SessionPostDayEntry = Pick<WritingSessionRecord, 'id' | 'mode' | 'se
  * session minutes; a "both" session counts words when it has drafted words and
  * a word target, else minutes. Undefined when that target is not set, for
  * words when the session itself adds none to the day's drafted words, and when
- * the day may have had sessions that `sessions` no longer holds.
+ * the session is credited to an earlier day and `sessions` is at its limit:
+ * that day may have had sessions it no longer holds.
  */
 export function buildSessionPostDay(params: {
     session: SessionPostDayEntry;
     targetMode?: WritingSessionTargetMode;
     sessions: WritingSessionRecord[];
-    /** Older sessions than these may be missing. Then only days after the first one's count as known. */
-    olderMayBeMissing?: boolean;
     dailyTargetMinutes?: number;
     dailyTargetWords?: number;
 }): SessionPostDay | undefined {
     const { session } = params;
     const targetMode = coerceTargetMode(params.targetMode);
     const date = coerceSessionDate(session.sessionDate, session.endedAt);
-    if (params.olderMayBeMissing && !params.sessions.some(other => dateKey(other.endedAt) < date)) return undefined;
+    if (params.sessions.length >= MAX_SESSION_RECORDS && date < dateKey(session.startedAt)) return undefined;
     const day = buildDailyWritingSessionProgress({
         date,
         sessions: [...params.sessions.filter(other => other.id !== session.id), { ...session, source: 'timer' }],
@@ -1407,33 +1400,12 @@ export class WritingSessionService {
         });
     }
 
-    /**
-     * Every session on record: settings keep the last MAX_SESSION_RECORDS, and
-     * the author's archive in the vault holds the ones before them too.
-     */
-    async readSessionHistory(): Promise<SessionHistory> {
-        const kept = this.getSettings().records;
-        const vault = this.plugin.app?.vault;
-        const file = vault?.getAbstractFileByPath(PORTABLE_LOG_PATH);
-        let archive: PortableSessionLogRead = { kind: 'ok', records: [] };
-        if (vault && file instanceof TFile) {
-            try { archive = parsePortableSessionLog(await vault.read(file)); }
-            catch (error) { archive = { kind: 'unreadable', reason: String(error) }; }
-        }
-        const byId = new Map((archive.kind === 'ok' ? archive.records : []).map(record => [record.id, record]));
-        for (const record of kept) byId.set(record.id, record);
-        return {
-            sessions: [...byId.values()],
-            olderMayBeMissing: archive.kind === 'unreadable' || kept.length >= MAX_SESSION_RECORDS,
-        };
-    }
-
     /** The day a session's feed post shows, for a session about to be saved (buildSessionPostDay). */
-    getSessionPostDay(session: SessionPostDayEntry, targetMode: WritingSessionTargetMode | undefined, history: SessionHistory): SessionPostDay | undefined {
+    getSessionPostDay(session: SessionPostDayEntry, targetMode: WritingSessionTargetMode | undefined): SessionPostDay | undefined {
         return buildSessionPostDay({
             session,
             targetMode,
-            ...history,
+            sessions: this.getSettings().records,
             dailyTargetMinutes: this.getDefaultGoalMinutes(),
             dailyTargetWords: this.getDefaultGoalWords(),
         });

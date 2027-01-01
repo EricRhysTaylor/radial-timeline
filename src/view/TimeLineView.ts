@@ -2443,13 +2443,12 @@ export class RadialTimelineView extends ItemView {
                     beforeHours: pending?.beforeHours ?? beforeHours, activeMs: pending ? pending.minutes * 60000 : entry?.activeMs ?? 0, typedWords: pending?.words ?? entry?.typedWords ?? 0,
                 };
             }));
-            const history = await service.readSessionHistory();
             const feedShare = {
                 eligible: canPostSessionsToFeed(this.plugin),
                 defaultOn: service.isPostSessionsToFeedEnabled(),
                 dayFor: (figures: { sessionDate: string; elapsedMs: number; wordsAdded?: number }) => service.getSessionPostDay({
                     id: active.id, mode: active.mode, startedAt: active.startedAt, endedAt: new Date().toISOString(), ...figures,
-                }, active.targetMode, history),
+                }, active.targetMode),
             };
             new WritingSessionCompletionModal(this.app, active, service.getActiveElapsedMs(), sceneSuggestions, {
                 typedWords: active.typedWords,

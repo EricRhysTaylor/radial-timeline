@@ -19,7 +19,7 @@ import type RadialTimelinePlugin from '../main';
 import { getAIClient } from '../ai/runtime/aiClient';
 import { featureRequiredCapabilities } from '../ai/runtime/featureCapabilities';
 import type { AIProviderId, Capability } from '../ai/types';
-import { calendarDayDelta, dateClock, parseWhenField, formatWhenDate, PROSE_ERA_SOURCE, PROSE_YEAR_SOURCE, proseDateWhen, splitWhenEra } from '../utils/date';
+import { calendarDayDelta, dateClock, parseWhenClock, parseWhenField, formatWhenDate, PROSE_ERA_SOURCE, PROSE_YEAR_SOURCE, proseDateWhen, splitWhenEra } from '../utils/date';
 import { utcWallClock, wallClockAsUtc, wallClockToMoment } from '../utils/timeZones';
 import { calendarWorld, sameSceneClock, sceneClockPlace, worldWhenWhere, zoneCity } from '../utils/sceneClockLabel';
 import type { SceneClock } from '../utils/sceneClock';
@@ -192,12 +192,12 @@ interface WrittenDate {
 /** The match with up to this many characters of the text on each side, so the author sees how the date is used. */
 const SNIPPET_CONTEXT_CHARS = 60;
 
-function findWrittenDates(text: string, source: TimelineAuditEvidenceSource): WrittenDate[] {
+export function findWrittenDates(text: string, source: TimelineAuditEvidenceSource, strict = false): WrittenDate[] {
     const dates: WrittenDate[] = [];
     for (const { pattern, extract } of WRITTEN_DATE_PATTERNS) {
         for (const match of text.matchAll(pattern)) {
             const raw = extract(match);
-            const when = raw ? parseWhenField(raw) : null;
+            const when = raw && (!strict || parseWhenClock(raw, true)) ? parseWhenField(raw) : null;
             if (!when) continue;
             const start = Math.max(0, match.index - SNIPPET_CONTEXT_CHARS);
             const end = Math.min(text.length, match.index + match[0].length + SNIPPET_CONTEXT_CHARS);

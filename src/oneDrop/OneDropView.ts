@@ -20,6 +20,10 @@ import { paintPalette } from '../renderer/utils/subplotColors';
 import { timelineSetup } from '../utils/bookSetup';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import { draftBook, EditHistory, startingEdits, startingMapping, type DraftBook } from './importDraft';
+import { TimelineMode } from '../modes/ModeDefinition';
+import { draftMatches, draftTimings } from './draftTiming';
+import { coverage, renderChronology, timeButton, type TimeReview } from './timeReview';
+import { resumeTiming, saveTiming, timingKey } from './timingCheckpoint';
 import { getOverlappingBook } from '../utils/books';
 import { countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type Allowed, type PlannedImport } from './importBook';
 import { draftSubplotColors, drawImportWheel, importWheelSettings, type ImportWheel } from './importWheel';
@@ -38,6 +42,10 @@ interface Review {
     source: ManuscriptFiles;
     reading: Extract<ManuscriptReading, { kind: 'read' }>;
     history: EditHistory;
+    time: TimeReview;
+    checkpoint?: string;
+    confirmed?: boolean;
+    resumePending?: boolean;
     folds: ReviewFolds;
     openScene: number | null;
 }
@@ -71,10 +79,16 @@ function startWriting(plugin: RadialTimelinePlugin, plan: PlannedImport, write: 
         .then(async outcome => {
             writing = null;
             if (outcome.kind !== 'done') return outcome;
+            if (plan.checkpoint?.startsWith('radial-timeline:drop-time:')) saveTiming(plugin.app, plan.checkpoint);
             keptReview = null;
             onImported?.();
-            new Notice(t('ui.onboardingModal.importedNotice', { count: outcome.plan.notes.length, folder: outcome.plan.folder }));
+            const result = t(outcome.keptChanges ? 'ui.dropTime.changedSummary' : 'ui.dropTime.checked');
+            new Notice(t('ui.onboardingModal.importedNotice', { count: outcome.plan.notes.length, folder: outcome.plan.folder }) + '\n' + result);
             await plugin.getTimelineService().activateView();
+            if (plugin.getActiveBook()?.id === plan.bookId) {
+                const view = plugin.getTimelineViews()[0];
+                await view?.getModeManager().switchMode(plan.chronologue ? TimelineMode.CHRONOLOGUE : TimelineMode.NARRATIVE);
+            }
             return outcome;
         });
     writing = job;
@@ -152,6 +166,11 @@ export class OneDropView extends ItemView {
             if (outcome.kind === 'done') { this.leaf.detach(); return; }
             if (screen !== this.screen) return; // The author closed the tab.
             if (outcome.kind === 'stopped') { await this.showUnfinished(outcome.plan, outcome.message, outcome.goAhead); return; }
+            if (outcome.pending) {
+                keptReview = null;
+                this.showDrop({ message: outcome.message, showExportHelp: false });
+                return;
+            }
             new Notice(outcome.message, 10000);
             this.showStart();
         });
@@ -257,7 +276,23 @@ export class OneDropView extends ItemView {
             return;
         }
         if (screen !== this.screen) return; // The author closed the tab or chose again while this was read.
-        if (reading.kind === 'stopped') { this.showDrop(reading); return; }
+        if (reading.kind === 'stopped') {
+            this.showDrop(reading);
+            const omitted = reading.omit;
+            const next = this.contentEl.querySelector<HTMLElement>('.ert-one-drop__panel');
+            if (omitted && next && source.files.length > 1) {
+                timeButton(next, t('ui.dropTime.omit', { name: omitted }), () => {
+                    const load = async (): Promise<ManuscriptFiles> => {
+                        const fresh = choice.canReload ? await choice.load() : source;
+                        const files = fresh.files.filter(item => item.path !== omitted);
+                        return { ...fresh, files, omitted: [...(fresh.omitted ?? []), omitted] };
+                    };
+                    void this.read({ ...choice, load }, { onImported });
+                });
+            }
+            return;
+        }
+        if (reading.kind === 'read' && source.omitted?.length) reading.warnings.push(t('ui.oneDrop.leftOut', { names: source.omitted.join(', ') }));
         if (reading.kind === 'problems') {
             renderScrivenerProblems(panel, source.name, reading.problems, {
                 onRecheck: () => {
@@ -276,18 +311,33 @@ export class OneDropView extends ItemView {
             mapping: startingMapping(reading.model, reading.fromScrivener),
             startingActs: getConfiguredActCount(this.plugin.settings, undefined),
         }, reading.doubts);
-        keptReview = { source, reading, onImported, history: new EditHistory(edits), folds: { columns: false, addingSubplot: false, acts: new Set() }, openScene: null };
+        const checkpoint = await timingKey(reading.model, edits.mapping);
+        if (screen !== this.screen) return;
+        const time: TimeReview = { active: false, clock: false, hideWheel: false, flagged: false, evidence: new Map() };
+        keptReview = { source, reading, onImported, checkpoint, time, history: new EditHistory(edits), folds: { columns: false, addingSubplot: false, acts: new Set() }, openScene: null };
         this.showReview(keptReview);
     }
 
     private showReview(review: Review): void {
-        const { source, reading, history, folds } = review;
+        const { source, reading, history, folds, time } = review;
         const { head, body, wheel: wheelHost, stage, panel, foot } = this.frame(t('ui.onboardingScrivenerReview.reviewTitle'),
             reading.fromScrivener ? t('ui.onboardingScrivenerReview.badge') : t('ui.onboardingModal.importBadge'));
         const makeBook = (): DraftBook => draftBook(reading.model, history.current, (model, options) => this.service.buildStructureOnlyProposals(model, options));
         const bookColors = (): readonly string[] => history.current.ringColors ?? timelineSetup(this.plugin.settings).subplotColors;
         const actLabel = (act: number): string => resolveActLabel(act - 1, parseActLabels(importWheelSettings(this.plugin.settings, '', book.actCount), undefined));
         let book = makeBook();
+        const destination = () => this.service.destinationFor({ id: 'import', title: history.current.title.trim(), sourceFolder: source.vaultFolder });
+        let times = draftTimings(this.plugin, book, destination());
+        if (review.checkpoint && review.resumePending === undefined) {
+            try { review.resumePending = !!resumeTiming(this.app, review.checkpoint, history.current, times); }
+            catch { review.checkpoint = undefined; }
+        }
+        const heading = this.contentEl.querySelector<HTMLElement>('.ert-one-drop__title');
+        const controls = head.createDiv({ cls: 'ert-review-time__tools' });
+        let local = !!review.checkpoint;
+        let savedEdits = history.current;
+        let normalScroll = 0;
+        let enteredTime = false;
         let wheel: ImportWheel;
         let lit: number | null = null;
 
@@ -318,6 +368,7 @@ export class OneDropView extends ItemView {
             const colors = bookColors();
             paintPalette(body, colors);
             wheel = drawImportWheel(this.plugin, wheelHost, book, {
+                timings: time.clock ? times : undefined,
                 title, stage: publishStage, openScene: review.openScene, ringColors: colors,
                 label: t('ui.oneDrop.wheelLabel', { title, scenes: tCount('scene', book.scenes.length) }),
             });
@@ -326,7 +377,32 @@ export class OneDropView extends ItemView {
         };
         const drawFoot = (): void => {
             foot.empty();
-            new ButtonComponent(foot).setButtonText(t('ui.onboardingModal.chooseAnotherManuscript')).onClick(() => { keptReview = null; this.showDrop(null); });
+            if (time.active) {
+                timeButton(foot, t('ui.dropTime.back'), () => {
+                    time.active = false;
+                    redraw();
+                    panel.scrollTop = normalScroll;
+                    panel.querySelector<HTMLElement>('.ert-review-time__enter')?.focus({ preventScroll: true });
+                });
+                foot.createDiv({ cls: 'ert-one-drop__spacer' });
+                foot.createDiv({ cls: 'ert-one-drop__muted', text: t(local ? 'ui.dropTime.local' : 'ui.dropTime.session') });
+                return;
+            }
+            new ButtonComponent(foot).setButtonText(t('ui.onboardingModal.chooseAnotherManuscript')).onClick(() => {
+                if (history.canUndo || history.canRedo) {
+                    foot.empty();
+                    foot.createSpan({ text: t('ui.dropTime.abandon') });
+                    timeButton(foot, t('common.cancel'), drawFoot);
+                    timeButton(foot, t('ui.dropTime.discard'), () => {
+                        saveTiming(this.app, review.checkpoint);
+                        keptReview = null;
+                        this.showDrop(null);
+                    });
+                    return;
+                }
+                keptReview = null;
+                this.showDrop(null);
+            });
             foot.createDiv({ cls: 'ert-one-drop__spacer' });
             const target: BookProfile = { id: 'import', title: history.current.title.trim(), sourceFolder: source.vaultFolder };
             const destination = this.service.destinationFor(target);
@@ -342,11 +418,15 @@ export class OneDropView extends ItemView {
             const leftOut = reading.doubts.filter(doubt => isLeftOut(history.current, doubt)).length;
             if (leftOut > 0) foot.createDiv({ cls: 'ert-one-drop__where', text: tCount('pieceLeftOut', leftOut) });
             new ButtonComponent(foot).setButtonText(t('common.cancel')).onClick(() => this.leaf.detach());
-            new ButtonComponent(foot).setCta().setDisabled(!target.title || taken || !!overlap)
+            const matches = draftMatches(reading.model, history.current, book);
+            if (!matches) foot.createDiv({ cls: 'ert-onb-warn', text: t('ui.dropTime.mismatch') });
+            new ButtonComponent(foot).setCta().setDisabled(!matches || !target.title || taken || !!overlap || !!review.resumePending || (!!reading.needsConfirmation && !review.confirmed))
                 .setButtonText(t('ui.onboardingScrivenerReview.importScenes', { scenes: tCount('scene', book.scenes.length) }))
                 .onClick(() => {
                     try {
                         const plan = planImport({ title: target.title, folder: destination, actCount: book.actCount, subplotColors: bookColors(), proposals: book.proposals }, this.plugin.settings, this.deps.computer);
+                        plan.chronologue = time.clock && times.some(row => row.when);
+                        plan.checkpoint = review.checkpoint;
                         this.showWriting(startWriting(this.plugin, plan, importBook, review.onImported));
                     } catch (error) {
                         console.error('One drop: the notes could not be made:', error);
@@ -357,7 +437,77 @@ export class OneDropView extends ItemView {
         const drawPanel = (): void => {
             this.screen.removeChild(this.panelEvents);
             this.panelEvents = this.screen.addChild(new Component());
+            controls.empty();
+            head.toggleClass('ert-review-time__history', time.active);
+            heading?.setText(time.active ? t('ui.dropTime.review') : t('ui.onboardingScrivenerReview.reviewTitle'));
+            const badge = this.contentEl.querySelector<HTMLElement>('.ert-one-drop__tag');
+            badge?.setText(time.active ? t('ui.dropTime.draft') : reading.fromScrivener ? t('ui.onboardingScrivenerReview.badge') : t('ui.onboardingModal.importBadge'));
+            body.toggleClass('ert-review-time', time.active);
+            body.toggleClass('ert-review-time--solo', time.active && time.hideWheel);
+            under.toggleClass('ert-review-time--hidden', time.active);
+            if (time.active) {
+                for (const clock of [false, true]) {
+                    timeButton(controls, t(clock ? 'ui.dropTime.chrono' : 'ui.dropTime.narrative'), () => {
+                        time.clock = clock;
+                        drawWheel();
+                        drawPanel();
+                        controls.querySelector<HTMLElement>('[aria-pressed=true]')?.focus();
+                    }, time.clock === clock);
+                }
+                timeButton(controls, t(time.hideWheel ? 'ui.dropTime.show' : 'ui.dropTime.hide'), () => {
+                    time.hideWheel = !time.hideWheel;
+                    drawPanel();
+                    controls.querySelector<HTMLElement>('button:last-child')?.focus();
+                });
+                renderChronology(host, panel, times, time);
+                return;
+            }
             renderReviewPanel(host, panel);
+            const line = panel.createDiv({ cls: 'ert-review-time__tools' });
+            panel.querySelector('.ert-one-drop__bookrow')?.after(line);
+            if (reading.needsConfirmation) {
+                const warning = panel.querySelectorAll('.ert-onb-warn');
+                warning.item(warning.length - 1)?.after(line);
+                const label = line.createEl('label', { cls: 'ert-review-time__ack' });
+                const ack = label.createEl('input', { type: 'checkbox' });
+                ack.checked = !!review.confirmed;
+                label.createSpan({ text: t('ui.dropTime.exclude') });
+                host.scope.registerDomEvent(ack, 'change', () => { review.confirmed = ack.checked; drawFoot(); });
+            }
+            if (review.resumePending) {
+                line.createSpan({ text: t('ui.dropTime.saved') });
+                timeButton(line, t('ui.dropTime.resume'), () => {
+                    if (review.checkpoint) {
+                        const restored = resumeTiming(this.app, review.checkpoint, history.current, times);
+                        if (!restored) {
+                            new Notice(t('ui.dropTime.stale'));
+                            return;
+                        }
+                        history.commit(restored);
+                    }
+                    review.resumePending = false;
+                    redraw();
+                });
+                timeButton(line, t('ui.dropTime.discard'), () => {
+                    review.resumePending = false;
+                    saveTiming(this.app, review.checkpoint);
+                    redraw();
+                });
+            } else {
+                timeButton(line, t('ui.dropTime.enter'), () => {
+                    normalScroll = panel.scrollTop;
+                    time.active = true;
+                    time.flagged = false;
+                    time.hideWheel = body.clientWidth <= 820;
+                    if (!enteredTime) time.clock = true;
+                    enteredTime = true;
+                    redraw();
+                    panel.scrollTop = 0;
+                    panel.querySelector<HTMLElement>('[data-time=all]')?.focus();
+                    panel.querySelector<HTMLElement>('.ert-review-time__item.is-open')?.scrollIntoView({ block: 'nearest' });
+                }).addClass('ert-review-time__enter');
+                if (times.some(row => row.When || row.Duration)) line.createSpan({ cls: 'ert-one-drop__muted', text: coverage(times) });
+            }
             renderRingColors(host, ringColors, this.plugin.settings);
         };
         const drawHistory = (): void => { undo.disabled = !history.canUndo; redo.disabled = !history.canRedo; };
@@ -365,6 +515,11 @@ export class OneDropView extends ItemView {
             if (this.wheelTimer !== null) { window.clearTimeout(this.wheelTimer); this.wheelTimer = null; }
             this.stopPlaying();
             book = makeBook();
+            times = draftTimings(this.plugin, book, destination());
+            if (savedEdits !== history.current && !review.resumePending) {
+                local = saveTiming(this.app, review.checkpoint, history.current);
+                savedEdits = history.current;
+            }
             host.colorOf = draftSubplotColors(book, bookColors());
             drawWheel();
             drawPanel();
@@ -373,6 +528,7 @@ export class OneDropView extends ItemView {
         };
         const open = (sceneId: number | null, reveal = false): void => {
             this.stopPlaying();
+            if (time.active && reveal) time.flagged = false;
             review.openScene = sceneId;
             lit = null;
             drawWheel();
@@ -393,6 +549,7 @@ export class OneDropView extends ItemView {
                 history.commit(next, typingIn);
                 if (!typingIn) { redraw(); return; }
                 book = makeBook();
+                if (typingIn === 'title' || time.clock) times = draftTimings(this.plugin, book, destination());
                 refreshSceneTitles(panel, book);
                 drawFoot();
                 drawHistory();

@@ -33,9 +33,11 @@ import { basename } from '../onboarding/paths';
 import type { SceneProposal } from '../onboarding/OnboardingService';
 import { importedSceneNote } from '../timetable/sceneIntakeTemplate';
 import type { BookProfile, RadialTimelineSettings } from '../types/settings';
-import { takeBackBookSetup } from '../utils/bookSetup';
+import { bookSetup, takeBackBookSetup } from '../utils/bookSetup';
 import { createBookId, getOverlappingBook } from '../utils/books';
 import { isPathInFolderScope } from '../utils/pathScope';
+import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
+import { toRawWhenValue, parseWhenClock } from '../utils/date';
 import { readSceneId } from '../utils/sceneIds';
 import { thisComputerZoneName } from '../utils/timeZones';
 
@@ -61,6 +63,9 @@ export interface PlannedImport {
     subplotColors?: readonly string[];
     /** In reading order. */
     notes: PlannedNote[];
+    unresolvedImportDates?: Record<string, string>;
+    chronologue?: boolean;
+    checkpoint?: string;
 }
 
 export interface NoteOnDisk { path: string; content: string }
@@ -72,6 +77,8 @@ export interface ImportDeps {
         /** Notes outside the folder that carry one of these scene IDs, and the ones that can't be read to tell. */
         notesElsewhere(folder: string, sceneIds: ReadonlySet<string>): Promise<{ found: string[]; unread: string[] }>;
     };
+    /** When the settings write landed but the last check was interrupted, verify without creating another book. */
+    verifyRegistration?(plan: PlannedImport): Promise<boolean>;
     /** The saved imports, one file for each book ID. A saved one never changes. */
     saved: {
         bookIds(): Promise<string[]>;
@@ -99,9 +106,9 @@ export interface Allowed { short: readonly NoteOnDisk[]; unread: readonly string
 const NOTHING_ALLOWED: Allowed = { short: [], unread: [] };
 
 export type ImportOutcome =
-    | { kind: 'done'; plan: PlannedImport }
+    | { kind: 'done'; plan: PlannedImport; keptChanges?: boolean }
     /** Nothing was made, or nothing is left to do. */
-    | { kind: 'refused'; message: string }
+    | { kind: 'refused'; message: string; pending?: boolean }
     /**
      * Part of the book is in the vault. It can be finished or undone. With `goAhead`,
      * the message is a question only the author can answer. It names every note, since
@@ -122,16 +129,23 @@ const idsOf = (plan: PlannedImport): ReadonlySet<string> => new Set(plan.notes.m
 export function planImport(book: { title: string; folder: string; actCount: number; subplotColors?: readonly string[]; proposals: readonly SceneProposal[] }, settings: RadialTimelineSettings, computer: string): PlannedImport {
     const scenes = book.proposals.map((proposal, index) => ({ ...proposal, order: index + 1 }));
     const width = sceneNumberWidth(scenes);
+    const unresolvedImportDates: Record<string, string> = {};
+    const mappings = getActiveFrontmatterMappings(settings);
     const notes = scenes.map(scene => {
         if (!scene.frontmatter) throw new Error(t('ui.oneDrop.sceneUnreadable', { title: scene.title }));
         // A file name holds only the start of a long title, so the whole of it opens the scene's text.
         const body = isTitleCut(scene.title) ? `${scene.title.trim()}\n\n${scene.body}` : scene.body;
         const content = importedSceneNote(scene.frontmatter, body, settings);
+        if (body && !content.replace(/\r\n/g, '\n').endsWith('\n' + body.replace(/\r\n/g, '\n') + '\n')) throw new Error(t('ui.dropTime.mismatch'));
         const sceneId = sceneIdOnDisk(content);
         if (!sceneId) throw new Error(t('ui.oneDrop.sceneUnreadable', { title: scene.title }));
+        const when = toRawWhenValue(normalizeFrontmatterKeys(scene.frontmatter, mappings).When);
+        if (when && parseWhenClock(when) && !parseWhenClock(when, true)) unresolvedImportDates[sceneId] = when;
         return { sceneId, fileName: `${transferNoteName(scene, width)}.md`, content };
     });
-    return { schemaVersion: IMPORT_SCHEMA_VERSION, bookId: createBookId(), computer, title: book.title, folder: book.folder, actCount: book.actCount, subplotColors: book.subplotColors, notes };
+    if (!notes.length || new Set(notes.map(note => note.sceneId)).size !== notes.length) throw new Error(t('ui.dropTime.mismatch'));
+    return { schemaVersion: IMPORT_SCHEMA_VERSION, bookId: createBookId(), computer, title: book.title, folder: book.folder, actCount: book.actCount, subplotColors: book.subplotColors, notes,
+        ...(Object.keys(unresolvedImportDates).length && { unresolvedImportDates }) };
 }
 
 /** Why a new book can't go in this folder, or null. */
@@ -160,11 +174,18 @@ async function standing(deps: ImportDeps, plan: PlannedImport): Promise<{ isOver
 /** Write a new book. */
 export async function importBook(deps: ImportDeps, plan: PlannedImport, onProgress: Progress = () => undefined): Promise<ImportOutcome> {
     const refused = (message: string): ImportOutcome => ({ kind: 'refused', message });
+    if (deps.computer !== plan.computer) return refused(t('ui.dropTime.another'));
     if (deps.settingsHeld()) return refused(t('ui.oneDrop.settingsHeld'));
     const text = JSON.stringify(plan);
     try {
         const unfinished = await unfinishedImport(deps);
         if (unfinished) return { kind: 'stopped', plan: unfinished, message: t('ui.oneDrop.finishFirst') };
+        for (const id of await deps.saved.bookIds()) {
+            const remote = parsePlan(await deps.saved.read(id));
+            if (remote && remote.computer !== deps.computer && normalizePath(remote.folder).toLowerCase() === normalizePath(plan.folder).toLowerCase()) {
+                return refused(t('ui.dropTime.another'));
+            }
+        }
         const problem = await folderProblem(deps, plan.folder);
         if (problem) return refused(problem);
         await deps.saved.write(plan.bookId, text);
@@ -197,13 +218,20 @@ async function writeBook(deps: ImportDeps, plan: PlannedImport, onProgress: Prog
         return problem.isOver ? { kind: 'refused', message: problem.message } : stopped(problem.message);
     };
     /** What only the author can settle about the notes that are there. */
+    if (plan.computer !== deps.computer) return { kind: 'refused', message: t('ui.dropTime.another') };
     const question = (found: Map<string, NoteOnDisk[]>): ImportOutcome | null => {
         // Two notes with one scene ID are one scene to the timeline.
         const copies = [...found.values()].find(notes => notes.length > 1);
         if (copies) return stopped(t('ui.oneDrop.noteCopied', { names: namesOf(copies.map(note => note.path)) }));
         const short = plan.notes.flatMap(({ sceneId, content }) => (found.get(sceneId) ?? []).filter(note => note.content !== content && content.startsWith(note.content))); // SAFE: a note that is not there is not short
         const unasked = short.filter(note => !allowed.short.some(kept => kept.path === note.path && kept.content === note.content));
-        return unasked.length > 0 ? { kind: 'stopped', plan, message: t('ui.oneDrop.shortNotes', { names: unasked.map(note => basename(note.path)).join(', ') }), goAhead: { label: t('ui.oneDrop.keepShort'), allowed: { ...allowed, short } } } : null;
+        const changed = plan.notes.flatMap(({ sceneId, content }) => (found.get(sceneId) ?? []).filter(note =>
+            note.content !== content && !content.startsWith(note.content) &&
+            !allowed.short.some(kept => kept.path === note.path && kept.content === note.content)));
+        if (changed.length) return { kind: 'stopped', plan,
+            message: t('ui.dropTime.changed', { names: changed.map(note => note.path).join(', ') }),
+            goAhead: { label: t('ui.dropTime.keepChanges'), allowed: { ...allowed, short: [...allowed.short, ...changed] } } };
+        return unasked.length > 0 ? { kind: 'stopped', plan, message: t('ui.oneDrop.shortNotes', { names: unasked.map(note => basename(note.path)).join(', ') }), goAhead: { label: t('ui.oneDrop.keepShort'), allowed: { ...allowed, short: [...allowed.short, ...unasked] } } } : null;
     };
 
     const before = await obstacle();
@@ -257,8 +285,11 @@ async function writeBook(deps: ImportDeps, plan: PlannedImport, onProgress: Prog
     } catch (error) {
         return stopped(t('ui.oneDrop.registerFailed', { reason: reasonOf(error) }));
     }
+    if (deps.verifyRegistration && !await deps.verifyRegistration(plan).catch(() => false)) {
+        return { kind: 'refused', pending: true, message: t('ui.dropTime.pending') };
+    }
     await forget(deps, plan);
-    return { kind: 'done', plan };
+    return { kind: 'done', plan, ...(allowed.short.length && { keptChanges: true }) };
 }
 
 /**
@@ -269,6 +300,7 @@ async function writeBook(deps: ImportDeps, plan: PlannedImport, onProgress: Prog
  */
 export async function undoImport(deps: ImportDeps, plan: PlannedImport): Promise<{ kept: string[]; hasFolder: boolean }> {
     const { vault } = deps;
+    if (plan.computer !== deps.computer) throw new Error(t('ui.dropTime.another'));
     const mustStand = async (): Promise<void> => {
         const problem = await standing(deps, plan);
         if (problem) throw new Error(problem.message);
@@ -325,6 +357,11 @@ export async function unfinishedImport(deps: ImportDeps): Promise<PlannedImport 
         }
         if (plan.computer !== deps.computer) continue;
         if (!(await deps.booksOnDisk())?.some(book => book.id === plan.bookId)) return plan;
+        if (deps.verifyRegistration && !await deps.verifyRegistration(plan)) {
+            // An already registered book can be edited after a crash. Keep its record for inspection,
+            // but never offer Finish or Undo against the registered book.
+            continue;
+        }
         await forget(deps, plan);
     }
     return null;
@@ -339,7 +376,12 @@ function parsePlan(text: string): PlannedImport | null {
     }
     const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
     if (plan?.schemaVersion !== IMPORT_SCHEMA_VERSION || !isText(plan.bookId) || !isText(plan.computer) || !isText(plan.title) || !isText(plan.folder) || !Number.isSafeInteger(plan.actCount) || !Array.isArray(plan.notes)) return null;
+    if (plan.unresolvedImportDates !== undefined && (!plan.unresolvedImportDates || typeof plan.unresolvedImportDates !== 'object' ||
+        !Object.entries(plan.unresolvedImportDates).every(([id, raw]) => isText(raw) && plan.notes?.some(note => note?.sceneId === id)))) return null;
+    if (plan.chronologue !== undefined && typeof plan.chronologue !== 'boolean') return null;
+    if (plan.checkpoint !== undefined && (typeof plan.checkpoint !== 'string' || !/^radial-timeline:drop-time:[a-f0-9]{64}$/.test(plan.checkpoint))) return null;
     if (plan.subplotColors !== undefined && !(Array.isArray(plan.subplotColors) && plan.subplotColors.every(isText))) return null;
+    if (!plan.notes.length || new Set(plan.notes.map(note => note?.sceneId)).size !== plan.notes.length) return null;
     return plan.notes.every(note => isText(note?.sceneId) && isText(note.fileName) && isText(note.content)) ? plan as PlannedImport : null; // SAFE: each member was just checked
 }
 
@@ -413,16 +455,31 @@ export function obsidianImportDeps(plugin: RadialTimelinePlugin): ImportDeps {
         computer: plugin.settingsComputer(),
         books: () => plugin.settings.books ?? [], // SAFE: a new vault has no books
         booksOnDisk,
+        verifyRegistration: async plan => {
+            const read = await plugin.readPersistedSettings();
+            if (read.kind !== 'loaded') return false;
+            const settings = read.data as Partial<RadialTimelineSettings>; // SAFE: only the persisted book and its setup are inspected
+            const profile = settings.books?.find(item => item.id === plan.bookId);
+            if (profile?.sourceFolder !== plan.folder || profile.title !== plan.title) return false;
+            if (plan.unresolvedImportDates && Object.entries(plan.unresolvedImportDates).some(([id, raw]) => profile.unresolvedImportDates?.[id] !== raw)) return false;
+            const setup = bookSetup(settings, plan.bookId);
+            return setup.actCount === plan.actCount && (!plan.subplotColors ||
+                plan.subplotColors.every((color, i) => setup.subplotColors[i] === color));
+        },
         register: async plan => {
             const { activeBookId, timelineScope, bookSetups } = plugin.settings;
             let problem = new Error(t('ui.oneDrop.bookNotSaved'));
             try {
-                await addBookToManager(plugin, { id: plan.bookId, title: plan.title, sourceFolder: plan.folder, homeTimeZone: thisComputerZoneName() }, plan.actCount, plan.subplotColors);
+                await addBookToManager(plugin, { id: plan.bookId, title: plan.title, sourceFolder: plan.folder, homeTimeZone: thisComputerZoneName(), unresolvedImportDates: plan.unresolvedImportDates }, plan.actCount, plan.subplotColors);
             } catch (error) {
                 if (error instanceof Error) problem = error;
             }
             // The file has the last word: a save can fail after it, or be put off.
-            if ((await booksOnDisk())?.some(book => book.id === plan.bookId)) return;
+            const savedBook = (await booksOnDisk())?.find(book => book.id === plan.bookId);
+            if (savedBook) {
+                if (savedBook.sourceFolder !== plan.folder) throw new Error(t('ui.dropTime.mismatch'));
+                return;
+            }
             // A book in memory alone would look added, and be gone after a restart.
             plugin.settings.books = (plugin.settings.books ?? []).filter(book => book.id !== plan.bookId); // SAFE: no list means nothing was added
             takeBackBookSetup(plugin.settings, plan.bookId, bookSetups);

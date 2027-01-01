@@ -29,7 +29,7 @@ export class DocxParseError extends Error {
 const DOCUMENT_XML = 'word/document.xml';
 
 /** Inflate the archive and return the raw `word/document.xml` markup. */
-export function extractDocumentXml(data: Uint8Array): string {
+export function extractDocumentXml(data: Uint8Array, inspect?: (xml: string, parts: string[]) => void): string {
   let entries: Record<string, Uint8Array>;
   try {
     entries = unzipSync(data);
@@ -45,7 +45,9 @@ export function extractDocumentXml(data: Uint8Array): string {
   if (!key) {
     throw new DocxParseError('Not a valid .docx file (no word/document.xml inside the archive).');
   }
-  return strFromU8(entries[key]);
+  const xml = strFromU8(entries[key]);
+  inspect?.(xml, Object.keys(entries));
+  return xml;
 }
 
 // --- OOXML → plain text -----------------------------------------------------
@@ -129,7 +131,7 @@ export function documentXmlToText(xml: string): string {
 }
 
 /** Full extraction: .docx bytes → paragraph-preserving plain text with heading lines. */
-export function extractDocxText(data: ArrayBuffer | Uint8Array): string {
+export function extractDocxText(data: ArrayBuffer | Uint8Array, inspect?: (xml: string, parts: string[]) => void): string {
   const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
-  return documentXmlToText(extractDocumentXml(bytes));
+  return documentXmlToText(extractDocumentXml(bytes, inspect));
 }

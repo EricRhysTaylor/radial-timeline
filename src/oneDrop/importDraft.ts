@@ -28,6 +28,9 @@ interface SceneEdit {
     /** The chapter that starts at this scene. Null is one the author hasn't named: it is numbered in book order. '' takes a chapter start away. */
     chapter?: string | null;
     act?: number;
+    /** Retain the actual key so a mapped property is updated in place. */
+    When?: { key: string; value: string };
+    Duration?: { key: string; value: string };
 }
 
 export interface ImportEdits {
@@ -186,6 +189,9 @@ export function draftBook(model: ManuscriptModel, edits: ImportEdits, propose: P
         };
         scenes.push(scene);
         const frontmatter: Record<string, unknown> = { ...fields, Act: scene.act, Synopsis: scene.synopsis, Subplot: scene.subplots };
+        for (const field of [edit.When, edit.Duration]) {
+            if (field) frontmatter[field.key] = field.value;
+        }
         if (scene.chapter) frontmatter.Chapter = scene.chapter;
         else delete frontmatter.Chapter;
         proposals.push({ ...source, title: scene.title, frontmatter });
@@ -315,6 +321,11 @@ export function setColumnTarget(edits: ImportEdits, field: string, target: Scriv
     let next: ImportEdits = { ...edits, mapping: { ...edits.mapping, [field]: target } };
     if (feeds(before, 'Act') || feeds(target, 'Act')) next = withoutSceneEdit({ ...next, actCount: null }, 'act');
     if (feeds(before, 'Subplot') || feeds(target, 'Subplot')) next = withoutSceneEdit(next, 'subplots');
+    for (const key of ['When', 'Duration'] as const) {
+        if (field.toLowerCase() === key.toLowerCase() || (before?.target === 'rt-key' && before.key === key) || (target.target === 'rt-key' && target.key === key)) {
+            next = withoutSceneEdit(next, key);
+        }
+    }
     return next;
 }
 

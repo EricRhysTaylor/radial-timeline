@@ -42,6 +42,7 @@ export interface ManuscriptFile {
 }
 
 export interface ManuscriptFiles {
+    omitted?: string[];
     /** The folder or file the author chose, for the book's first title. */
     name: string;
     /** The folder in the vault, or '' for files from the computer. */
@@ -61,10 +62,10 @@ export interface ManuscriptChoice {
 }
 
 export type ManuscriptReading =
-    | { kind: 'read'; model: ManuscriptModel; doubts: DoubtfulText[]; outlineName: string | null; warnings: string[]; fromScrivener: boolean }
+    | { kind: 'read'; needsConfirmation?: boolean; model: ManuscriptModel; doubts: DoubtfulText[]; outlineName: string | null; warnings: string[]; fromScrivener: boolean }
     /** The parts of an export disagree; the author can go on anyway. */
     | { kind: 'problems'; problems: ScrivenerProblem[] }
-    | { kind: 'stopped'; message: string; showExportHelp: boolean };
+    | { kind: 'stopped'; message: string; showExportHelp: boolean; omit?: string };
 
 const fileName = (path: string): string => path.slice(path.lastIndexOf('/') + 1);
 const isScrivenerProject = (path: string): boolean => /\.scriv(\/|$)/i.test(path);
@@ -250,11 +251,18 @@ async function readNestedNotes(notes: MarkdownNote[], source: ManuscriptFiles): 
 function splitOffNotes(source: ManuscriptFiles, hasOutline: boolean): { scenes: ManuscriptFile[]; notes: string[] } {
     const isNotes = (file: ManuscriptFile): boolean => isScrivenerAuxiliaryFile(fileName(file.path));
     const files = source.files.filter(file => !inSnapshots(file.path) && (isProseFileName(fileName(file.path)) || isNotes(file)));
-    const scenes = files.filter(file => !isNotes(file));
+    // A numbered chapter named “Field Notes” is prose unless it has a matching export document.
+    const paths = new Set(files.map(file => file.path.toLowerCase()));
+    const sidecar = (file: ManuscriptFile): boolean => {
+        if (!isNotes(file)) return false;
+        if (hasOutline || !/^\d+.* notes\.md$/i.test(fileName(file.path))) return true;
+        return paths.has(file.path.toLowerCase().replace(/ notes(?=\.)/, ''));
+    };
+    const scenes = files.filter(file => !sidecar(file));
     const isMarkdown = !hasOutline && scenes.length !== 1 && !files.some(file => fileExtension(file.path) === 'txt');
     // A document the author chose by itself is the manuscript, whatever its name.
     const isDocument = files.length === 1 && source.name === fileName(files[0].path);
-    return isMarkdown || isDocument ? { scenes: files, notes: [] } : { scenes, notes: files.filter(isNotes).map(file => fileName(file.path)) };
+    return isMarkdown || isDocument ? { scenes: files, notes: [] } : { scenes, notes: files.filter(sidecar).map(file => fileName(file.path)) };
 }
 
 /** One file that holds the whole book, with a new scene at each line such as ***. */
@@ -267,6 +275,13 @@ function readBookFile(sourceKind: ManuscriptModel['sourceKind'], name: string, c
         ...doubt, scenes: doubt.scenes.flatMap(piece => scenes.flatMap((scene, id) => scene.sourceRef === refs[piece] || scene.sourceRef.startsWith(`${refs[piece]}#`) ? [id] : [])),
     }));
     return { model, doubts };
+}
+
+function copyTiming(fm: Record<string, unknown>, scene: ManuscriptScene): void {
+    for (const [key, value] of Object.entries(fm)) {
+        if (!/^(when|duration)$/i.test(key) || !(typeof value === 'string' || typeof value === 'number')) continue;
+        scene.knownMetadata[key] = String(value);
+    }
 }
 
 /** Read the chosen files into a manuscript. */
@@ -283,10 +298,31 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
         const [only] = prose;
         const name = fileName(only.path);
         try {
-            const { model, doubts } = flow === 'docx' ? readBookFile('docx', name, extractDocxText(await only.bytes())) : readBookFile('md', name, extractPlainText(name, await only.text()));
+            let needsConfirmation = false;
+            const inspect = (xml: string, parts: string[]): void => {
+                const items: string[] = [];
+                const has = (pattern: RegExp) => parts.some(part => pattern.test(part));
+                if (/<w:(footnoteReference|endnoteReference)\b/.test(xml)) items.push(t('ui.dropTime.footnotes'));
+                if (has(/\/comments\.xml$/i)) items.push(t('ui.dropTime.comments'));
+                if (/<w:txbxContent\b/.test(xml)) items.push(t('ui.dropTime.boxes'));
+                if (/<w:(ins|del|moveFrom|moveTo)\b/.test(xml)) items.push(t('ui.dropTime.revisions'));
+                if (/<w:altChunk\b/.test(xml) || has(/word\/embeddings\//)) items.push(t('ui.dropTime.other'));
+                needsConfirmation = items.length > 0;
+                if (/<w:(drawing|pict)\b/.test(xml) || has(/word\/media\//)) items.push(t('ui.dropTime.graphics'));
+                if (items.length) leftOut.push(t('ui.dropTime.unsupported', { items: items.join(', ') }));
+            };
+            const content = flow === 'docx' ? extractDocxText(await only.bytes(), inspect) : extractPlainText(name, await only.text());
+            if (/[\u0000\ufffd]/.test(content)) return stopped(t('ui.dropTime.readError', { name }));
+            const { model, doubts } = readBookFile(flow === 'docx' ? 'docx' : 'md', name, content);
             const notText = new Set(doubts.filter(doubt => doubt.kind === 'properties').flatMap(doubt => doubt.scenes));
-            if (!flattenScenes(model).some((scene, id) => !notText.has(id) && scene.rawText.trim())) return stopped(t('ui.oneDrop.nothingToRead'));
-            return { kind: 'read', model, doubts, outlineName: null, warnings: leftOut, fromScrivener: false };
+            const manuscript = flattenScenes(model).filter((_, id) => !notText.has(id));
+            const properties = flow === 'single' ? frontmatterOf(content) : null;
+            if (properties && manuscript.length === 1 && notText.size) {
+                copyTiming(properties, manuscript[0]);
+                model.customFields = collectCustomFields(flattenScenes(model));
+            }
+            if (!manuscript.some(scene => scene.rawText.trim())) return stopped(t('ui.oneDrop.nothingToRead'));
+            return { kind: 'read', model, doubts, needsConfirmation, outlineName: null, warnings: leftOut, fromScrivener: false };
         } catch (error) {
             if (error instanceof DocxParseError) return stopped(t('ui.oneDrop.wordUnreadable', { name }));
             throw error;
@@ -297,22 +333,54 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
     if (notes.length === 0) return stopped(t('ui.oneDrop.oneWordFile'));
     const others = prose.filter(file => !notes.includes(file)).map(file => fileName(file.path));
     if (others.length > 0) leftOut.push(t('ui.oneDrop.leftOut', { names: nameList(others) }));
+    let needsConfirmation = others.length > 0;
     const nested = new Set(notes.map(file => file.path.slice(0, file.path.lastIndexOf('/') + 1))).size > 1;
-    const read = await Promise.all(notes.map(async file => ({ path: file.path, fileName: fileName(file.path), content: await file.text() })));
+    const results = await Promise.all(notes.map(async file => {
+        try {
+            const content = await file.text();
+            if (content.includes('\u0000') || content.includes('\ufffd')) throw new Error(t('ui.dropTime.invalid'));
+            return { path: file.path, fileName: fileName(file.path), content };
+        } catch {
+            return { omit: file.path };
+        }
+    }));
+    const read: Array<{ path: string; fileName: string; content: string }> = [];
+    for (const result of results) {
+        if (result.omit !== undefined) return { message: t('ui.dropTime.readError', { name: result.omit }), kind: 'stopped', showExportHelp: false, omit: result.omit };
+        read.push(result);
+    }
     if (read.some(file => isSceneClassFrontmatter(frontmatterOf(file.content) ?? undefined))) return stopped(t('ui.oneDrop.alreadyScenes'));
     const markdown = read.map(file => ({ ...file, frontmatter: frontmatterOf(file.content) }));
     const unreadable = read.filter(file => hasUnreadableProperties(file.content)).map(file => file.fileName);
     if (unreadable.length > 0) leftOut.push(t('ui.oneDrop.propertiesUnreadable', { names: nameList(unreadable) }));
-    const sayNotCarried = (model: ManuscriptModel): void => {
+    // The older extractor drops canonical scene properties because it guesses them again.
+    // One Drop must carry supplied timing without running an extraction.
+    const carryTimes = (model: ManuscriptModel): ManuscriptModel => {
+        const byPath = new Map(markdown.map(file => [file.path, file.frontmatter]));
+        const scenes = flattenScenes(model);
+        for (const scene of scenes) {
+            const fm = byPath.get(scene.sourceRef);
+            if (fm) copyTiming(fm, scene);
+        }
+        return { ...model, customFields: collectCustomFields(scenes) };
+    };
+    const sayNotCarried = (model: ManuscriptModel, excluded: string[] = []): void => {
+        const inventory = new Set(flattenScenes(model).map(scene => scene.sourceRef));
+        const missing = markdown.filter(file => stripFrontmatter(file.content).trim() && !inventory.has(file.path) && !excluded.includes(file.fileName));
+        if (missing.length) {
+            needsConfirmation = true;
+            leftOut.push(t('ui.oneDrop.leftOut', { names: missing.map(file => file.path).join(', ') }));
+        }
         const names = propertiesNotCarried(markdown, model);
         if (names.length > 0) leftOut.push(t('ui.oneDrop.propertiesLeftOut', { names: nameList(names) }));
     };
     if (flow === 'folder' && nested) {
         const result = await readNestedNotes(markdown, source);
         if (!result) return stopped(t('ui.oneDrop.needsOrder'));
-        sayNotCarried(result.model);
+        result.model = carryTimes(result.model);
+        sayNotCarried(result.model, result.leftOut);
         if (result.leftOut.length > 0) leftOut.push(t('ui.oneDrop.leftOutNested', { names: nameList(result.leftOut) }));
-        return { kind: 'read', model: splitAtBreaks(result.model), doubts: [], outlineName: null, warnings: leftOut, fromScrivener: false };
+        return { kind: 'read', model: splitAtBreaks(result.model), needsConfirmation: needsConfirmation || result.leftOut.length > 0, doubts: [], outlineName: null, warnings: leftOut, fromScrivener: false };
     }
     if (flow === 'folder') {
         const toc = source.files.find(file => fileName(file.path).toLowerCase() === 'toc.md');
@@ -321,14 +389,21 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
             readToc: () => toc ? toc.text() : Promise.resolve(null),
         }, source.vaultFolder);
         if (result.kind !== 'ok') return stopped(t('ui.oneDrop.needsOrder'));
+        result.model = carryTimes(result.model);
         sayNotCarried(result.model);
-        return { kind: 'read', model: splitAtBreaks(result.model), doubts: [], outlineName: null, warnings: leftOut, fromScrivener: false };
+        return { kind: 'read', model: splitAtBreaks(result.model), needsConfirmation, doubts: [], outlineName: null, warnings: leftOut, fromScrivener: false };
     }
     const result = await ingestScrivenerFolder({
         listSceneFiles: () => Promise.resolve(read),
         readSidecar: () => Promise.resolve(outline),
-    }, source.vaultFolder || source.name, options);
+    }, source.vaultFolder || source.name, {
+        ...options, includedNotes: new Set(notes.filter(file => isScrivenerAuxiliaryFile(fileName(file.path))).map(file => file.path))
+    });
     if (result.kind === 'empty') return stopped(t('ui.oneDrop.nothingToRead'), true);
     if (result.kind === 'problems') return result;
-    return { kind: 'read', model: result.model, doubts: [], outlineName: result.outlineName, warnings: [...result.warnings, ...leftOut], fromScrivener: true };
+    if (!outline) result.model = carryTimes(result.model);
+    const found = new Set(flattenScenes(result.model).map(scene => scene.sourceRef));
+    const missing = read.filter(file => !found.has(file.path) && file.content.trim()).map(file => file.path);
+    if (missing.length) leftOut.push(t('ui.oneDrop.leftOut', { names: missing.join(', ') }));
+    return { kind: 'read', model: result.model, needsConfirmation: needsConfirmation || !!missing.length, doubts: [], outlineName: result.outlineName, warnings: [...result.warnings, ...leftOut], fromScrivener: true };
 }

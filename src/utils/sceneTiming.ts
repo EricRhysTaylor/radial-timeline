@@ -12,7 +12,7 @@
 
 import type { App, TFile } from 'obsidian';
 import type { PlanetaryProfile, RadialTimelineSettings } from '../types';
-import { toRawWhenValue } from './date';
+import { parseWhenClock, toRawWhenValue } from './date';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from './frontmatter';
 import {
     chooseSceneZone, homeZoneOf, isZoneProblem, placeLinkTargets, readSceneTime, TIME_ZONE_KEY,
@@ -22,6 +22,7 @@ import { sameZone, type StoryZone } from './timeZones';
 
 /** A book's Home time zone as written, and as a zone: null when it names none. */
 export interface BookHomeClock {
+    strictImportDates?: boolean;
     text: string | undefined;
     zone: StoryZone | null;
     /** The worlds in Planetary time, for scenes on other worlds. */
@@ -46,11 +47,11 @@ export interface NoteTiming {
 export function homeClockForFolder(settings: Pick<RadialTimelineSettings, 'books' | 'planetaryProfiles'>, sourcePath: string): BookHomeClock {
     const folder = sourcePath.trim().replace(/\/+$/, '');
     const book = (settings.books ?? []).find(profile => profile.sourceFolder.trim().replace(/\/+$/, '') === folder); // SAFE: a vault without book profiles has no home clock
-    return { text: book?.homeTimeZone, zone: homeZoneOf(book?.homeTimeZone, settings.planetaryProfiles), worlds: settings.planetaryProfiles };
+    return { ...(book?.strictImportDates && { strictImportDates: true }), text: book?.homeTimeZone, zone: homeZoneOf(book?.homeTimeZone, settings.planetaryProfiles), worlds: settings.planetaryProfiles };
 }
 
 /** The Place notes a note's Place property names, each with its Time zone as written. */
-export function placeZoneNotes(app: App, settings: RadialTimelineSettings, file: TFile, metadata: Record<string, unknown>): PlaceZoneNote[] {
+export function placeZoneNotes(app: App, settings: RadialTimelineSettings, file: Pick<TFile, 'path'>, metadata: Record<string, unknown>): PlaceZoneNote[] {
     const targets = placeLinkTargets(metadata.Place);
     if (targets.length === 0) return [];
     const mappings = getActiveFrontmatterMappings(settings);
@@ -81,7 +82,7 @@ export function readNoteTiming(metadata: Record<string, unknown>, places: readon
         zone: choice.zone, home: home.zone, away: !sameZone(choice.zone, home.zone),
         ...(choice.world ? { world: choice.world } : {}),
     };
-    if (!whenText) return { readsOn };
+    if (!whenText || (home.strictImportDates && !choice.world && !parseWhenClock(whenText, true))) return { readsOn };
     const read = readSceneTime(whenText, choice, home.zone, home.worlds);
     return read ? { when: read.when, clock: read.clock, readsOn } : { readsOn };
 }

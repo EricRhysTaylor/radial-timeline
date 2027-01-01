@@ -136,6 +136,7 @@ export function normalizeBookProfile(profile: BookProfile): BookProfile {
       ? { copy: { ...profile.copy } } : {}),
     ...(typeof profile.includeInSaga === 'boolean' ? { includeInSaga: profile.includeInSaga } : {}),
     fileStem: fileStem && fileStem.length > 0 ? fileStem : undefined,
+    ...(profile.strictImportDates === true ? { strictImportDates: true } : {}),
     ...(homeTimeZone ? { homeTimeZone } : {}),
     ...(publicLabel && publicLabel.length > 0 ? { publicLabel } : {}),
     ...(publicDescription && publicDescription.length > 0 ? { publicDescription } : {}),

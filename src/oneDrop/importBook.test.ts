@@ -211,7 +211,9 @@ describe('importing a book', () => {
             return made;
         };
         const finished = await meanwhile();
-        expect((await finishImport(finished.deps, book)).kind).toBe('done');
+        const asked = await finishImport(finished.deps, book);
+        if (asked.kind !== 'stopped' || !asked.goAhead) throw new Error('expected a review of changed notes');
+        expect((await finishImport(finished.deps, book, undefined, asked.goAhead.allowed)).kind).toBe('done');
         expect([...finished.disk.keys()].sort()).toEqual([`${FOLDER}/01 Dawn.md`, `${FOLDER}/02 Midday.md`, `${FOLDER}/03 Dusk.md`, `${FOLDER}/Ideas.md`]);
         expect(finished.disk.get(`${FOLDER}/01 Dawn.md`)).toContain('She came back.');
 
@@ -229,6 +231,15 @@ describe('importing a book', () => {
         await importBook(made.deps, book);
         return { ...made, book, paths: book.notes.map(note => `${FOLDER}/${note.fileName}`) };
     };
+
+    it('stops on a same-length replacement and refuses a second device at the same destination', async () => {
+        const { deps, disk, paths, book } = await stoppedAfter(1);
+        const replacement = book.notes[0].content.replace('She left.', 'She went.');
+        disk.set(paths[0], replacement);
+        expect(await finishImport(deps, book)).toMatchObject({ kind: 'stopped', goAhead: { allowed: { short: [{ content: replacement }] } } });
+        expect(await importBook({ ...deps, computer: 'second' }, { ...plan(), computer: 'second' })).toMatchObject({ kind: 'refused' });
+        expect(disk.get(paths[0])).toBe(replacement);
+    });
 
     it('asks about a scene that holds only its start, and keeps it or writes it again as the author says', async () => {
         for (const at of [0, 1]) {

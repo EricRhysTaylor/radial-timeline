@@ -21,15 +21,22 @@ import { timelineSetup } from '../utils/bookSetup';
 import { DEFAULT_MAIN_PLOT_NAME, withMainPlotName } from '../utils/mainPlot';
 import type { PluginRendererFacade } from '../utils/sceneHelpers';
 import { ownWheelIds, renderSvgFromString } from '../utils/svgDom';
+import type { DraftTiming } from './draftTiming';
+import { whenTextHasClock } from '../utils/whenFormat';
 import type { DraftBook, DraftScene } from './importDraft';
 
 const pathOf = (scene: DraftScene): string => `import/${scene.id}`;
 
 /** One item per scene per subplot, numbered as the notes will be: the timeline orders scenes by that number. */
-export function timelineItems(book: DraftBook, stage: string): TimelineItem[] {
-    return book.scenes.flatMap(scene => scene.subplots.map((subplot): TimelineItem => ({
+export function timelineItems(book: DraftBook, stage: string, timings?: DraftTiming[]): TimelineItem[] {
+    return book.scenes.flatMap((scene, index) => scene.subplots.map((subplot): TimelineItem => ({
         itemType: 'Scene', path: pathOf(scene), title: `${scene.number} ${scene.title}`, date: '', subplot,
         act: String(scene.act), actNumber: scene.act, synopsis: scene.synopsis, status: 'Complete', 'Publish Stage': stage,
+        ...(timings && {
+            when: timings[index].when, moment: timings[index].clock?.moment, clock: timings[index].clock,
+            readsOn: timings[index].readsOn, timeZoneProblem: timings[index].problem,
+            whenHasClock: whenTextHasClock(timings[index].When), Duration: timings[index].Duration,
+        }),
         rawFrontmatter: scene.chapter ? { Chapter: scene.chapter } : {},
     })));
 }
@@ -70,9 +77,12 @@ export interface ImportWheel {
 export const ownPaints = (svgMarkup: string): string => svgMarkup.replace(/(id="|url\(#)(linearColors\d+|plaid\w+)/g, '$1import-$2');
 
 /** Draw the wheel in `host`, replacing what it held. With no book it is the starter timeline. */
-export function drawImportWheel(plugin: RadialTimelinePlugin, host: HTMLElement, book: DraftBook | null, options: { title: string; stage: string; openScene: number | null; label: string; ringColors?: readonly string[] }): ImportWheel {
+export function drawImportWheel(plugin: RadialTimelinePlugin, host: HTMLElement, book: DraftBook | null, options: { title: string; stage: string; timings?: DraftTiming[]; openScene: number | null; label: string; ringColors?: readonly string[] }): ImportWheel {
     const doc = host.ownerDocument;
     const settings = importWheelSettings(plugin.settings, options.title, book ? book.actCount : 3, options.ringColors);
+    const mode = options.timings?.some(row => row.when) ? 'chronologue' : 'narrative';
+    settings.currentMode = mode;
+    settings.sortByWhenDate = mode === 'chronologue';
     const facade: PluginRendererFacade = {
         settings: settings as unknown as PluginRendererFacade['settings'], // SAFE: the renderer reads the plugin's settings through this narrower type, as RendererService passes them
         searchState: { ...plugin.searchState, active: false },
@@ -81,13 +91,13 @@ export function drawImportWheel(plugin: RadialTimelinePlugin, host: HTMLElement,
         calculateCompletionEstimate: () => null,
     };
     const { svgString, maxStageColor } = withMainPlotName(DEFAULT_MAIN_PLOT_NAME, () =>
-        createTimelineSVG(facade, book ? timelineItems(book, options.stage) : [], { doc, viewMode: 'narrative', wheelOnly: true }));
+        createTimelineSVG(facade, book ? timelineItems(book, options.stage, options.timings) : [], { doc, viewMode: mode, wheelOnly: true }));
     host.empty();
     const frame = host.createDiv({ cls: 'radial-timeline-container' });
     frame.setCssProps({ '--rt-max-publish-stage-color': maxStageColor });
     const svg = renderSvgFromString(ownPaints(ownWheelIds(svgString)), frame);
     if (!svg) throw new Error('The import timeline is not well-formed, so nothing could be drawn.');
-    svg.setAttribute('data-mode', 'narrative');
+    svg.setAttribute('data-mode', mode);
     svg.setAttribute('role', 'img');
     setAccessibleLabel(svg, options.label);
     applySubplotLabelSizes(svg);

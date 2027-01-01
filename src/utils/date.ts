@@ -212,13 +212,19 @@ function astronomicalYear(year: number, era: WhenEra | null): number | null {
  * involved. The one parser behind `parseWhenField` and `parseWhenMoment`.
  * Null for a When the parser can't read, or a day the calendar doesn't have.
  */
-export function parseWhenClock(when: string): WallClock | null {
+export function parseWhenClock(when: string, strict = false): WallClock | null {
     if (!when || typeof when !== 'string') return null;
 
     // Support both dashes and slashes as date separators.
     const { body, era } = splitWhenEra(when);
     const text = body.replace(/\//g, '-');
 
+    if (strict) {
+        const numeric = /^(\d{1,2})-(\d{1,2})-\d{1,4}\b/.exec(text);
+        if (numeric && numeric[1] !== numeric[2] && Number(numeric[1]) <= 12 && Number(numeric[2]) <= 12) return null;
+        const ampm = /\b(\d{1,2})(?::\d{2})?(?::\d{2})?\s*(?:am|pm)$/i.exec(text);
+        if (ampm && (Number(ampm[1]) < 1 || Number(ampm[1]) > 12)) return null;
+    }
     for (const form of WHEN_FORMS) {
         const match = form.regex.exec(text);
         if (!match) continue;
@@ -234,6 +240,9 @@ export function parseWhenClock(when: string): WallClock | null {
         rolled.setUTCFullYear(year, parts.monthIndex, parts.day);
         rolled.setUTCHours(parts.hour, parts.minute, parts.second, 0);
         if (isNaN(rolled.getTime())) return null;
+        if (strict && (year !== rolled.getUTCFullYear() || parts.monthIndex !== rolled.getUTCMonth() ||
+            parts.day !== rolled.getUTCDate() || parts.hour !== rolled.getUTCHours() ||
+            parts.minute !== rolled.getUTCMinutes() || parts.second !== rolled.getUTCSeconds())) return null;
         return utcWallClock(rolled.getTime());
     }
 

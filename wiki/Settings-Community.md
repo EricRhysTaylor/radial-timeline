@@ -30,7 +30,7 @@ A writing session you post goes under the book you were writing in, when that bo
 
 *   **Level 1 — Private** — your profile and activity stay in this vault, and your book list stops syncing to My Books. The [Mailbox](Radial-Timeline-View#community-mailbox) and [Desk Lamps](Desk-Lamps) still work.
 *   **Level 2 — Profile, books + APR** — your public profile and project shells, plus a campaign's visual progress report for one selected book if you send one.
-*   **Level 3 — Profile, books + writing activity** — Level 2 plus two activity feeds: a daily feed (writing days, rounded minutes and word totals, and a coarse mode mix) and the **Working Clock** rollup, your writing minutes over the last 28 days by the hour you started each session and by mode.
+*   **Level 3 — Profile, books + writing activity** — Level 2 plus two activity feeds: a daily feed (writing days, rounded minutes and word totals, and a coarse mode mix) and the **Working Clock** rollup, your writing minutes over the last 28 days by the hour you started each session and by mode. The plugin sends a random ID for the vault with them, so a day counts once when you write on several computers.
 *   **Level 4 — Everything above, plus scene text you send** — Level 3 plus the text of each scene you send when Radial Timeline Community asks for it. See [Scenes Asked For On Community](#scenes-asked-for-on-community). The first time you choose Level 4, Radial Timeline shows the release terms once.
 
 The profile and book list go up when you press **Begin sharing**, and then stay current. The Vault → Community row says "Profile and book list: not sent yet" until you do. Changing between Level 3 and Level 4 changes nothing your profile sends.

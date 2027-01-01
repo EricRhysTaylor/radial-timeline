@@ -3708,6 +3708,7 @@ export const zh: DeepPartial<TranslationKeys> = {
             makePrivateMessage: '将其当前分享的数据下线？您的网站账户、个人资料、书籍、帖子和分享历史将保持不变。',
             makePrivateConfirm: '设为私密',
             takeOfflineFailed: '无法将当前分享的数据下线。',
+            takeOfflineLater: '你的报告仍在 Community 上，未能下线。Obsidian 打开期间，Radial Timeline 会再次尝试。',
             privateOfflineNotice: '此仓库已设为私密，其当前分享的数据已下线。',
             levelChangedNotice: '分享级别已更改。请查看预览，然后重新开始分享。',
             noActiveProject: '未选择活动项目',

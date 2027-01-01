@@ -61,8 +61,12 @@ export class AuthorProgressRenderService {
 
     /** The vault path this report publishes to, following its settings and its book. */
     public getReportPath(report: AuthorProgressCampaign): string {
-        const bookTitle = resolveBookTitle(report, this.plugin.settings.books, this.plugin.getActiveBookTitle());
-        return buildReportEmbedPath(report, bookTitle, this.plugin.settings.authorProgress?.campaigns ?? []); // SAFE: no Social settings yet means no other campaign
+        const activeTitle = this.plugin.getActiveBookTitle();
+        return buildReportEmbedPath(
+            report,
+            each => resolveBookTitle(each, this.plugin.settings.books, activeTitle),
+            this.plugin.settings.authorProgress?.campaigns ?? [], // SAFE: no Social settings yet means no other campaign
+        );
     }
 
     /** Teaser reveal follows progress; with it off the report always shows its chosen view. */

@@ -349,6 +349,8 @@ export class InquiryRunnerService implements InquiryRunner {
         input: InquiryRunnerInput,
         options?: InquiryRunExecutionOptions
     ): Promise<{ result: InquiryResult; trace: InquiryRunTrace }> {
+        // Before the book is read: that takes a while, and Sync can bring another server.
+        if (input.ai.provider === 'ollama') options = { ...options, localServer: options?.localServer ?? localServerKey(this.plugin) };
         const { trace, evidenceBlocks, instructionPrompt, cacheableUserInput } = await this.buildInitialTrace(input);
         const evidenceDocMeta = evidenceBlocks.map(b => b.meta).filter((m): m is EvidenceDocumentMeta => !!m);
         const { systemPrompt, userPrompt } = trace;
@@ -459,8 +461,10 @@ export class InquiryRunnerService implements InquiryRunner {
 
     async runOmnibusWithTrace(
         input: InquiryOmnibusInput,
-        options?: Pick<InquiryRunExecutionOptions, 'shouldAbort' | 'confirmChunkedRun' | 'activityJobId'>
+        options?: Pick<InquiryRunExecutionOptions, 'localServer' | 'shouldAbort' | 'confirmChunkedRun' | 'activityJobId'>
     ): Promise<{ results: InquiryResult[]; trace: InquiryRunTrace; rawResponse?: RawOmnibusResponse | null }> {
+        // Before the book is read: that takes a while, and Sync can bring another server.
+        if (input.ai.provider === 'ollama') options = { ...options, localServer: options?.localServer ?? localServerKey(this.plugin) };
         const { trace, evidenceBlocks, instructionPrompt, cacheableUserInput } = await this.buildOmnibusTrace(input);
         const evidenceDocMeta = evidenceBlocks.map(b => b.meta).filter((m): m is EvidenceDocumentMeta => !!m);
         const { systemPrompt, userPrompt } = trace;
@@ -2058,7 +2062,7 @@ export class InquiryRunnerService implements InquiryRunner {
     /** Each pass reads the Local server again. The author agreed to send the book to the one the run began with. */
     private stopWhenLocalServerChanges(ai: InquiryRunnerInput['ai'], options?: InquiryRunExecutionOptions): InquiryRunExecutionOptions | undefined {
         if (ai.provider !== 'ollama') return options;
-        const serverAtStart = localServerKey(this.plugin);
+        const serverAtStart = options?.localServer ?? localServerKey(this.plugin);
         return {
             ...options,
             shouldAbort: () => {

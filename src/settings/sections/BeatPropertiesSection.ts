@@ -677,7 +677,7 @@ export function renderBeatPropertiesSection(params: {
             // A number too small or too large becomes the one that was saved.
             plugin.registerDomEvent(text.inputEl, 'blur', () => { text.setValue(String(getActCount())); });
             text.onChange(async (value) => {
-                const next = normalizeActCount(parseInt(value, 10));
+                const next = normalizeActCount(Math.min(MAX_ACTS, parseInt(value, 10)));
                 changeBookSetup(plugin.settings, actsBook?.id, { actCount: next });
                 await plugin.saveSettings();
                 plugin.onSettingChanged(IMPACT_FULL); // Tier 3: act count affects timeline beat grouping
@@ -1339,8 +1339,9 @@ export function renderBeatPropertiesSection(params: {
                             newKey: normalizeBeatTitle(newName),
                             matchedNotePath: activeMatches.length === 1 ? activeMatches[0].file.path : undefined,
                         }));
+                        // In place: these rows stay until the focus has moved, and a tap on Add or Delete saves this list.
+                        orderedBeats[index] = { ...orderedBeats[index], name: newName, act: parseInt(act, 10) || 1 };
                         const updated = [...orderedBeats];
-                        updated[index] = { ...orderedBeats[index], name: newName, act: parseInt(act, 10) || 1 };
                         void saveBeats(updated);
                         // Saving sorts the beats by act.
                         const savedOrder = orderBeatsByAct(updated.map((beat, place) => ({ ...beat, id: String(place) })), getActCount());

@@ -326,7 +326,7 @@ function keepLastError(plugin: RadialTimelinePlugin, error: unknown, message: st
  * reason is kept as the section's last error and shown, and the button works again.
  */
 export async function runSharingButton(plugin: RadialTimelinePlugin, button: SharingButton, options: {
-    idleText: string; busyText?: string; enabled: boolean; failed: string; work: () => Promise<unknown>; done: () => void;
+    idleText: string; busyText?: string; enabled: boolean; failed: string; work: () => Promise<unknown>; done: () => void; redraw?: () => void;
 }): Promise<void> {
     button.setDisabled(true);
     if (options.busyText) button.setButtonText(options.busyText);
@@ -338,6 +338,7 @@ export async function runSharingButton(plugin: RadialTimelinePlugin, button: Sha
         new Notice(message);
         button.setButtonText(options.idleText);
         button.setDisabled(!options.enabled);
+        options.redraw?.(); // The level can have changed while it was sent.
         return;
     }
     options.done();
@@ -358,7 +359,14 @@ function renderSharingAction(
                 idleText, busyText: t('ui.communityShareSection.resumingButton'), enabled: true,
                 failed: t('ui.communityShareSection.resumeFailed'),
                 work: () => resumeCommunitySharing(plugin),
-                done: () => { new Notice(t('ui.communityShareSection.resumedNotice')); redraw(); },
+                redraw,
+                done: () => {
+                    // Not when the author paused again or chose Private meanwhile.
+                    if (normalizeCommunityShareSettings(plugin.settings.communityShare).scheduledPublishEnabled) {
+                        new Notice(t('ui.communityShareSection.resumedNotice'));
+                    }
+                    redraw();
+                },
             }));
         } else if (state.action === 'pause') {
             const idleText = t('ui.communityShareSection.pauseButton');
@@ -373,6 +381,7 @@ function renderSharingAction(
                 idleText, busyText: t('ui.communityShareSection.startingButton'), enabled: canBegin,
                 failed: t('ui.communityShareSection.beginFailed'),
                 work: () => beginCommunitySharing(plugin),
+                redraw,
                 done: () => {
                     // Not when the author paused or changed the connection or level while the first report was sent.
                     if (normalizeCommunityShareSettings(plugin.settings.communityShare).scheduledPublishEnabled) {

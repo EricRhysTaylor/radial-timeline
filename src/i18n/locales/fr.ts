@@ -3713,6 +3713,7 @@ export const fr: DeepPartial<TranslationKeys> = {
             "makePrivateMessage": "Mettre ses données partagées actuelles hors ligne ? Votre compte de site Web, votre profil, vos livres, vos publications et votre historique de partage restent en place.",
             "makePrivateConfirm": "rendre privé",
             "takeOfflineFailed": "Impossible de mettre les données partagées actuelles hors ligne.",
+            "takeOfflineLater": "Votre rapport est toujours sur Community. Il n’a pas pu être mis hors ligne. Radial Timeline réessaie tant qu’Obsidian est ouvert.",
             "privateOfflineNotice": "Ce coffre est privé et ses données partagées actuelles sont hors connexion.",
             "levelChangedNotice": "Le niveau de partage a changé. Vérifiez l'aperçu, puis recommencez à partager.",
             "noActiveProject": "Aucun projet actif sélectionné",

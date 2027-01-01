@@ -1684,6 +1684,23 @@ describe('Community Share activation client', () => {
         expect(mockedRequestUrl).not.toHaveBeenCalled();
     });
 
+    it('sends no daily totals to another account connected while the report was on its way', async () => {
+        const { plugin, secrets } = createPluginHarness();
+        vi.clearAllMocks();
+        Object.assign(plugin.settings.communityShare, { enabled: true, tier: 4, audience: 'public', vaultId: `rtv_${'v'.repeat(32)}` });
+        const connection = { status: 'connected' as const, connectionId: 'conn-2', profileId: 'profile-2', projectId: 'project-1', secretId: 'rt.community-share.connection-secret' };
+        plugin.settings.communityShare.connection = connection;
+        secrets.set('rt-community-share-connection-secret', 'rtcs_current-secret');
+        await learnReportBook(plugin);
+        (plugin as { getWritingSessionService: unknown }).getWritingSessionService = () => ({ getSettings: () => ({ records: [] }) });
+        const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({ status: 200, text: JSON.stringify({ ok: true }) } as never);
+        request.mockClear();
+        await syncCommunityDailyIfEligible(plugin as never, { ...connection, connectionId: 'conn-1', profileId: 'profile-1' });
+        expect(request).not.toHaveBeenCalled();
+        await syncCommunityDailyIfEligible(plugin as never, connection);
+        expect(request).toHaveBeenCalled();
+    });
+
     it('stops scheduled sharing when the daily sync hits a standing-authorization failure', async () => {
         const { plugin, secrets } = createPluginHarness();
         vi.clearAllMocks();
@@ -2124,7 +2141,7 @@ describe('standing-share exits: begin, pause, resume, session post', () => {
         expect(share).toMatchObject({ enabled: false, tier: 0, scheduledPublishEnabled: false });
     });
 
-    it('goes back to the level the report has, and says so, when it cannot be taken offline', async () => {
+    it('stays Private when the report cannot be taken offline, and the next sync takes it down', async () => {
         const harness = createPluginHarness();
         await armReadyToPublish(harness);
         const { plugin } = harness;
@@ -2137,9 +2154,33 @@ describe('standing-share exits: begin, pause, resume, session post', () => {
 
         await expect(beginCommunitySharing(plugin as never)).rejects.toMatchObject({ code: 'take_offline_failed' });
 
-        const share = plugin.settings.communityShare as never;
-        expect(latestReportState(share)).toBe('live');
-        expect(share).toMatchObject({ enabled: true, tier: 3, audience: 'public', scheduledPublishEnabled: false });
+        expect(latestReportState(plugin.settings.communityShare as never)).toBe('live');
+        expect(plugin.settings.communityShare).toMatchObject({ enabled: false, tier: 0, scheduledPublishEnabled: false });
+        expect(plugin.settings.communityShare.lastError).toContain('still on Community');
+
+        const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({ status: 200, text: JSON.stringify({ ok: true, status: 'revoked', revoked_at: '2026-06-27T19:00:05.000Z' }) } as never);
+        request.mockClear();
+        await syncCommunityShareIfDue(plugin as never);
+        await syncCommunityShareIfDue(plugin as never);
+        expect(sentTo(request)).toEqual(['community-share-revoke']);
+        expect(latestReportState(plugin.settings.communityShare as never)).toBe('revoked');
+        expect(plugin.settings.communityShare.lastError).toBeUndefined();
+    });
+
+    it('takes the report offline at Private even when saving that it was sent fails', async () => {
+        const harness = createPluginHarness();
+        await armReadyToPublish(harness);
+        const { plugin } = harness;
+        const request = vi.spyOn(obsidian, 'requestUrl').mockImplementation((async ({ url }: { url: string }) => {
+            if (url.endsWith('community-share-publish')) {
+                choosePrivate(plugin);
+                plugin.saveSettings.mockRejectedValueOnce(new Error('disk full'));
+            }
+            return { status: 200, text: JSON.stringify(url.endsWith('community-share-revoke') ? { ok: true, status: 'revoked', revoked_at: '2026-06-27T19:00:05.000Z' } : publishedBody) };
+        }) as never);
+        request.mockClear();
+        await expect(beginCommunitySharing(plugin as never)).rejects.toThrow('disk full');
+        expect(sentTo(request)).toEqual(['community-share-publish', 'community-share-revoke']);
     });
 
     it('takes a report offline once when the level menu and the send both find it', async () => {
@@ -2217,6 +2258,28 @@ describe('standing-share exits: begin, pause, resume, session post', () => {
         expect(canPostSessionsToFeed(plugin as never)).toBe(true);
         // Nothing the resume triggers may throw; the syncs own their failures.
         expect(request).toHaveBeenCalled();
+    });
+
+    it('resumeCommunitySharing sends nothing about the old book when Community has another one, or does not say', async () => {
+        for (const answer of [{ ok: true, connected_project_id: 'project-2', profile: null, projects: [] }, null]) {
+            const harness = createPluginHarness();
+            await armReadyToPublish(harness, 4);
+            const { plugin } = harness;
+            vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+            await pauseCommunitySharing(plugin as never);
+            const request = vi.spyOn(obsidian, 'requestUrl').mockImplementation((async ({ url }: { url: string }) => {
+                if (!url.endsWith('community-share-context')) return { status: 200, text: JSON.stringify(publishedBody) };
+                if (!answer) throw new Error('offline');
+                return { status: 200, text: JSON.stringify(answer) };
+            }) as never);
+            request.mockClear();
+
+            await resumeCommunitySharing(plugin as never);
+
+            expect(plugin.settings.communityShare.connection.projectId).toBe(answer ? 'project-2' : 'project-1');
+            expect(sentTo(request)).not.toContain('community-share-publish');
+            expect(sentTo(request)).not.toContain('community-daily-sync');
+        }
     });
 
     it('Level 4 keeps the session feed: it includes Level 3\'s writing activity', async () => {

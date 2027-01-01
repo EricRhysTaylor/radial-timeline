@@ -3714,6 +3714,7 @@ export const es: DeepPartial<TranslationKeys> = {
             "makePrivateMessage": "sacar sus datos compartidos actuales fuera de línea? La cuenta de su sitio web, el perfil, los libros, las publicaciones y el historial de compartir permanecen en su lugar.",
             "makePrivateConfirm": "en privado",
             "takeOfflineFailed": "No se pudo desconectar los datos compartidos actuales.",
+            "takeOfflineLater": "Tu informe sigue en Community. No se pudo retirar. Radial Timeline lo intentará de nuevo mientras Obsidian esté abierto.",
             "privateOfflineNotice": "Esta bóveda es privada y sus datos compartidos actuales están fuera de línea.",
             "levelChangedNotice": "El nivel de compartir ha cambiado. Revise la vista previa, luego comience a compartir de nuevo.",
             "noActiveProject": "No se ha seleccionado ningún proyecto activo",

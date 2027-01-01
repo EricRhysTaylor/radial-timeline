@@ -28,6 +28,17 @@ describe('Scene time Save', () => {
         expect((await frontmatter(app, path)).trim()).toBe('Class: Scene\nWhen: 2026-03-08 02:30\nTime zone: Mara, in the villa');
     });
 
+    it('leaves a flag in place when Time zone is mapped to Pulse Update', async () => {
+        const path = 'Book/Rome.md';
+        const note = '---\nClass: Scene\nTime zone: true\nWhen: 2026-03-08 01:30\n---\nText.';
+        const app = createInMemoryApp({ [path]: note });
+        const refused = await writeFrontmatterUpdates(app as never, [{
+            file: app.vault.getAbstractFileByPath(path) as TFile, when: parseWhenClock('2026-03-08 02:30')!, whenSource: 'manual', expectedWhenRaw: '2026-03-08 01:30', timeZone: 'Europe/Rome',
+        }], { logTool: 'scene-time', mappings: { 'Time zone': 'Pulse Update' } });
+        expect(refused.success).toBe(0);
+        expect(await app.vault.read(app.vault.getAbstractFileByPath(path) as TFile)).toBe(note);
+    });
+
     it('writes Time zone right after When and keeps every other property', async () => {
         const app = createInMemoryApp({
             'Book/13 The Lake Call.md': '---\nClass: Scene\nWhen: 2025-12-09 15:00\nDuration: 1 hour\nPlace: "[[Minneapolis]]"\n---\nText.',

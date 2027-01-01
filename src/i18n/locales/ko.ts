@@ -3706,6 +3706,7 @@ export const ko: DeepPartial<TranslationKeys> = {
             makePrivateMessage: '현재 공유된 데이터를 오프라인으로 전환할까요? 웹사이트 계정, 프로필, 책, 게시물, 공유 기록은 그대로 유지됩니다.',
             makePrivateConfirm: '비공개로 전환',
             takeOfflineFailed: '현재 공유된 데이터를 오프라인으로 전환할 수 없습니다.',
+            takeOfflineLater: '보고서가 아직 Community에 있습니다. 오프라인으로 전환하지 못했습니다. Obsidian이 열려 있는 동안 Radial Timeline이 다시 시도합니다.',
             privateOfflineNotice: '이 보관함은 비공개이며 현재 공유된 데이터는 오프라인 상태입니다.',
             levelChangedNotice: '공유 레벨이 변경되었습니다. 미리보기를 검토한 후 다시 공유를 시작하세요.',
             noActiveProject: '선택된 활성 프로젝트 없음',

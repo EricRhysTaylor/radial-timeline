@@ -1,3 +1,4 @@
+import { localServerKey } from '../ai/localLlm/settings';
 import { previewAmount, previewPrice, previewRun, renderRunLine } from '../ai/cost/runPreview';
 import { QuickTour } from '../quickTour/QuickTour';
 import { inquirySteps } from '../quickTour/tourSteps';
@@ -6975,6 +6976,7 @@ export class InquiryView extends ItemView {
         totalForProgress?: number
     ): Promise<void> {
         const total = totalForProgress ?? questions.length;
+        const localServer = localServerKey(this.plugin);
         const scopeLabel = this.getScopeLabel();
         const scopeKey = this.getScopeKey();
         const targetSceneIds = this.getActiveTargetSceneIds();
@@ -7070,6 +7072,7 @@ export class InquiryView extends ItemView {
                 try {
                     const runOutput = await this.runner.runWithTrace(runnerInput, {
                         activityJobId: this.aiJob?.id,
+                        localServer,
                         shouldAbort: () => this.isOmnibusStopRequested(),
                         confirmChunkedRun: async details => {
                             const confirmed = await this.confirmChunkedRun(details);

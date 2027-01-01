@@ -19,6 +19,7 @@ import { getEffectiveWhen, keepsDateOnly } from './types';
 import { appendWhenChanges, type WhenChangeRecord } from './whenChangeLog';
 import { dateClock, formatWhenClock, toRawWhenValue } from '../utils/date';
 import { homeDateToSceneWhen, TIME_ZONE_KEY } from '../utils/sceneClock';
+import { isMappedElsewhere } from '../utils/pulseUpdate';
 import { FLOATING_ZONE, wallClockToMoment } from '../utils/timeZones';
 import { worldWhenTextAt } from '../utils/worldClock';
 import { t } from '../i18n';
@@ -41,7 +42,7 @@ export function setTimeZoneAfterWhen(fm: Record<string, unknown>, text: string, 
         return;
     }
     const zoneKey = authorKeyFromMappings(TIME_ZONE_KEY, mappings);
-    if (authoredKeyOf({ [zoneKey]: value }, TIME_ZONE_KEY, mappings) === undefined) {
+    if (isMappedElsewhere(zoneKey, TIME_ZONE_KEY, mappings) || authoredKeyOf({ [zoneKey]: value }, TIME_ZONE_KEY, mappings) === undefined) {
         if (value === null) return;
         throw new Error(t('ui.sceneWhen.zoneNameTaken', { name: zoneKey }));
     }

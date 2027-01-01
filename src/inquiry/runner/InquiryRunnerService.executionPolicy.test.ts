@@ -1099,6 +1099,31 @@ describe('InquiryRunnerService execution policy', () => {
         expect(runInquiryRequest).toHaveBeenCalledTimes(1);
     });
 
+    it('sends nothing when the Local server changes while the book is read, or between two questions', async () => {
+        for (const startedOn of [undefined, 'another server']) {
+            const settings = { aiSettings: buildDefaultAiSettings() };
+            settings.aiSettings.localLlm.baseUrl = 'http://localhost:1234/v1';
+            const service = new InquiryRunnerService({ settings } as never, {} as never, {} as never) as unknown as Record<string, unknown>;
+            const runInquiryRequest = vi.fn();
+            Object.assign(service, {
+                buildInitialTrace: async () => {
+                    if (!startedOn) settings.aiSettings.localLlm.baseUrl = 'http://192.168.1.20:1234/v1';
+                    return { trace: { systemPrompt: 'system', userPrompt: 'user', tokenEstimate: { inputTokens: 1000 }, notes: [], sanitizationNotes: [] }, evidenceBlocks: [], instructionPrompt: 'instructions', cacheableUserInput: 'book' };
+                },
+                getJsonSchema: () => ({ type: 'object' }),
+                getOutputTokenRequestLimit: () => 4000,
+                getExecutionPrecheck: async () => ({ ok: true, inputTokens: 1000, safeInputTokens: 20_000, onePassFit: 'fits' }),
+                runInquiryRequest
+            });
+            const output = await (service.runWithTrace as (...args: unknown[]) => Promise<unknown>)(
+                { ai: { ...TEST_AI, provider: 'ollama' }, questionText: 'Q1', targetSceneIds: [], corpus: { cacheReuseFingerprint: 'fp', entries: [] } },
+                { localServer: startedOn }
+            );
+            expect(JSON.stringify(output)).toContain('The Local server changed');
+            expect(runInquiryRequest).not.toHaveBeenCalled();
+        }
+    });
+
     it('stops multi-pass orchestration after the current chunk when abort is requested', async () => {
         const service = createService();
         const buildEvidenceChunkPrompts = vi.fn().mockReturnValue({

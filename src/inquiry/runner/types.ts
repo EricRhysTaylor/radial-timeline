@@ -132,6 +132,8 @@ export interface InquiryRunExecutionOptions {
     activityJobId?: number;
     onProgress?: (event: InquiryRunProgressEvent) => void;
     shouldAbort?: () => boolean;
+    /** The Local server (localServerKey) the author started on, when this run is one of several. */
+    localServer?: string;
     forceFreshRun?: boolean;
     /**
      * Send the call without provider prompt caching. For a one-shot call whose

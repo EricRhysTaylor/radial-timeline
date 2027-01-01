@@ -6,7 +6,7 @@
 // scan of this exact code is on record as read, with nothing left to fix.
 //
 //   Record:  npm run release:scan -- --commit <full sha> --warnings <count> \
-//              --finding "License: no recognized license" [--finding "…"]
+//              --finding "The repository does not have a recognized license." [--finding "…"]
 //            One --finding for each warning or error on the scan page, in its
 //            words. --warnings is the page's own count: the two must agree.
 //   Check:   node scripts/check-obsidian-scan.mjs   (npm run release does this)
@@ -20,14 +20,24 @@ import { pathToFileURL } from 'node:url';
 
 export const CONTEXT = 'obsidian-scan';
 
-/** Warnings Eric has agreed to keep. Adding one is his decision. */
+/** Warnings Eric has agreed to keep, each the page's whole sentence. Adding one is his decision. */
 export const AGREED = [
-    { name: 'license', pattern: /\blicense\b/i },
+    { name: 'license', pattern: /^(license: )?the repository does not have a recognized license\.?$/i },
 ];
 
-/** What a release itself writes after the scan. Anything else needs a new scan. */
-const RELEASE_FILES = new Set(['manifest.json', 'src/manifest.json', 'versions.json', 'src/data/releaseNotesBundle.json']);
-const VERSION_ONLY = new Set(['package.json', 'package-lock.json']);
+/** Files a release writes after the scan, whatever they say: no code the scan reads. */
+const NOTES = file => file.startsWith('docs/releases/') || file === 'src/data/releaseNotesBundle.json';
+
+/** In these a release changes the version number and nothing else. Each gives the file without it. */
+const WITHOUT_VERSION = {
+    'manifest.json': ({ version: _version, ...rest }) => rest,
+    'src/manifest.json': ({ version: _version, ...rest }) => rest,
+    'package.json': ({ version: _version, ...rest }) => rest,
+    'package-lock.json': ({ version: _version, packages, ...rest }) => {
+        const { '': { version: _root, ...root }, ...others } = packages;
+        return { ...rest, packages: { '': root, ...others } };
+    },
+};
 
 /** Findings that are not on the agreed list. */
 export function notAgreed(findings) {
@@ -43,10 +53,23 @@ export function scanRecord({ warnings, findings }) {
     return { state: 'success', open, description: `Read. ${warnings === 0 ? 'No warnings' : `${warnings} agreed: ${findings.join('; ')}`}`.slice(0, 140) };
 }
 
-/** True when the release itself made every change since the scan. `changedLines` gives a file's added and removed lines. */
-export function onlyReleaseChanges(files, changedLines) {
-    return files.every(file => RELEASE_FILES.has(file) || file.startsWith('docs/releases/')
-        || (VERSION_ONLY.has(file) && changedLines(file).every(line => /^\s*"version": "[^"]+",?\s*$/.test(line))));
+/** versions.json gained one line: the new version, for the same Obsidian as the version before it. */
+function onlyAddsAVersion(then, now) {
+    const added = Object.keys(now).filter(version => !(version in then));
+    return added.length === 1 && Object.entries(then).every(([version, minimum]) => now[version] === minimum)
+        && now[added[0]] === Object.values(then).at(-1);
+}
+
+/** True when the release itself made every change since the scan. `contentOf` gives a file's text at the scan (`then`) and now. */
+export function onlyReleaseChanges(files, contentOf) {
+    return files.every(file => {
+        if (NOTES(file)) return true;
+        const withoutVersion = WITHOUT_VERSION[file];
+        if (!withoutVersion && file !== 'versions.json') return false;
+        const then = JSON.parse(contentOf(file, 'then'));
+        const now = JSON.parse(contentOf(file, 'now'));
+        return withoutVersion ? JSON.stringify(withoutVersion(then)) === JSON.stringify(withoutVersion(now)) : onlyAddsAVersion(then, now);
+    });
 }
 
 /** `commits`: the commits of main this release may have been scanned at, newest first, each with its record. */
@@ -86,13 +109,15 @@ function isPublished() {
 
 function check() {
     if (isPublished()) { console.log('[obsidian-scan] PASS: this commit is already released.'); return true; }
+    run('git', ['fetch', '--quiet', 'origin', 'main']);
+    const pushed = new Set(run('git', ['rev-list', '--first-parent', '--max-count=200', 'origin/main']).split('\n'));
     const commits = [];
     // First parents only: the scan has to be of main itself, not of a branch before its merge.
     for (const sha of run('git', ['rev-list', '--first-parent', '--max-count=12', 'HEAD']).split('\n')) {
         const files = run('git', ['diff', '--name-only', sha, 'HEAD']).split('\n').filter(Boolean);
-        const releaseOnly = onlyReleaseChanges(files, file => run('git', ['diff', '-U0', sha, 'HEAD', '--', file])
-            .split('\n').filter(line => /^[+-](?![+-]{2} )/.test(line)).map(line => line.slice(1)));
-        if (!releaseOnly) break;
+        if (!onlyReleaseChanges(files, (file, when) => run('git', ['show', `${when === 'then' ? sha : 'HEAD'}:${file}`]))) break;
+        // A release that stopped before its push left its commit here only. GitHub has no record for it, so look at its parent.
+        if (!pushed.has(sha)) { commits.push({ sha, state: undefined, description: '' }); continue; }
         const statuses = JSON.parse(run('gh', ['api', `repos/{owner}/{repo}/commits/${sha}/status`])).statuses;
         const found = statuses.find(status => status.context === CONTEXT);
         commits.push({ sha, state: found?.state, description: found?.description ?? '' }); // SAFE: a commit without a record has no words to show

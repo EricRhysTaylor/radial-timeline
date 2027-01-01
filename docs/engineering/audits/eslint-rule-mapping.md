@@ -198,9 +198,9 @@ Implementation:
 - `scripts/lint-obsidian-enforced.mjs` compares current selected-rule counts to
   `scripts/eslint-obsidian-enforced-baseline.json` and fails only when counts increase.
 - `npm run lint:obsidian` now runs the ratcheted selected-rule gate.
-- `npm run lint:obsidian:report` still runs the full preset and always exits 0.
+- `npm run lint:obsidian:report` still runs the full preset and fails on any finding.
 - `run-gates.mjs` now includes both lanes: the blocking selected-rule baseline,
-  then the full report-only summary.
+  then the full preset, where any finding fails.
 
 Retirement decision:
 

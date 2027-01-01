@@ -27,6 +27,11 @@ describe("recording Obsidian's scan", () => {
         expect(scanRecord({ warnings: 1, findings: ['x'.repeat(400)] }).description?.length).toBeLessThanOrEqual(140);
         expect(notAgreed([LICENSE])).toEqual([]);
     });
+
+    it('agrees to that one sentence, not to every mention of a license', () => {
+        const others = ["'license' is assigned a value but never used.", 'The LICENSE file needs the copyright holder.', 'A dependency does not have a recognized license.'];
+        expect(notAgreed([LICENSE, ...others])).toEqual(others);
+    });
 });
 
 describe('a release after the scan', () => {
@@ -45,10 +50,31 @@ describe('a release after the scan', () => {
     });
 
     it("allows the release's own files since the scan, and nothing else", () => {
-        const version = () => ['  "version": "9.7.0",', '  "version": "9.7.1",'];
-        expect(onlyReleaseChanges([], version)).toBe(true);
-        expect(onlyReleaseChanges(['manifest.json', 'versions.json', 'package.json', 'package-lock.json', 'src/data/releaseNotesBundle.json', 'docs/releases/checked-9.7.1.md'], version)).toBe(true);
-        expect(onlyReleaseChanges(['manifest.json', 'src/main.ts'], version)).toBe(false);
-        expect(onlyReleaseChanges(['package.json'], () => ['    "obsidian": "latest",'])).toBe(false);
+        const before = {
+            'manifest.json': { id: 'radial-timeline', version: '9.7.0', minAppVersion: '1.13.0' },
+            'src/manifest.json': { id: 'radial-timeline', version: '9.7.0', minAppVersion: '1.13.0' },
+            'versions.json': { '9.6.0': '1.13.0', '9.7.0': '1.13.0' },
+            'package.json': { version: '9.7.0', dependencies: { yaml: '2.0.0' } },
+            'package-lock.json': { version: '9.7.0', packages: { '': { version: '9.7.0' }, 'node_modules/yaml': { version: '2.0.0' } } },
+        };
+        const bumped = {
+            'manifest.json': { ...before['manifest.json'], version: '9.7.1' },
+            'src/manifest.json': { ...before['src/manifest.json'], version: '9.7.1' },
+            'versions.json': { ...before['versions.json'], '9.7.1': '1.13.0' },
+            'package.json': { ...before['package.json'], version: '9.7.1' },
+            'package-lock.json': { version: '9.7.1', packages: { '': { version: '9.7.1' }, 'node_modules/yaml': { version: '2.0.0' } } },
+        };
+        const allowed = (changes: Record<string, unknown>) => onlyReleaseChanges([...Object.keys(changes)], (file, when) =>
+            JSON.stringify((when === 'then' ? before : { ...bumped, ...changes })[file as keyof typeof before]));
+        expect(allowed({})).toBe(true);
+        expect(allowed(bumped)).toBe(true);
+        expect(onlyReleaseChanges(['src/data/releaseNotesBundle.json', 'docs/releases/checked-9.7.1.md'], () => '')).toBe(true);
+        expect(onlyReleaseChanges(['manifest.json', 'src/main.ts'], () => '{}')).toBe(false);
+        // A new smallest Obsidian, a changed older line or a new dependency is a change the scan has not read.
+        expect(allowed({ 'manifest.json': { ...bumped['manifest.json'], minAppVersion: '1.16.0' } })).toBe(false);
+        expect(allowed({ 'versions.json': { ...before['versions.json'], '9.7.1': '1.16.0' } })).toBe(false);
+        expect(allowed({ 'versions.json': { '9.6.0': '1.12.0', '9.7.0': '1.13.0', '9.7.1': '1.13.0' } })).toBe(false);
+        expect(allowed({ 'package.json': { version: '9.7.1', dependencies: { yaml: '2.0.1' } } })).toBe(false);
+        expect(allowed({ 'package-lock.json': { ...bumped['package-lock.json'], packages: { '': { version: '9.7.1' }, 'node_modules/yaml': { version: '2.0.1' } } } })).toBe(false);
     });
 });

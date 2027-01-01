@@ -22,6 +22,27 @@ function rules(): Array<{ selector: string; body: string }> {
 // Rules for the plain Chronologue wheel during a scene hover (Shift and Alien have their own).
 const hoverRules = () => rules().filter(r => r.selector.includes('.scene-hover') && !r.selector.includes('[data-shift-mode="'));
 
+describe('Backdrop ring at rest', () => {
+    it('keeps the white label on a muted, lightness-limited version of the hover colour', () => {
+        const all = rules();
+        const band = all.find(r => r.selector === '.radial-timeline-container .rt-backdrop-segment');
+        expect(band?.body).toContain('fill: oklch(from var(--rt-max-publish-stage-color) min(0.49, calc(l * 0.8)) calc(c * 0.72) h)');
+        expect(band?.body).toContain('fill-opacity: 1');
+        expect(all.find(r => r.selector === '.rt-backdrop-label')?.body).toContain('fill: white');
+        for (const state of [':hover', '.rt-selected']) {
+            const active = all.find(r => r.selector === '.radial-timeline-container .rt-backdrop-segment' + state);
+            expect(active?.body).toContain('fill: var(--rt-max-publish-stage-color)');
+            expect(active?.body).toContain('fill-opacity: 0.8');
+        }
+    });
+
+    it('keeps the track and border theme colours with or without a scene hover', () => {
+        const plain = rules().filter(r => r.selector.startsWith('.radial-timeline-svg:not([data-shift-mode]) '));
+        expect(plain.find(r => r.selector.endsWith('.rt-backdrop-ring-background'))?.body).toContain('stroke: var(--background-secondary)');
+        expect(plain.find(r => r.selector.endsWith('.rt-backdrop-border'))?.body).toContain('stroke: var(--background-modifier-border)');
+    });
+});
+
 describe('Backdrop ring during a scene hover', () => {
     it('fills the backdrops that are not hovered with the same gray as the muted scenes', () => {
         const segment = hoverRules().filter(r => /\.rt-backdrop-segment:not\(:hover\)$/.test(r.selector));
@@ -32,8 +53,7 @@ describe('Backdrop ring during a scene hover', () => {
         }
     });
 
-    it('mutes the band, hides the overlap stripes and mutes the names of the backdrops not hovered', () => {
-        expect(hoverRules().find(r => r.selector.endsWith('.rt-backdrop-ring-background'))?.body).toContain('stroke: var(--background-secondary)');
+    it('hides the overlap stripes and mutes the names of the backdrops not hovered', () => {
         expect(hoverRules().find(r => r.selector.endsWith('.rt-backdrop-overlap'))?.body).toContain('opacity: 0');
         expect(hoverRules().find(r => r.selector.endsWith(':not(:hover) .rt-backdrop-label'))?.body).toContain('fill: var(--text-muted)');
     });

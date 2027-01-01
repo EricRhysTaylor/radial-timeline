@@ -90,6 +90,7 @@ class FakeEl {
         removeProperty: (name: string): void => { delete this.styles[name]; },
     };
     setCssProps(props: Record<string, string>): void { Object.assign(this.styles, props); }
+    setCssStyles(styles: Record<string, string>): void { Object.assign(this.styles, styles); }
     readonly children: FakeEl[] = [];
     parent: FakeEl | null = null;
 
@@ -822,7 +823,7 @@ describe('a finger drag is not a sidebar swipe', () => {
     const kept = (svg: FakeEl, ring: number): Array<string | undefined> =>
         svg.querySelectorAll('.rt-scene-group[data-item-type="Scene"]')
             .filter(group => group.getAttribute('data-ring') === String(ring))
-            .map(group => group.styles['touch-action']);
+            .map(group => group.styles.touchAction);
 
     it("Narrative's outer ring keeps every scene's touch", () => {
         const { svg } = buildTimeline();

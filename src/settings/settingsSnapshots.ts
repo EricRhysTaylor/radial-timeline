@@ -385,7 +385,7 @@ export async function refreshCurrentSettings(files: SnapshotFiles, data: Record<
         const other = parseRecovery(old, true);
         if (normalized !== formatRecovery(other)) throw new Error(t('ui.main.settingsCopyNotSettings'));
         let priorCopy: string | undefined;
-        try { if (prior) priorCopy = formatRecovery(JSON.parse(prior)); }
+        try { if (prior) priorCopy = formatRecovery(JSON.parse(prior) as Record<string, unknown>); }
         catch { /* Preserve the existing version if the previous settings needed repair. */ }
         if (normalized !== priorCopy) {
             await preserveDisplacedSettings(files, other, new Date());

@@ -211,7 +211,8 @@ function propertiesNotCarried(notes: MarkdownNote[], model: ManuscriptModel): st
     const carried = new Set(['synopsis', ...model.customFields.map(field => field.toLowerCase())]);
     if (carried.has('narration')) carried.add('pov');
     const scenes = new Set(flattenScenes(model).map(scene => scene.sourceRef));
-    const isFilled = (value: unknown): boolean => value !== null && value !== undefined && String(value).trim() !== '';
+    const isFilled = (value: unknown): boolean => Array.isArray(value) ? value.some(isFilled)
+        : typeof value === 'string' ? value.trim() !== '' : value !== null && value !== undefined;
     return [...new Set(notes.filter(note => scenes.has(note.path)).flatMap(note => Object.entries(note.frontmatter ?? {}) // SAFE: a note without properties has none to miss
         .filter(([key, value]) => isFilled(value) && !carried.has(key.toLowerCase())).map(([key]) => key)))];
 }

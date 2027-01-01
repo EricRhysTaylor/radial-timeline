@@ -1,8 +1,7 @@
 #!/usr/bin/env node
-// Report-only Obsidian guideline lint (eslint-plugin-obsidianmd) — STEP 3.
-// Runs ESLint, aggregates findings by rule/file, and ALWAYS exits 0.
-// This is deliberately not a blocking gate yet; it feeds the run-gates report
-// lane and the eslint-rule-mapping decision (step 4).
+// The Obsidian guideline lint (eslint-plugin-obsidianmd), whole preset.
+// Any finding fails. Until 9.7.0 this only reported, and the findings it listed
+// were the warnings Obsidian's public scan then showed (Eric, 2026-12-31).
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -20,11 +19,9 @@ let files;
 try {
   files = JSON.parse(result.stdout || '');
 } catch {
-  // ESLint failed before producing JSON (config/parse error). Surface it but
-  // do not fail the lane — report-only.
   const stderr = (result.stderr || '').trim().split('\n').slice(-4).join(' ');
-  console.log(`[obsidian-lint] ESLint produced no JSON output (report-only). ${stderr}`);
-  process.exit(0);
+  console.log(`[obsidian-lint] ESLint produced no JSON output. ${stderr}`);
+  process.exit(1);
 }
 
 let errorCount = 0;
@@ -61,9 +58,12 @@ const outDir = path.join(root, '.gate-logs');
 mkdirSync(outDir, { recursive: true });
 writeFileSync(path.join(outDir, 'eslint-obsidian.json'), JSON.stringify(summary, null, 2), 'utf8');
 
-console.log(`[obsidian-lint] ${total} problems (${errorCount} errors, ${warningCount} warnings) across ${byFile.length} files — report-only`);
+console.log(`[obsidian-lint] ${total} problems (${errorCount} errors, ${warningCount} warnings) across ${byFile.length} files`);
+for (const file of files) {
+  for (const msg of file.messages || []) console.log(`  ${path.relative(root, file.filePath)}:${msg.line} ${msg.ruleId}: ${msg.message}`);
+}
 if (!quiet && rulesSorted.length) {
   console.log('[obsidian-lint] top rules:');
   rulesSorted.slice(0, 15).forEach(([rule, count]) => console.log(`  ${String(count).padStart(5)}  ${rule}`));
 }
-process.exit(0);
+process.exit(total > 0 ? 1 : 0);

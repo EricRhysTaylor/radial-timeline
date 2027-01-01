@@ -10,7 +10,7 @@
  * tablet also loads on a phone. There it reads no settings and writes nothing,
  * so a phone can't change what the computer and tablet share.
  */
-import { ItemView, Notice, Platform, PluginSettingTab, Setting, type Plugin, type WorkspaceLeaf } from 'obsidian';
+import { ItemView, Notice, Platform, PluginSettingTab, Setting, type Plugin, type SettingDefinitionItem, type WorkspaceLeaf } from 'obsidian';
 import { t } from '../i18n';
 import { BOOK_FROM_COMMUNITY_PROTOCOL_ACTION } from '../services/BookFromCommunityLinkService';
 import { BOOK_NAME_PROTOCOL_ACTION } from '../services/BookNameLinkService';
@@ -33,9 +33,8 @@ export function isPhoneScreen(): boolean {
 }
 
 class PhoneSettingTab extends PluginSettingTab {
-    display(): void {
-        this.containerEl.empty();
-        new Setting(this.containerEl).setName(t('ui.phone.title')).setDesc(t('ui.phone.body'));
+    getSettingDefinitions(): SettingDefinitionItem[] {
+        return [{ name: t('ui.phone.title'), desc: t('ui.phone.body') }];
     }
 }
 

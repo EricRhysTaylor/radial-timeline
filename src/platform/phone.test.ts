@@ -88,6 +88,15 @@ describe('the plugin on a phone', () => {
         expect(notices).toHaveLength(1);
     });
 
+    it('says it in its settings, where the search finds it too', async () => {
+        device(IPHONE);
+        const { plugin, tabs } = makePlugin();
+        await plugin.onload();
+        const [row, ...others] = (tabs[0] as { getSettingDefinitions(): Array<{ name: string; desc: string }> }).getSettingDefinitions();
+        expect(`${row.name} ${row.desc}`).toBe(MESSAGE);
+        expect(others).toEqual([]);
+    });
+
     it('shows it in a tab left open on a tablet, and hands that tab back as it came', async () => {
         device(IPHONE);
         const { plugin } = makePlugin();

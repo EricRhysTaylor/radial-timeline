@@ -1,10 +1,7 @@
-// Obsidian guideline lint (eslint-plugin-obsidianmd) — STEP 3: report-only.
+// Obsidian guideline lint (eslint-plugin-obsidianmd), the whole preset.
 //
-// This config is intentionally NOT wired as a blocking gate yet. It runs via
-// `npm run lint:obsidian:report` (always exit 0) and as a report lane in
-// run-gates.mjs. Once the blast radius is understood (step 4), individual
-// rules can be promoted to errors and the overlapping custom regex checks
-// retired per docs/engineering/audits/eslint-rule-mapping.md.
+// Runs via `npm run lint:obsidian:report` and in run-gates.mjs. Any finding
+// fails: these are the warnings Obsidian's public scan shows on our page.
 //
 // Type-aware rules require parserOptions.project; tsconfig includes
 // src/**/*.ts and excludes tests, so linting is scoped to non-test src files.
@@ -120,6 +117,16 @@ export default defineConfig([
     },
     rules: {
       'obsidianmd/ui/sentence-case': ['error', RT_SENTENCE_CASE_OPTIONS],
+      // Obsidian's scan runs older rules than the package above (they match
+      // 0.4.2 line for line on 9.7.0). These two are what only the older ones
+      // report.
+      'no-restricted-syntax': ['error', {
+        selector: 'CallExpression[callee.property.name=/^setCss(Props|Styles)$/] > ObjectExpression > Property[key.type="Literal"]:not([key.value=/^--/])',
+        message: "Obsidian's scan warns about a quoted CSS property here. Use setCssStyles({ maxHeight: … }), or a class.",
+      }, {
+        selector: 'ImportDeclaration[source.value=/^(node:|(assert|buffer|child_process|crypto|events|fs|http|https|net|os|path|process|stream|string_decoder|tls|url|util|zlib)(\\/|$))/]',
+        message: "Obsidian's scan warns about any import of a Node module, type imports too. Write typeof import('fs').",
+      }],
     },
   },
 ]);

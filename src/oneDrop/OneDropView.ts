@@ -379,9 +379,9 @@ export class OneDropView extends ItemView {
             drawPanel();
             if (reveal && sceneId !== null) panel.querySelector(`[data-scene="${sceneId}"]`)?.scrollIntoView({ block: 'nearest' });
         };
-        const view = this;
+        const panelEvents = (): Component => this.panelEvents;
         const host: ReviewHost = {
-            get scope() { return view.panelEvents; },
+            get scope() { return panelEvents(); },
             get book() { return book; },
             get edits() { return history.current; },
             reading, folds, actLabel, light, open, redraw,

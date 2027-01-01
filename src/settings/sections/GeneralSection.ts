@@ -68,9 +68,7 @@ export function renderGeneralSection(params: {
         .setDesc(t('ui.generalSection.importDesc'))
         .addButton(button => button.setButtonText(t('ui.onboardingModal.importTitle')).onClick(() => openImport()));
     const candidatesEl = discoveryPanel.createDiv({ cls: 'ert-stack' });
-    let scanned = false;
     const scan = async () => {
-        scanned = true;
         candidatesEl.setText(t('ui.generalSection.scanningVault'));
         try {
             const candidates = await discoverOnboardingCandidates(app, (plugin.settings.books ?? []).map(book => book.sourceFolder)); // SAFE: a new vault has no registered books

@@ -1598,7 +1598,7 @@ export async function updateSceneWordCounts(
   savedMappings?: Record<string, string>
 ): Promise<number> {
   // Returning normally would let Obsidian save an unchanged note.
-  const skipWrite = Symbol('skip word count');
+  const skipWrite = new Error('This scene has no word count to write.');
   let updatedCount = 0;
   const scenesByPath = new Map<string, SceneContent>();
   for (const scene of scenes) {

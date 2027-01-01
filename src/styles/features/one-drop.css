@@ -600,7 +600,7 @@ body:not(.is-mobile) .workspace-leaf-content[data-type="radial-timeline-one-drop
 }
 
 /* Saved review shares the import view's type, panel and theme. */
-.workspace-leaf-content > .radial-timeline-view.ert-review-time--hidden { display: none; }
+.ert-saved-review-open > .radial-timeline-view.ert-review-time--hidden { display: none; }
 .ert-ui.ert-saved-review {
   flex: 1;
   min-height: 0;

@@ -2545,7 +2545,7 @@ export function renderBeatPropertiesSection(params: {
         for (const file of files) {
             try {
                 // Newer versions of Obsidian answer false when the file stayed where it was.
-                const moved: unknown = await (app.fileManager.trashFile(file) as Promise<unknown>);
+                const moved: unknown = await app.fileManager.trashFile(file);
                 if (moved === false) throw new Error('Obsidian could not move it to the trash.');
                 trashed += 1;
             } catch (error) {

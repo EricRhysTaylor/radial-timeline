@@ -25,7 +25,7 @@ describe('status looks', () => {
             expect([scene('Todo'), scene('Working'), scene('Complete'), overdue].map(item => fill(item, looks)))
                 .toEqual(['url(#plaidTodoHouse)', 'url(#plaidWorkingHouse)', '#DA7847', 'var(--rt-color-due, #d05e5e)']);
             const svg = renderDefs(STAGES, 1, false, looks);
-            expect(tile(svg, 'plaidWorkingHouse')).toContain('fill="#DA7847"');
+            expect(tile(svg, 'plaidWorkingHouse')).toContain('<g fill="#000000"');
             expect(tile(svg, 'plaidTodoHouse')).not.toContain('<g');
             expect(svg).not.toMatch(/plaid(Completed|Due)/);
         }
@@ -51,18 +51,33 @@ describe('status looks', () => {
         const patterned = renderDefs(STAGES, 1, false, statusLooks({ statusPatterns: { Completed: 'signal' } }));
         for (const [stage, hex] of Object.entries(STAGES)) {
             expect(tile(patterned, `plaidCompleted${stage}`)).toMatch(new RegExp(`<rect [^>]*fill="${hex}"`));
-            // In the stage color it could not be seen.
             expect(tile(patterned, `plaidCompleted${stage}`)).toContain('<g fill="#000000"');
         }
         const own = statusLooks({ statusPatterns: { Completed: 'signal' }, statusColors: { Completed: '#FFFFFF' } });
-        expect(tile(renderDefs(STAGES, 1, false, own), 'plaidCompletedPress')).toMatch(/fill="#FFFFFF"[^]*<g fill="#6FB971"/i);
+        expect(tile(renderDefs(STAGES, 1, false, own), 'plaidCompletedPress')).toMatch(/fill="#FFFFFF"[^]*<g fill="#000000"/i);
         expect(fill(scene('Complete'), statusLooks({ statusColors: { Completed: '#010203' } }))).toBe('#010203');
     });
 
-    it('draws a pattern lighter or darker where its stage color would vanish into the color under it', () => {
+    it('draws a status the same in every stage, whatever its pattern and color', () => {
+        const patterns = { Todo: 'signal', Completed: 'signal', Due: 'endless-clouds' };
+        const colors = { Todo: '#101010', Working: '#5E85CF', Completed: '#DA7847', Due: '#6FB971' };
+        for (const [looks, statuses] of [
+            [statusLooks({ statusPatterns: patterns }), ['Todo', 'Working', 'Due']],
+            [statusLooks({ statusPatterns: patterns, statusColors: colors }), ['Todo', 'Working', 'Due', 'Completed']],
+        ] as const) for (const portable of [false, true]) {
+            const svg = renderDefs(STAGES, 1, portable, looks);
+            for (const status of statuses) {
+                const drawn = Object.keys(STAGES).map(stage => tile(svg, `plaid${status}${stage}`)?.replace(/id="[^"]*"/, ''));
+                expect(drawn[0], status).toContain('<g fill=');
+                expect(new Set(drawn).size, status).toBe(1);
+            }
+        }
+    });
+
+    it('draws a pattern darker than a light color and lighter than a dark one', () => {
         const due = tile(renderDefs(STAGES, 1, false, statusLooks({ statusPatterns: { Due: 'signal' } })), 'plaidDueHouse');
         expect(due).toContain('<g fill="#000000"');
-        const dark = tile(renderDefs({ Zero: '#101010' }, 1, false, statusLooks({ statusColors: { Working: '#151515' } })), 'plaidWorkingZero');
+        const dark = tile(renderDefs(STAGES, 1, false, statusLooks({ statusColors: { Working: '#151515' } })), 'plaidWorkingZero');
         expect(dark).toContain('<g fill="#ffffff"');
     });
 
@@ -74,27 +89,22 @@ describe('status looks', () => {
         return colorDifference(under, { r: mix(under.r, over.r), g: mix(under.g, over.g), b: mix(under.b, over.b) });
     };
 
-    it('makes every stage’s pattern stand out about equally, on every status', () => {
+    it('makes every pattern stand out clearly, on every status and stage color', () => {
         const stages = { Zero: '#9E70CF', Author: '#5E85CF', House: '#F2863C', Press: '#6FB971' };
         const svg = renderDefs(stages, 1, false, statusLooks({ statusPatterns: { Todo: 'signal', Completed: 'signal', Due: 'endless-clouds' } }));
         for (const [stage, hex] of Object.entries(stages)) {
             for (const [status, base] of [['Todo', STATUS_HEX.Todo], ['Working', STATUS_HEX.Working], ['Completed', hex], ['Due', STATUS_HEX.Due]]) {
                 const step = seen(svg, `plaid${status}${stage}`, base);
                 expect(step, `${status} ${stage}`).toBeGreaterThan(11.9);
-                expect(step, `${status} ${stage}`).toBeLessThan(16);
+                expect(step, `${status} ${stage}`).toBeLessThan(21);
             }
         }
-        // Black on the stage's own color was strong enough already.
-        expect(tile(svg, 'plaidCompletedPress')).toContain('<g fill="#000000" fill-opacity="0.28"');
-        // Stage Zero's purple is still purple on the red, only more solid than Author's blue.
-        expect(tile(svg, 'plaidDueZero')).toContain('<g fill="#9E70CF"');
-        expect(tile(svg, 'plaidDueAuthor')).toContain('<g fill="#5E85CF"');
     });
 
-    it('keeps an author’s fainter pattern fainter, and a solid one solid', () => {
+    it('keeps an author’s fainter pattern fainter, and a solid one stronger', () => {
         const at = (fillOpacity: number): string => renderDefs(STAGES, 1, false, statusLooks({ statusPatterns: { Due: dots.id }, customWorkingPatterns: [{ ...dots, fillOpacity }] }));
         expect(seen(at(0.1), 'plaidDueZero', STATUS_HEX.Due)).toBeLessThan(4);
-        expect(tile(at(1), 'plaidDueZero')).toContain('fill="#9E70CF" fill-opacity="1"');
+        expect(seen(at(1), 'plaidDueZero', STATUS_HEX.Due)).toBeGreaterThan(seen(at(0.4), 'plaidDueZero', STATUS_HEX.Due) * 2);
     });
 
     it('leaves subplot colors alone where completed scenes wear them', () => {

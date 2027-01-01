@@ -453,6 +453,9 @@
   align-self: center;
 }
 
+/* “Check this text” on Confirm scenes: the size it has on the Import a manuscript screen. */
+.ert-modal--onboarding .ert-one-drop__section { font-size: var(--font-ui-small); }
+
 .ert-ui .ert-onb-list {
   display: flex;
   flex-direction: column;

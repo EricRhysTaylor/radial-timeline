@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ingestScrivenerFolder, proposeScrivenerAutomap } from '../onboarding/adapters/scrivenerAdapter';
 import type { ManuscriptModel } from '../onboarding/adapters/manuscriptModel';
 import { OnboardingService } from '../onboarding/OnboardingService';
-import type { DoubtfulText } from './readManuscript';
+import type { DoubtfulText } from '../onboarding/adapters/oneFileReader';
 import type RadialTimelinePlugin from '../main';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { resolveChapters } from '../utils/timelineChapters';

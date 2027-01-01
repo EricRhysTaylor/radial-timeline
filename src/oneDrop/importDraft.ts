@@ -17,7 +17,7 @@ import { DEFAULT_MAIN_PLOT_NAME } from '../utils/mainPlot';
 import { countWords } from '../utils/text';
 import { sameChapterTitle } from '../utils/timelineChapters';
 import { t } from '../i18n';
-import type { DoubtfulText } from './readManuscript';
+import type { DoubtfulText } from '../onboarding/adapters/oneFileReader';
 import { spreadActs, SPREADS, type Spread } from './spreadActs';
 
 /** What the author changed on one scene; an absent property is as the files had it. */

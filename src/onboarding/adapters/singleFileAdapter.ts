@@ -2,9 +2,8 @@
  * Single-file ingest adapter — the "one big file" flow.
  *
  * Takes ONE file holding a whole book (a classic as .txt/.md or a Gutenberg-style
- * .html) and produces a Manuscript Model whose scenes are the book's internal
- * divisions (BOOK I, CHAPTER 1, …). Downstream, AI auto-split breaks each
- * division into its scenes — the 1-click "single file → ~60 scenes" path.
+ * .html) and finds its internal divisions (BOOK I, CHAPTER 1, …). `readOneFile`
+ * in oneFileReader.ts decides which of them may not be chapters.
  *
  * Deterministic and Obsidian-free (pure) so it is fully unit-testable. PDF is a
  * later format (V2); text and HTML are handled here.
@@ -148,16 +147,6 @@ export function allDivisions(text: string): FileText[] {
   ];
 }
 
-/**
- * The divisions today's import takes. Text before the first heading (license,
- * TOC, preface) is dropped. A Gutenberg table of contents repeats every heading
- * ("BOOK I" … "BOOK XXIV") before the real text, and its last entry swallows the
- * preface, so of a heading that repeats only the last is kept.
- */
-export function detectDivisions(text: string): DetectedDivision[] {
-  return allDivisions(text).filter(({ doubt }) => doubt === null).map(({ title, body }) => ({ title, body }));
-}
-
 // --- Model assembly ---------------------------------------------------------
 
 /** One scene per division. */
@@ -170,9 +159,4 @@ export function divisionsToModel(sourceKind: ManuscriptModel['sourceKind'], file
     sourceRef: `${fileName}#${index + 1}`,
   }));
   return { sourceKind, chapters: [{ title: null, scenes }], customFields: [] };
-}
-
-/** Ingest one manuscript file into a Manuscript Model (one scene per division). */
-export function ingestSingleFile(fileName: string, content: string): ManuscriptModel {
-  return divisionsToModel('md', fileName, detectDivisions(extractPlainText(fileName, content)));
 }

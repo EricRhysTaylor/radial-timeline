@@ -35,6 +35,7 @@ import {
 } from '../onboarding/OnboardingService';
 import type { SurveyResult } from '../onboarding/extraction';
 import { flattenScenes, type ManuscriptModel } from '../onboarding/adapters/manuscriptModel';
+import type { DoubtfulText, OneFileReading } from '../onboarding/adapters/oneFileReader';
 import {
   planSceneSplit,
   toggleBreak,
@@ -75,6 +76,7 @@ import type { EntityKind } from '../utils/entityNotes';
 import type { BookProfile } from '../types/settings';
 import { ImportCast, possibleMatches } from '../cast/castReview';
 import { renderCastReview } from './CastAuditModal';
+import { renderCheckText } from './checkText';
 import { t, tCount } from '../i18n';
 import { createModalBar } from '../ui/modalBar';
 
@@ -174,12 +176,15 @@ interface OnboardingSession {
   generateSummaries: boolean;
   metadataMapping: Record<string, ScrivenerFieldTarget> | null;
   importAnyway: boolean;
+  fileText: FileText | null;
   model: ManuscriptModel | null;
   extractModel: ManuscriptModel | null;
   splitPlans: Map<string, ScenePlan>;
   splitOutcomes: Map<string, 'split' | 'failed' | 'fallback'> | null;
   survey: SurveyResult | null;
   proposals: SceneProposal[];
+  /** Every scene AI has read for this import. One object from the first window to the last, so it also tells two imports of a file apart. */
+  scenesRead: Map<string, SceneProposal>;
   cast: ImportCast;
   entityProposals: EntityProposal[];
   /**
@@ -202,17 +207,30 @@ interface OnboardingSession {
 }
 
 let activeSession: OnboardingSession | null = null;
+/** How many windows have opened. One closed before the latest may still be stopping its AI work. */
+let windowsOpened = 0;
+
+/** All the text of one big file, and the places of the pieces the author left out of the book. */
+interface FileText extends OneFileReading {
+  leftOut: Set<number>;
+}
+
+const isTextOut = (fileText: FileText, doubt: DoubtfulText): boolean => doubt.scenes.every((place) => fileText.leftOut.has(place));
 
 export class OnboardingModal extends Modal {
   private readonly plugin: RadialTimelinePlugin;
   private readonly service: OnboardingService;
   private book: BookProfile | null = null;
+  /** The book as it stands: what was read, without the text the author left out. */
   private model: ManuscriptModel | null = null;
+  /** Set when one big file holds text that may not be part of the book. */
+  private fileText: FileText | null = null;
   private survey: SurveyResult | null = null;
   private proposals: SceneProposal[] = [];
+  private scenesRead = new Map<string, SceneProposal>();
   private cast = new ImportCast([]);
   private entityProposals: EntityProposal[] = [];
-  /** Per-file split proposals, keyed by sourceRef; edited at Checkpoint 1. */
+  /** Per-file split proposals, keyed by sourceRef; edited at Checkpoint 1. Text that is left out keeps its plan. */
   private splitPlans: Map<string, ScenePlan> = new Map();
   /** Per-file auto-split outcomes; null until AI has suggested breaks. */
   private splitOutcomes: Map<string, 'split' | 'failed' | 'fallback'> | null = null;
@@ -278,8 +296,15 @@ export class OnboardingModal extends Modal {
     this.service = new OnboardingService(plugin);
   }
 
+  private windowNumber = 0;
+
   /** Snapshot the run into the module-scoped session so dismissal loses nothing. */
   private persistSession(stage: OnboardingSession['stage']): void {
+    // A window closed earlier can still be stopping. Its save must not undo a
+    // later choice: text switched on or off, or the same file imported afresh.
+    // The scenes AI read for it are in scenesRead either way.
+    if (this.windowNumber < windowsOpened && activeSession && activeSession.folder === this.book?.sourceFolder
+      && (activeSession.scenesRead !== this.scenesRead || activeSession.fileText !== this.fileText)) return;
     activeSession = {
       sourceBook: this.book,
       folder: this.book?.sourceFolder ?? '', // SAFE: no book selected yet; the empty path is the "nothing chosen" state the form renders
@@ -298,12 +323,14 @@ export class OnboardingModal extends Modal {
       generateSummaries: this.generateSummaries,
       metadataMapping: this.metadataMapping,
       importAnyway: this.importAnyway,
+      fileText: this.fileText,
       model: this.model,
       extractModel: this.extractModel,
       splitPlans: this.splitPlans,
       splitOutcomes: this.splitOutcomes,
       survey: this.survey,
       proposals: this.proposals,
+      scenesRead: this.scenesRead,
       cast: this.cast,
       entityProposals: this.entityProposals,
     };
@@ -324,17 +351,20 @@ export class OnboardingModal extends Modal {
     this.generateSummaries = session.generateSummaries;
     this.metadataMapping = session.metadataMapping;
     this.importAnyway = session.importAnyway;
+    this.fileText = session.fileText;
     this.model = session.model;
     this.extractModel = session.extractModel;
     this.splitPlans = session.splitPlans;
     this.splitOutcomes = session.splitOutcomes;
     this.survey = session.survey;
     this.proposals = session.proposals;
+    this.scenesRead = session.scenesRead;
     this.cast = session.cast;
     this.entityProposals = session.entityProposals;
   }
 
   onOpen(): void {
+    this.windowNumber = ++windowsOpened;
     const { modalEl, contentEl } = this;
     // Sizing and top-edge placement live on .ert-modal--onboarding (onboarding.css).
     modalEl.classList.add('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal--onboarding');
@@ -438,10 +468,12 @@ export class OnboardingModal extends Modal {
     this.flowOverride = null;
     this.metadataMapping = null;
     this.importAnyway = false;
+    this.fileText = null;
     this.model = null;
     this.extractModel = null;
     this.survey = null;
     this.proposals = [];
+    this.scenesRead = new Map();
     this.cast = new ImportCast([]);
     this.entityProposals = [];
     this.useAi = false;
@@ -632,18 +664,19 @@ export class OnboardingModal extends Modal {
     let ingestReason = '';
     let candidateCount = 0;
     try {
+      this.fileText = null;
       this.model = null;
       const ingest = await this.service.ingest(book.sourceFolder, activeFlow ?? 'folder');
       if (ingest.kind === 'needs-order') {
         ingestReason = ingest.reason;
       } else {
-        this.model = ingest.model;
-        const scenes = flattenScenes(ingest.model);
-        candidateCount = scenes.length;
-        // Prose actually sent to the model — the same text the adapters
-        // produced, so the forecast measures the real payload rather than the
-        // source file (which still carries markup the adapter stripped).
-        this.manuscriptChars = scenes.reduce((total, scene) => total + scene.rawText.length, 0);
+        if (ingest.doubts?.length) {
+          this.fileText = {
+            model: ingest.model, doubts: ingest.doubts,
+            leftOut: new Set(ingest.doubts.filter((doubt) => doubt.startsOut).flatMap((doubt) => doubt.scenes)),
+          };
+        }
+        candidateCount = flattenScenes(this.useText(ingest.model)).length;
         this.chapterCount = ingest.model.chapters.length;
       }
     } catch (error) {
@@ -800,6 +833,51 @@ export class OnboardingModal extends Modal {
       .onClick(() => this.showSplitCheckpoint());
   }
 
+  /** Take what was read as the book, without the text the author left out. Every later step, AI and its price go by this. */
+  private useText(read: ManuscriptModel): ManuscriptModel {
+    const leftOut = this.fileText?.leftOut;
+    let place = 0;
+    const model: ManuscriptModel = leftOut
+      ? { ...read, chapters: read.chapters.map((chapter) => ({ ...chapter, scenes: chapter.scenes.filter(() => !leftOut.has(place++)) })) }
+      : read;
+    this.model = model;
+    // Prose actually sent to the model — the same text the adapters
+    // produced, so the forecast measures the real payload rather than the
+    // source file (which still carries markup the adapter stripped).
+    this.manuscriptChars = flattenScenes(model).reduce((total, scene) => total + scene.rawText.length, 0);
+    return model;
+  }
+
+  /** The split plans of the text that is in the book. */
+  private plansInBook(): ScenePlan[] {
+    return this.model ? flattenScenes(this.model).flatMap((scene) => this.splitPlans.get(scene.sourceRef) ?? []) : []; // SAFE: a plan is made for every scene before Confirm scenes shows
+  }
+
+  /** “Check this text”, above the chapters. `onChange` draws what depends on it again. Returns the switches, to keep the focus on the one just used. */
+  private renderFileText(section: HTMLElement, fileText: FileText, onChange: () => void): HTMLElement[] {
+    section.empty();
+    const switches: HTMLElement[] = [];
+    const pieces = flattenScenes(fileText.model).length;
+    const flipped = (doubt: DoubtfulText): Set<number> => new Set(isTextOut(fileText, doubt)
+      ? [...fileText.leftOut].filter((place) => !doubt.scenes.includes(place))
+      : [...fileText.leftOut, ...doubt.scenes]);
+    renderCheckText(section, fileText.doubts, {
+      isIn: (doubt) => !isTextOut(fileText, doubt),
+      canFlip: (doubt) => flipped(doubt).size < pieces,
+      flip: (doubt) => {
+        this.fileText = fileText = { ...fileText, leftOut: flipped(doubt) };
+        this.useText(fileText.model);
+        // The survey read the book as it was; its subplot names go into every later AI call.
+        this.survey = null;
+        this.persistSession('confirm');
+        this.renderFileText(section, fileText, onChange).at(fileText.doubts.indexOf(doubt))?.focus();
+        onChange();
+      },
+      onSwitch: (el) => { switches.push(el); },
+    });
+    return switches;
+  }
+
   /** Checkpoint 1 — confirm the scene split and reading order before any AI runs. */
   private showSplitCheckpoint(): void {
     if (!this.model) return;
@@ -807,9 +885,8 @@ export class OnboardingModal extends Modal {
     contentEl.empty();
     this.extractModel = null;
     // One split plan per source file (built once; edits persist across re-render).
-    const scenes = flattenScenes(this.model);
-    if (this.splitPlans.size === 0) {
-      for (const scene of scenes) this.splitPlans.set(scene.sourceRef, planSceneSplit(scene));
+    for (const scene of flattenScenes(this.fileText?.model ?? this.model)) {
+      if (!this.splitPlans.has(scene.sourceRef)) this.splitPlans.set(scene.sourceRef, planSceneSplit(scene));
     }
     this.renderStageHeader(
       2,
@@ -845,9 +922,10 @@ export class OnboardingModal extends Modal {
       });
     }
 
+    const checkText = this.fileText ? contentEl.createDiv({ cls: 'ert-one-drop__section' }) : null;
     const summary = contentEl.createDiv({ cls: 'ert-section-desc ert-onb-break-summary' });
     const updateTotal = (): void => {
-      const plans = [...this.splitPlans.values()];
+      const plans = this.plansInBook();
       const undecided = plans.filter(plan => this.canSuggestBreaks(plan)).length;
       const total = plans.reduce((sum, plan) => sum + segmentCount(plan), 0);
       // Keep the header estimate and the two action prices in sync with manual edits.
@@ -858,6 +936,10 @@ export class OnboardingModal extends Modal {
         const calls = stages ? this.remainingReadCalls(stages) : [];
         readPrice.setText(stages ? t('ui.runPreview.extract') + ' ' + this.stagePrice(calls) : '');
       }
+
+      const { fileText } = this;
+      const piecesOut = fileText ? fileText.doubts.filter((doubt) => isTextOut(fileText, doubt)).length : 0;
+      leftOut.setText(piecesOut > 0 ? tCount('pieceLeftOut', piecesOut) : '');
 
       summary.empty();
       if (!undecided) {
@@ -879,10 +961,12 @@ export class OnboardingModal extends Modal {
     };
 
     const list = contentEl.createDiv({ cls: 'ert-onb-list' });
-    scenes.forEach((scene, i) => {
-      const plan = this.splitPlans.get(scene.sourceRef);
-      if (plan) this.renderSplitCard(list, plan, i + 1, updateTotal);
-    });
+    const drawList = (): void => {
+      list.empty();
+      this.plansInBook().forEach((plan, i) => this.renderSplitCard(list, plan, i + 1, updateTotal));
+    };
+    drawList();
+    if (checkText && this.fileText) this.renderFileText(checkText, this.fileText, () => { drawList(); updateTotal(); });
 
     const stageRow = contentEl.createDiv({ cls: 'ert-row ert-onb-stagerow' });
     stageRow.createSpan({ text: t('ui.onboardingModal.publishStageLabel'), cls: 'ert-section-desc' });
@@ -891,6 +975,7 @@ export class OnboardingModal extends Modal {
       .setValue(this.publishStage)
       .onChange((value) => {
         this.publishStage = value as Stage; // SAFE: dropdown options are exactly STAGE_ORDER
+        this.persistSession('confirm');
       });
     stageRow.createSpan({
       cls: 'ert-section-desc',
@@ -901,13 +986,14 @@ export class OnboardingModal extends Modal {
     const readPrice = this.aiAvailable && this.engine === 'cloud'
       ? actions.createSpan({ cls: 'ert-section-desc ert-onb-read-price' })
       : null;
+    const leftOut = actions.createSpan({ cls: 'ert-section-desc' });
     this.refreshSplitQuote = updateTotal;
     updateTotal();
     new ButtonComponent(actions).setButtonText(t('common.cancel')).onClick(() => {
       activeSession = null; // explicit cancel discards the run
       this.close();
     });
-    const doneCount = this.proposals.filter((proposal) => proposal.frontmatter).length;
+    const doneCount = this.proposalsReadFor(applySplitsToModel(this.model, this.splitPlans)).size;
     new ButtonComponent(actions)
       .setCta()
       .setButtonText(doneCount > 0
@@ -957,7 +1043,8 @@ export class OnboardingModal extends Modal {
     } else if (this.splitOutcomes?.get(plan.sourceRef) === 'failed') {
       card.addClass('is-warn');
       statusText = t('ui.onboardingModal.splitFailed');
-    } else if (this.splitOutcomes) {
+    } else if (this.splitOutcomes && (this.splitOutcomes.has(plan.sourceRef) || plan.breaks.length > 0 || plan.paragraphs.length === 1)) {
+      // Text switched on after the run was never sent, so it stays neutral.
       card.addClass('is-ok');
     }
 
@@ -1088,7 +1175,7 @@ export class OnboardingModal extends Modal {
   /** AI auto-split: propose breaks for unmarked files, then return to Confirm scenes. */
   private async runSplitProposal(): Promise<void> {
     if (!this.engineStillCurrent()) return;
-    const plans = [...this.splitPlans.values()];
+    const plans = this.plansInBook();
     this.abortController = new AbortController();
     const { contentEl } = this;
     contentEl.empty();
@@ -1165,11 +1252,7 @@ export class OnboardingModal extends Modal {
       this.survey = this.survey ?? await this.service.survey(model, { signal, onBatchStop, activityJobId: job.id });
 
       // Resume: scenes already extracted in an interrupted run are reused.
-      const reuse = new Map(
-        this.proposals
-          .filter((proposal) => proposal.frontmatter)
-          .map((proposal) => [proposal.sourceRef, proposal] as const)
-      );
+      const reuse = this.proposalsReadFor(model);
       // A survey that stopped itself, or that the author stopped, sends no
       // scenes. Reading on after Stop would return no scenes and replace the
       // ones an earlier run already read and paid for.
@@ -1186,6 +1269,7 @@ export class OnboardingModal extends Modal {
           barFill.setCssStyles({ width: `${total > 0 ? Math.round((current / total) * 100) : 0}%` }); // SAFE: progress width
         },
       });
+      for (const row of this.proposals) if (row.frontmatter) this.scenesRead.set(`${row.sourceRef}\n${row.body}`, row);
     }, () => batchStop.stopped);
 
     if (this.abortController.signal.aborted) {
@@ -1757,12 +1841,19 @@ export class OnboardingModal extends Modal {
     }
   }
 
+  /** Scenes AI has read already, where the text is still the same. A break that moved makes a different scene. */
+  private proposalsReadFor(model: ManuscriptModel): Map<string, SceneProposal> {
+    const text = new Map(flattenScenes(model).map(scene => [scene.sourceRef, scene.rawText] as const));
+    return new Map([...this.scenesRead.values(), ...this.proposals].filter(row => row.frontmatter && text.get(row.sourceRef) === row.body).map(row => [row.sourceRef, row] as const));
+  }
+
   private remainingReadCalls(stages: ReturnType<typeof forecastOnboardingTokens>['stages']): OnboardingStageTokens[] {
     const calls = this.survey ? [] : [stages.survey];
-    const reuse = new Set(this.proposals.filter(row => row.frontmatter).map(row => row.sourceRef));
-    if (!this.model || !reuse.size) return [...calls, stages.extraction];
-    const pending = flattenScenes(applySplitsToModel(this.model, this.splitPlans))
-      .filter(scene => !reuse.has(scene.sourceRef));
+    if (!this.model) return [...calls, stages.extraction];
+    const model = applySplitsToModel(this.model, this.splitPlans);
+    const reuse = this.proposalsReadFor(model);
+    if (!reuse.size) return [...calls, stages.extraction];
+    const pending = flattenScenes(model).filter(scene => !reuse.has(scene.sourceRef));
     if (pending.length) {
       const chars = pending.reduce((sum, scene) => sum + scene.rawText.length, 0);
       calls.push(this.forecastTokens(pending.length, chars).stages.extraction);
@@ -1773,7 +1864,7 @@ export class OnboardingModal extends Modal {
   private forecastTokens(sceneCount: number, manuscriptChars = this.manuscriptChars): ReturnType<typeof forecastOnboardingTokens> {
     const splitInputs = this.splitPlans.size ? { chars: 0, calls: 0 } : undefined;
     if (splitInputs && !this.extractModel) {
-      for (const plan of this.splitPlans.values()) {
+      for (const plan of this.plansInBook()) {
         if (!this.canSuggestBreaks(plan)) continue;
         splitInputs.chars += buildOnboardingSplitPrompt({ paragraphs: plan.paragraphs, labels: plan.labels }).length;
         splitInputs.calls++;

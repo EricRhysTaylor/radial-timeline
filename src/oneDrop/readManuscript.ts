@@ -9,7 +9,7 @@
  * the plugin will share replaces readManuscript. Nothing here writes.
  */
 
-import { getFrontMatterInfo, parseYaml, TFile, TFolder, type App } from 'obsidian';
+import { TFile, TFolder, type App } from 'obsidian';
 import { DocxParseError, extractDocxText } from '../onboarding/adapters/docxAdapter';
 import { flattenScenes, type ManuscriptModel, type ManuscriptScene } from '../onboarding/adapters/manuscriptModel';
 import { collectCustomFields, ingestMarkdownFolder, noteToScene, stripFrontmatter, type MarkdownNote } from '../onboarding/adapters/mdAdapter';
@@ -25,14 +25,14 @@ import {
     type OutlineLevel,
     type ScrivenerProblem,
 } from '../onboarding/adapters/scrivenerAdapter';
-import { allDivisions, divisionsToModel, extractPlainText } from '../onboarding/adapters/singleFileAdapter';
+import { frontmatterOf, hasUnreadableProperties, readOneFile, type DoubtfulText, type OneFileReading } from '../onboarding/adapters/oneFileReader';
+import { extractPlainText } from '../onboarding/adapters/singleFileAdapter';
 import { isScrivenerAuxiliaryFile } from '../onboarding/adapters/scrivenerAdapter';
 import { detectFlow, fileExtension, isProseFileName } from '../onboarding/importFlow';
 import { applySplitsToModel, planSceneSplit } from '../onboarding/sceneSplitting';
 import { t } from '../i18n';
 import { nameList } from '../modals/OnboardingScrivenerReview';
 import { isSceneClassFrontmatter } from '../utils/sceneIds';
-import { countWords } from '../utils/text';
 
 export interface ManuscriptFile {
     /** Path as the author sees it: from the vault's root, or from the dropped folder. */
@@ -58,19 +58,6 @@ export interface ManuscriptChoice {
     load: () => Promise<ManuscriptFiles>;
     /** Loading again sees files added since. A file picker hands over a fixed list, so it can't. */
     canReload: boolean;
-}
-
-/** Text of one file that may not belong to the book. The review shows it, and the author keeps it or leaves it out. */
-export interface DoubtfulText {
-    kind: 'before' | 'first' | 'repeat' | 'contents' | 'properties';
-    /** A guess, and only for the switch: it starts out of the book. The author sees it either way. */
-    startsOut: boolean;
-    /** The scenes it became, by their place in the files. */
-    scenes: number[];
-    /** The heading it is under, when it has one to show. */
-    heading: string;
-    text: string;
-    words: number;
 }
 
 export type ManuscriptReading =
@@ -190,22 +177,6 @@ async function computerOutline(files: ManuscriptFile[], folder: string, exportFo
     ], exportFolder ?? undefined, scenes); // SAFE: as above
 }
 
-function frontmatterOf(content: string): Record<string, unknown> | null {
-    const info = getFrontMatterInfo(content);
-    if (!info.exists) return null;
-    try {
-        const parsed: unknown = parseYaml(info.frontmatter);
-        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed as Record<string, unknown> : null; // SAFE: checked to be a plain object
-    } catch {
-        return null; // Properties that are not valid YAML: the note's text still reads.
-    }
-}
-
-/** Properties Obsidian can't read either, such as "Mood: calm: or not". */
-function hasUnreadableProperties(content: string): boolean {
-    return !!getFrontMatterInfo(content).frontmatter?.trim() && frontmatterOf(content) === null;
-}
-
 /** The properties of these notes that the scenes don't get: a list, or one of the timeline's own such as Status. */
 function propertiesNotCarried(notes: MarkdownNote[], model: ManuscriptModel): string[] {
     const carried = new Set(['synopsis', ...model.customFields.map(field => field.toLowerCase())]);
@@ -231,65 +202,6 @@ function splitAtBreaks(model: ManuscriptModel): ManuscriptModel {
             ...chapter, scenes: chapter.scenes.map(scene => ({ ...scene, sourceAct: scene.sourceAct ?? acts.get(scene.sourceRef.replace(/#\d+$/, '')) })), // SAFE: a split scene has no act of its own yet
         })),
     };
-}
-
-/** A contents list repeats the headings of several chapters, with next to nothing under each. */
-const CONTENTS = { entries: 3, words: 12 };
-
-/** A line that ends as a sentence does. A page number, a chapter's name or a property hardly ever does. */
-const hasSentence = (text: string): boolean => /[.!?…]["'”’)*_]*\s*$/m.test(text);
-
-const EMAIL = /[^\s@]+@[^\s@]+\.[a-z]{2,}/i;
-const PHONE = /\(?\b\d{2,4}\)?[\s.-]{1,2}\d{3,4}[\s.-]\d{3,4}\b/;
-
-/** A title page or a submission page: short, with how to reach the author. Any doubt keeps it in the book. */
-const isTitlePage = (text: string): boolean => countWords(text) <= 60 && (EMAIL.test(text) || PHONE.test(text) && !hasSentence(text));
-
-/**
- * One file that holds the whole book. Every word of it is read: text that may
- * not belong to the book is a scene too, and is named for the author to decide.
- */
-function readOneFile(sourceKind: ManuscriptModel['sourceKind'], name: string, content: string): Pick<Extract<ManuscriptReading, { kind: 'read' }>, 'model' | 'doubts'> {
-    // Properties come off first, or a # among them would read as a heading. Any that can't be read stay in the text.
-    const info = fileExtension(name) === 'md' ? getFrontMatterInfo(content) : null;
-    const properties = info?.exists && !hasUnreadableProperties(content) ? info.frontmatter.trim() : null;
-    const divisions = allDivisions(properties === null ? content : stripFrontmatter(content)).filter(({ body }) => body.trim());
-    const pieces: Array<{ title: string | null; body: string; doubt: DoubtfulText['kind'] | null }> = [
-        ...(properties ? [{ title: t('ui.oneDrop.fileProperties'), body: properties, doubt: 'properties' as const }] : []),
-        ...divisions.map(piece => piece.doubt === 'before' ? { ...piece, title: t('ui.oneDrop.opening') } : piece),
-    ];
-    for (let start = 0; start < pieces.length; start++) {
-        let end = start;
-        while (pieces[end]?.doubt === 'repeat' && countWords(pieces[end].body) <= CONTENTS.words && !hasSentence(pieces[end].body)) end++;
-        if (end - start >= CONTENTS.entries) for (const piece of pieces.slice(start, end)) piece.doubt = 'contents';
-        start = Math.max(start, end - 1);
-    }
-    // The book's own title is often a heading, with the author's address under it.
-    const first = pieces.find(piece => piece.doubt !== 'properties');
-    if (first && first.doubt === null && first.title !== null && isTitlePage(first.body)) first.doubt = 'first';
-    const isBook = pieces.some(piece => piece.doubt === null);
-    const startsOut = ({ doubt, body }: typeof pieces[number]): boolean => doubt === 'contents' || doubt === 'properties'
-        || isBook && (doubt === 'before' || doubt === 'first' || doubt === 'repeat') && isTitlePage(body);
-    const whole = divisionsToModel(sourceKind, name, pieces);
-    const refs = flattenScenes(whole).map(scene => scene.sourceRef);
-    const model = splitAtBreaks(whole);
-    const scenes = flattenScenes(model);
-    const doubts: DoubtfulText[] = [];
-    pieces.forEach((piece, index) => {
-        if (!piece.doubt) return;
-        const ids = scenes.flatMap((scene, id) => scene.sourceRef === refs[index] || scene.sourceRef.startsWith(`${refs[index]}#`) ? [id] : []);
-        const words = countWords(piece.body);
-        const list = doubts[doubts.length - 1];
-        // A contents list is one thing to decide on.
-        if (piece.doubt === 'contents' && pieces[index - 1]?.doubt === 'contents') {
-            list.scenes.push(...ids);
-            list.text += ` · ${piece.title}`;
-            list.words += words;
-            return;
-        }
-        doubts.push({ kind: piece.doubt, startsOut: startsOut(piece), scenes: ids, heading: piece.doubt === 'repeat' || piece.doubt === 'first' ? piece.title ?? '' : '', text: piece.doubt === 'contents' ? piece.title ?? '' : piece.body, words }); // SAFE: only a file without headings has a piece without a title, and nothing in it is in doubt
-    });
-    return { model, doubts };
 }
 
 /**
@@ -345,6 +257,18 @@ function splitOffNotes(source: ManuscriptFiles, hasOutline: boolean): { scenes: 
     return isMarkdown || isDocument ? { scenes: files, notes: [] } : { scenes, notes: files.filter(isNotes).map(file => fileName(file.path)) };
 }
 
+/** One file that holds the whole book, with a new scene at each line such as ***. */
+function readBookFile(sourceKind: ManuscriptModel['sourceKind'], name: string, content: string): OneFileReading {
+    const whole = readOneFile(sourceKind, name, content);
+    const refs = flattenScenes(whole.model).map(scene => scene.sourceRef);
+    const model = splitAtBreaks(whole.model);
+    const scenes = flattenScenes(model);
+    const doubts = whole.doubts.map(doubt => ({
+        ...doubt, scenes: doubt.scenes.flatMap(piece => scenes.flatMap((scene, id) => scene.sourceRef === refs[piece] || scene.sourceRef.startsWith(`${refs[piece]}#`) ? [id] : [])),
+    }));
+    return { model, doubts };
+}
+
 /** Read the chosen files into a manuscript. */
 export async function readManuscript(source: ManuscriptFiles, options: { importAnyway?: boolean } = {}): Promise<ManuscriptReading> {
     const outline = await source.outline();
@@ -359,7 +283,7 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
         const [only] = prose;
         const name = fileName(only.path);
         try {
-            const { model, doubts } = flow === 'docx' ? readOneFile('docx', name, extractDocxText(await only.bytes())) : readOneFile('md', name, extractPlainText(name, await only.text()));
+            const { model, doubts } = flow === 'docx' ? readBookFile('docx', name, extractDocxText(await only.bytes())) : readBookFile('md', name, extractPlainText(name, await only.text()));
             const notText = new Set(doubts.filter(doubt => doubt.kind === 'properties').flatMap(doubt => doubt.scenes));
             if (!flattenScenes(model).some((scene, id) => !notText.has(id) && scene.rawText.trim())) return stopped(t('ui.oneDrop.nothingToRead'));
             return { kind: 'read', model, doubts, outlineName: null, warnings: leftOut, fromScrivener: false };

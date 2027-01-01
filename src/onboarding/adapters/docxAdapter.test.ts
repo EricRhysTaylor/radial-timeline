@@ -5,8 +5,8 @@ import {
   extractDocumentXml,
   documentXmlToText,
   extractDocxText,
-  ingestDocxFile,
 } from './docxAdapter';
+import { readOneFile } from './oneFileReader';
 
 // --- Fixture builders -------------------------------------------------------
 
@@ -144,13 +144,14 @@ describe('extractDocxText', () => {
   });
 });
 
-describe('ingestDocxFile', () => {
+describe('a whole book in one Word file', () => {
   it('splits heading chapters into one scene per division', () => {
-    const model = ingestDocxFile('novel.docx', TWO_CHAPTER_DOCX);
+    const { model, doubts } = readOneFile('docx', 'novel.docx', extractDocxText(TWO_CHAPTER_DOCX));
+    expect(doubts).toEqual([]);
     expect(model.sourceKind).toBe('docx');
     expect(model.customFields).toEqual([]);
     const scenes = model.chapters[0].scenes;
-    // The Title page line has no body of its own; divisions keep last-with-body.
+    // The title line has no text of its own, so it is no scene.
     expect(scenes.map((s) => s.title)).toEqual(['Chapter One', 'Chapter Two']);
     expect(scenes.map((s) => s.sourceRef)).toEqual(['novel.docx#1', 'novel.docx#2']);
     expect(scenes[0].rawText).toContain('It was a dark and stormy night.');
@@ -161,10 +162,7 @@ describe('ingestDocxFile', () => {
   });
 
   it('yields a single undivided scene when the document has no headings', () => {
-    const model = ingestDocxFile(
-      'flat.docx',
-      docxBytes(documentXml(para('Only prose here.'), para('More prose.')))
-    );
+    const { model } = readOneFile('docx', 'flat.docx', extractDocxText(docxBytes(documentXml(para('Only prose here.'), para('More prose.')))));
     const scenes = model.chapters[0].scenes;
     expect(scenes).toHaveLength(1);
     expect(scenes[0].title).toBeNull();
@@ -172,7 +170,10 @@ describe('ingestDocxFile', () => {
     expect(scenes[0].sourceRef).toBe('flat.docx#1');
   });
 
-  it('propagates DocxParseError for a corrupt buffer', () => {
-    expect(() => ingestDocxFile('bad.docx', strToU8('not a docx'))).toThrow(DocxParseError);
+  it('keeps every chapter that shares a heading, in order', () => {
+    const jo = [['Jo', 'First Jo.'], ['Ann', 'Ann slept.'], ['Jo', 'Second Jo.']];
+    const { model, doubts } = readOneFile('docx', 'novel.docx', extractDocxText(docxBytes(documentXml(...jo.flatMap(([title, text]) => [para(title, 'Heading1'), para(text)])))));
+    expect(model.chapters[0].scenes.map((s) => [s.title, s.rawText])).toEqual(jo);
+    expect(doubts).toMatchObject([{ kind: 'repeat', heading: 'Jo', startsOut: false, scenes: [0] }]);
   });
 });

@@ -50,6 +50,12 @@ Radial Timeline® captures and visualizes four core timelines, letting you see m
 
 Each scene note gives you one place on the wheel. Use it for a scene, a section, or an entire chapter. [Group notes into chapters](https://github.com/EricRhysTaylor/radial-timeline/wiki/Settings-Advanced#chapters--scene-notes) using the Chapter property or folders.
 
+New here? Open the three dots in the timeline pane and choose **Quick Tour** to see the mode keys and where to drag a scene.
+
+Already have a draft? Choose **Import a manuscript** and drop in a Word file, a folder of scenes or a Scrivener export. You see the whole book on the timeline first, set its acts and subplots, then import. Each book keeps its own acts and ring colors, and a **Theme** menu changes all the colors at once.
+
+When you import a manuscript with AI, **Review cast** lets you decide which names belong together, such as Darcy and Mr. Darcy.
+
 The mode buttons run in this order: Progress, Narrative, Chronologue, and Gossamer. Narrative and Chronologue keep subplot colors front-and-center so you can compare structure without workflow noise. When you need to see Todo/Working/Overdue status or progress stage colors, switch to Progress Mode, where the combined outer ring is replaced by a single-subplot view and scenes inherit the author-status and progress-stage palette.
 
 In Chronologue, **time references** point from a scene to the dates it mentions, with arrowheads that show which way each date lies; hover a scene's source circle to see every reference at once.
@@ -163,7 +169,7 @@ Radial Timeline may contact external services in these workflows:
 - Community mailbox: while a timeline is open in a connected vault, the plugin asks Radial Timeline Community about once an hour (and when Obsidian regains focus) whether you have unread replies. It sends the connection's id and secret and gets back counts. It stops when the vault is disconnected
 - Connecting to Radial Timeline Community: when you press **Connect** with a code from My Books, the plugin sends the code and the scene IDs of this vault's scene notes (random codes, never titles or text) so the website can list the vaults your account can join, with the one holding those scenes first
 - Same book on Radial Timeline Community: on a connected vault, after each book-list sync, the plugin sends each Book Manager book's id and its scene IDs (random codes, never titles or text) so the website can say whether a book matches one it already holds; **Yes, same book** in Settings → Community sends that answer with the same lists
-- Sharing on Radial Timeline Community: once you connect, your Book Manager book titles (or public labels), loglines, and target dates sync to your private My Books list as project shells at every level; report publishing and daily-activity sync are sent only at a sharing level above Private; and, for a book where you turn on **Keep timeline updated**, its scene order, acts, subplots, status and stage, plus titles, synopses, cast, narration and story dates, held privately until you reveal each scene, and you choose which scenes to reveal — see [Settings → Community](https://docs.radialtimeline.com/Settings-Community/)
+- Sharing on Radial Timeline Community: once you connect, your Book Manager book titles (or public labels), loglines, and target dates sync to your private My Books list as project shells at every level; report publishing and daily-activity sync are sent only at a sharing level above Private, and daily activity carries a random ID for the vault, so each writing day counts once; and, for a book where you turn on **Keep timeline updated**, its scene order, acts, subplots, status and stage, plus titles, synopses, cast, narration and story dates, held privately until you reveal each scene, and you choose which scenes to reveal — see [Settings → Community](https://docs.radialtimeline.com/Settings-Community/)
 - Scene text: at sharing Level 4, a scene's text is sent when you press **Send** on a scene asked for on Radial Timeline Community, in a dialog that shows exactly what is sent. See [Settings → Community](https://docs.radialtimeline.com/Settings-Community/)
 
 ## Known Conflicts
@@ -184,7 +190,7 @@ If you're experiencing visual quality issues on Windows, please check your displ
 
 - [**04 Font**](http://www.04.jp.org/) by Yuji Oshimoto — Japanese freeware font. © 1998–2003 Yuji Oshimoto.
 - [d3.js](https://d3js.org) — data-driven SVG visualizations.
-- [Hero Patterns](https://heropatterns.com) by Steve Schoger — SVG motifs used in the Working-status scene fill, under the [Creative Commons Attribution 4.0 International License](https://creativecommons.org/licenses/by/4.0/).
+- [Hero Patterns](https://heropatterns.com) by Steve Schoger — SVG motifs used in the status patterns for Todo, Working, Complete and Overdue scenes, under the [Creative Commons Attribution 4.0 International License](https://creativecommons.org/licenses/by/4.0/).
 - [JetBrains Mono](https://www.jetbrains.com/lp/mono/) by JetBrains — used for the title-bar writing session counter.
 - [Obsidian](https://obsidian.md) — for a thriving plugin ecosystem and thoughtful feature development.
 - [Save the Cat! Writes a Novel](https://www.jessicabrody.com/books/non-fiction/save-cat-writes-novel/about/) (2018), Jessica Brody — a practical articulation of the Save the Cat beats. Radial Timeline is not affiliated with or endorsed by Save the Cat!®.

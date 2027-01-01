@@ -5,7 +5,8 @@ import fs from "fs";
 import path from "path";
 import { bundleCSS } from './scripts/bundle-css.mjs';
 import { generateEmbeddedAssets } from './scripts/embed-plugin-assets.mjs';
-import { describeSkippedTarget, selectBuildTargets } from './scripts/lib/vault-plugin-targets.mjs';
+import { execFileSync } from "node:child_process";
+import { describeHeldVaults, describeSkippedTarget, holdVaultsOffMain, selectBuildTargets } from './scripts/lib/vault-plugin-targets.mjs';
 import { checkTabletStart } from './scripts/check-tablet-start.mjs';
 
 // Regenerate src/generated/embeddedAssets.ts before bundling — main.js imports
@@ -96,6 +97,20 @@ if (isReleaseBuild) {
 		// verification finds the artifact.
 		{ path: "./build", name: "build" }
 	];
+}
+
+// Vaults take builds from main only (scripts/lib/vault-plugin-targets.mjs).
+{
+	let branch = null;
+	try {
+		branch = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+	} catch {
+		// No git, or not a checkout: the branch stays unknown and the vaults are left alone.
+	}
+	if (branch === 'HEAD') branch = null;
+	const { write, held } = holdVaultsOffMain(destDirs, branch);
+	if (held.length > 0) console.warn(describeHeldVaults(held, branch));
+	destDirs = write;
 }
 
 // Never create a plugin folder in a vault that has used Radial Timeline: its

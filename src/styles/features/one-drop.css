@@ -598,3 +598,48 @@ body:not(.is-mobile) .workspace-leaf-content[data-type="radial-timeline-one-drop
   .ert-one-drop__history .ert-review-time__tools { gap: var(--ert-gap-2xs); }
   .ert-one-drop__tag { display: none; }
 }
+
+/* Saved review shares the import view's type, panel and theme. */
+.ert-saved-review-open > .radial-timeline-view.ert-review-time--hidden { display: none; }
+.ert-ui.ert-saved-review {
+  flex: 1;
+  min-height: 0;
+  background: var(--background-primary);
+}
+.ert-saved-review__title, .ert-saved-review__values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ert-gap-sm);
+  align-items: center;
+}
+.ert-saved-review__title .svg-icon, .ert-saved-review__values .svg-icon {
+  display: block;
+  color: var(--text-muted);
+}
+.ert-saved-review__book {
+  font-size: var(--font-ui-large);
+  font-weight: var(--font-semibold);
+}
+.ert-saved-review .ert-one-drop__panel { overflow-wrap: anywhere; }
+.ert-saved-review .ert-review-time__head { padding-bottom: var(--ert-gap-xs); }
+.ert-saved-review .ert-review-time__tools.ert-review-time__field { display: flex; }
+.ert-saved-review .ert-review-time__field input { width: 120px; }
+body:not(.is-mobile) .workspace-leaf-content.ert-saved-review-open > .view-header { display: none; }
+.ert-saved-review__select:not(:disabled) { color: var(--text-accent); }
+.ert-saved-review__change, .ert-saved-review__result {
+  display: grid;
+  gap: var(--ert-gap-sm);
+  padding: var(--ert-gap-md);
+}
+.ert-saved-review__result {
+  background: var(--background-secondary);
+  border-inline-start: 3px solid var(--interactive-accent);
+}
+.ert-saved-review__values code { white-space: pre-wrap; }
+.ert-saved-review__message { padding: var(--ert-gap-lg); }
+@container one-drop (max-width: 820px) {
+  .ert-saved-review--wheel:not(.ert-saved-review--preview) .ert-one-drop__panel { display: none; }
+  .ert-saved-review--preview .ert-one-drop__stage { display: none; }
+  .ert-saved-review--wheel .ert-one-drop__stage { height: 100%; }
+  .ert-saved-review .ert-one-drop__bar { gap: var(--ert-gap-sm); }
+}

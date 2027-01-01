@@ -77,10 +77,10 @@ export interface ImportWheel {
 export const ownPaints = (svgMarkup: string): string => svgMarkup.replace(/(id="|url\(#)(linearColors\d+|plaid\w+)/g, '$1import-$2');
 
 /** Draw the wheel in `host`, replacing what it held. With no book it is the starter timeline. */
-export function drawImportWheel(plugin: RadialTimelinePlugin, host: HTMLElement, book: DraftBook | null, options: { title: string; stage: string; timings?: DraftTiming[]; openScene: number | null; label: string; ringColors?: readonly string[] }): ImportWheel {
+export function drawImportWheel(plugin: RadialTimelinePlugin, host: HTMLElement, book: DraftBook | null, options: { title: string; stage: string; timings?: DraftTiming[]; openScene: number | null; label: string; ringColors?: readonly string[]; saved?: { items: TimelineItem[]; acts: number; mainPlot: string; chronological: boolean } }): ImportWheel {
     const doc = host.ownerDocument;
-    const settings = importWheelSettings(plugin.settings, options.title, book ? book.actCount : 3, options.ringColors);
-    const mode = options.timings?.some(row => row.when) ? 'chronologue' : 'narrative';
+    const settings = importWheelSettings(plugin.settings, options.title, options.saved?.acts ?? book?.actCount ?? 3, options.ringColors);
+    const mode = (options.saved?.chronological ?? options.timings?.some(row => row.when)) ? 'chronologue' : 'narrative';
     settings.currentMode = mode;
     settings.sortByWhenDate = mode === 'chronologue';
     const facade: PluginRendererFacade = {
@@ -90,8 +90,8 @@ export function drawImportWheel(plugin: RadialTimelinePlugin, host: HTMLElement,
         desaturateColor: (hex, amount) => plugin.desaturateColor(hex, amount),
         calculateCompletionEstimate: () => null,
     };
-    const { svgString, maxStageColor } = withMainPlotName(DEFAULT_MAIN_PLOT_NAME, () =>
-        createTimelineSVG(facade, book ? timelineItems(book, options.stage, options.timings) : [], { doc, viewMode: mode, wheelOnly: true }));
+    const { svgString, maxStageColor } = withMainPlotName(options.saved?.mainPlot ?? DEFAULT_MAIN_PLOT_NAME, () =>
+        createTimelineSVG(facade, options.saved?.items ?? (book ? timelineItems(book, options.stage, options.timings) : []), { doc, viewMode: mode, wheelOnly: true }));
     host.empty();
     const frame = host.createDiv({ cls: 'radial-timeline-container' });
     frame.setCssProps({ '--rt-max-publish-stage-color': maxStageColor });

@@ -26,6 +26,7 @@ import { BookDesignerModal } from '../modals/BookDesignerModal';
 import { CastAuditModal } from '../modals/CastAuditModal';
 import { OnboardingModal } from '../modals/OnboardingModal';
 import { TimelineScaffoldModal } from '../modals/TimelineScaffoldModal';
+import { openManuscriptReview } from '../manuscriptReview/Review';
 import { TimelineAuditModal } from '../modals/TimelineAuditModal';
 import { AuthorProgressModal } from '../modals/AuthorProgressModal';
 import { CreateRtNoteModal, type RtNoteSubtypeId } from '../modals/CreateRtNoteModal';
@@ -236,6 +237,12 @@ export class CommandRegistrar {
             callback: () => {
                 new TimelineScaffoldModal(this.app, this.plugin).open();
             }
+        });
+
+        this.plugin.addCommand({
+            id: 'manuscript-review',
+            name: t('ui.savedReview.title'),
+            callback: () => { void openManuscriptReview(this.plugin); }
         });
 
         this.plugin.addCommand({

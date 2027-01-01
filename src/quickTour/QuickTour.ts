@@ -255,14 +255,14 @@ export class QuickTour {
             });
             const pane = { left: bounds.left + 10, top: bounds.top + 10, width: bounds.width - 20, height: bounds.height - 20 };
             box.setCssProps({ width: Math.min(365, pane.width) + 'px' });
-            card.setCssProps({ 'max-height': pane.height + 'px' });
+            card.setCssStyles({ maxHeight: pane.height + 'px' });
             const rect = box.getBoundingClientRect();
             const position = placeCard(pane, target, rect.width, rect.height);
             box.setCssProps({
                 left: position.left + 'px', top: position.top + 'px', '--ert-tour-arrow': position.tip + 'px'
             });
             box.dataset.edge = position.edge;
-            card.setCssProps({ 'max-height': position.maxHeight + 'px' });
+            card.setCssStyles({ maxHeight: position.maxHeight + 'px' });
         };
         const schedule = () => {
             if (!frame) frame = win.requestAnimationFrame(() => { frame = 0; draw(); }); // SAFE: close cancels any pending frame.

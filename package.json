@@ -24,6 +24,7 @@
 		"check-quality": "node code-quality-check.mjs src/main.ts src/styles/settings.css",
 		"check-obsidian": "node scripts/check-obsidian-version.mjs",
 		"review:obsidian": "node scripts/check-obsidian-review-readiness.mjs",
+		"release:scan": "node scripts/check-obsidian-scan.mjs",
 		"release:eyeball": "node scripts/release-eyeball-check.mjs",
 		"release:i18n": "node scripts/check-i18n-release.mjs",
 		"i18n:coverage": "node scripts/check-translations.mjs",

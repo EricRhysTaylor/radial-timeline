@@ -13,6 +13,46 @@ source at a specific commit by GitHub's infrastructure, not assembled by
 hand. Attestations can only be signed inside GitHub Actions
 (`actions/attest-build-provenance`), so the build must happen there.
 
+## The scan
+
+Eric, 2026-12-31, after 9.7.0 went public with 17 warnings on its Obsidian
+Community page: "we must not release until all new features in the release are
+checked on the main branch after you have pushed everything up!"
+
+Before every release, patches included:
+
+1. Merge everything the release holds into `main`, its notes and pictures too,
+   and push.
+2. Start Obsidian's scan of that commit: in Claude in Chrome, open
+   community.obsidian.md/account/plugins/radial-timeline, click **Review
+   branch**, paste the full 40-character commit ID of `main` and click **Run
+   preview scan**. It takes about 15 minutes. Run the other checks meanwhile.
+3. When the row says **Completed**, read every line. Fix every warning, error
+   and source code recommendation, then scan the new `main`. A warning that the
+   last release had too is not an excuse. Only the warnings in `AGREED`
+   (`scripts/check-obsidian-scan.mjs`) may stay. Adding one is Eric's decision.
+4. Record what the page shows, one `--finding` for each warning or error:
+
+   ```bash
+   npm run release:scan -- --commit <full commit ID> --warnings 1 --finding "The repository does not have a recognized license."
+   ```
+
+   This puts an `obsidian-scan` status on the commit at GitHub.
+5. Give Eric the count and each warning that stays in the release message.
+   "No errors" is not a report.
+
+`npm run release` stops, starting and finishing, unless the commit it releases
+has that record. Only the version bump and the files in `docs/releases/` may
+come after the scanned commit. Any other merge needs a new scan.
+
+A preview scan shows the license, source code, CSS and dependencies. File size,
+file access and shell use appear only in the scan of a published version: read
+that one too, once it is public.
+
+Between releases, `node scripts/lint-obsidian-report.mjs` runs Obsidian's own
+rules on every push and fails on any finding. `eslint.config.mjs` adds the two
+rules that only the scan's older version has.
+
 ## The flow
 
 `npm run release` (release-script.mjs) is still the single entry point and

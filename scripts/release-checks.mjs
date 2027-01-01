@@ -25,6 +25,12 @@ export const steps = [
         summary: summaries.draftReleases,
     },
     {
+        id: 'obsidian-scan',
+        label: "Obsidian's scan of main, read",
+        command: 'node scripts/check-obsidian-scan.mjs',
+        summary: output => /PASS: (.+)/.exec(output)?.[1] ?? '',
+    },
+    {
         id: 'obsidian-review',
         label: 'Obsidian review readiness',
         command: 'node scripts/check-obsidian-review-readiness.mjs',

@@ -77,9 +77,8 @@ const steps = [
     },
     {
         id: 'lint-obsidian',
-        label: 'Obsidian lint (report-only)',
+        label: 'Obsidian lint (everything)',
         command: 'node scripts/lint-obsidian-report.mjs --quiet',
-        report: summarizeObsidianLint,
     },
     {
         id: 'css-drift',
@@ -204,19 +203,6 @@ async function readJson(filePath) {
     } catch {
         return null;
     }
-}
-
-async function summarizeObsidianLint() {
-    const report = await readJson('.gate-logs/eslint-obsidian.json');
-    if (!report || !report.total) return [];
-    const obs = Object.entries(report.byRule || {}).filter(([rule]) => rule.startsWith('obsidianmd/'));
-    const obsTotal = obs.reduce((sum, [, count]) => sum + count, 0);
-    const top = obs
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 3)
-        .map(([rule, count]) => `${rule.replace('obsidianmd/', '')}(${count})`)
-        .join(', ');
-    return [`Obsidian lint (report-only): ${report.total} problems total, ${obsTotal} from obsidianmd rules — top: ${top || 'none'}. See .gate-logs/eslint-obsidian.json.`];
 }
 
 async function summarizeApiFeatures() {

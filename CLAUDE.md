@@ -83,6 +83,7 @@ Owner's decision, 2026-11-20. This applies to every public release an agent runs
   - **the version number**, saying why it is a patch, minor or major release;
   - **the draft release notes**, with a link he can open on his phone. Push `docs/releases/draft-for-release-<v>.md` on a task branch and link it on GitHub, where its screenshots render.
 - The lead merges the reviewed PR containing the approved draft, verification record and wiki updates before the release. Verify those files on the merged commit. The release script requires a clean, current `main` and pushes a version commit. Reserve that operation for Eric or a separately authorized release process with explicit permission for that push. Task agents never commit on main.
+- **No release until Obsidian's scan of the final `main` is read and clean** (Eric, 2026-12-31). Merge and push everything first, scan that commit, fix what it finds, and name every warning that stays in the release message. `npm run release` stops without the record. Steps: `docs/engineering/standards/release-process.md`, "The scan".
 - **Run the release only after his yes** to that version. A correction to the notes or a fix afterwards needs no second yes (`Command Center/Decisions/2026-12-25 One yes through publication.md`). A different version number, a new feature or a new one-way door does.
 - **"Release" from Eric starts this process; it is not the approval.**
 - **Release queues (2026-12-22):** Community and the platform batch their

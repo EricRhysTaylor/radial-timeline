@@ -51,7 +51,7 @@ export interface SceneHoldScope {
  * attribute on an SVG shape does not count. A computer has no such swipe.
  */
 export function keepSwipeOffScene(group: SVGGElement): void {
-    group.setCssProps({ 'touch-action': hasDesktopFeatures() ? '' : 'none' });
+    group.setCssStyles({ touchAction: hasDesktopFeatures() ? '' : 'none' });
 }
 
 /** Follow every finger or Pencil press on the timeline, before the drags hear of it. */

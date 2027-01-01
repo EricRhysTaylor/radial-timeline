@@ -73,13 +73,14 @@ export function parseRecovery(text: string, requireVersion = false): Data {
         data = JSON.parse(text, (key, value: unknown) => {
             if (key === '__proto__') invalid();
             return value;
-        });
+        }) as Data;
     } catch { return invalid(); }
     if (!data || !Array.isArray(data.books)) invalid();
     if ((requireVersion || 'rtSettingsSnapshot' in data) && data.rtSettingsSnapshot !== 1) invalid();
     const ids = new Set<string>();
-    for (const book of data.books) {
-        if (!book || typeof book !== 'object' || Array.isArray(book)) invalid();
+    for (const entry of data.books as unknown[]) {
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) invalid();
+        const book = entry as Data;
         if (book.id !== undefined || data.rtSettingsSnapshot === 1) {
             if (typeof book.id !== 'string' || !book.id.trim() || ids.has(book.id)) invalid();
             ids.add(book.id);

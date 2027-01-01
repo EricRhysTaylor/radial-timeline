@@ -592,7 +592,9 @@ export function renderConfigurationSection(params: {
                         new Notice(t('ui.main.settingsCopyNotSettings'));
                         return;
                     }
-                    const names = preview.books.slice(0, 4).map(book => String(book.title || book.id || '').slice(0, 65));
+                    // parseRecovery has checked that a title and an ID are text when a book has them.
+                    const books = preview.books as Array<{ title?: string; id?: string }>;
+                    const names = books.slice(0, 4).map(book => (book.title || book.id || '').slice(0, 65));
                     if (preview.books.length > 4) names.push(t('ui.configurationSection.restoreMoreBooks', { count: preview.books.length - 4 }));
                     const titles = names.length ? ' — ' + names.join(', ') : '';
                     const confirmed = await confirmWithErtModal(app, {

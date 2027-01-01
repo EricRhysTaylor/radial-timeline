@@ -18,28 +18,19 @@
  * while it loads.
  */
 import { Platform } from 'obsidian';
-import type * as NodeChildProcess from 'child_process'; // SAFE: type only; erased from main.js.
-import type * as NodeCrypto from 'crypto';
-import type * as NodeFs from 'fs'; // SAFE: type only; erased from main.js.
-import type * as NodeFsPromises from 'fs/promises';
-import type * as NodeHttp from 'http'; // SAFE: type only; erased from main.js.
-import type * as NodeHttps from 'https'; // SAFE: type only; erased from main.js.
-import type * as NodeOs from 'os'; // SAFE: type only; erased from main.js.
-import type * as NodePath from 'path'; // SAFE: type only; erased from main.js.
-import type * as NodeStringDecoder from 'string_decoder';
 
 declare global {
     interface Window {
         /** Obsidian's desktop app puts Node's loader on its window. iPad and iPhone have none. */
-        require(name: 'fs'): typeof NodeFs;
-        require(name: 'fs/promises'): typeof NodeFsPromises;
-        require(name: 'path'): typeof NodePath;
-        require(name: 'os'): typeof NodeOs;
-        require(name: 'child_process'): typeof NodeChildProcess;
-        require(name: 'crypto'): typeof NodeCrypto;
-        require(name: 'http'): typeof NodeHttp;
-        require(name: 'https'): typeof NodeHttps;
-        require(name: 'string_decoder'): typeof NodeStringDecoder;
+        require(name: 'fs'): typeof import('fs');
+        require(name: 'fs/promises'): typeof import('fs/promises');
+        require(name: 'path'): typeof import('path');
+        require(name: 'os'): typeof import('os');
+        require(name: 'child_process'): typeof import('child_process');
+        require(name: 'crypto'): typeof import('crypto');
+        require(name: 'http'): typeof import('http');
+        require(name: 'https'): typeof import('https');
+        require(name: 'string_decoder'): typeof import('string_decoder');
     }
 }
 
@@ -51,53 +42,49 @@ export function hasDesktopFeatures(): boolean {
     return !Platform.isMobile;
 }
 
-function assertDesktop(name: string): void {
-    if (!hasDesktopFeatures()) {
-        throw new Error(`Radial Timeline: "${name}" is only available on a Mac or PC.`);
-    }
-}
+const notOnTablet = (name: string): Error => new Error(`Radial Timeline: "${name}" is only available on a Mac or PC.`);
 
-export function nodeFs(): typeof NodeFs {
-    assertDesktop('fs');
+export function nodeFs(): typeof import('fs') {
+    if (Platform.isMobile) throw notOnTablet('fs');
     return window.require('fs'); // SAFE: desktop-only, loaded when a desktop feature runs; never on iPad.
 }
 
-export function nodeFsPromises(): typeof NodeFsPromises {
-    assertDesktop('fs/promises');
+export function nodeFsPromises(): typeof import('fs/promises') {
+    if (Platform.isMobile) throw notOnTablet('fs/promises');
     return window.require('fs/promises'); // SAFE: desktop-only, loaded when a desktop feature runs.
 }
 
-export function nodePath(): typeof NodePath {
-    assertDesktop('path');
+export function nodePath(): typeof import('path') {
+    if (Platform.isMobile) throw notOnTablet('path');
     return window.require('path'); // SAFE: desktop-only, loaded when a desktop feature runs; never on iPad.
 }
 
-export function nodeOs(): typeof NodeOs {
-    assertDesktop('os');
+export function nodeOs(): typeof import('os') {
+    if (Platform.isMobile) throw notOnTablet('os');
     return window.require('os'); // SAFE: desktop-only, loaded when a desktop feature runs; never on iPad.
 }
 
-export function nodeChildProcess(): typeof NodeChildProcess {
-    assertDesktop('child_process');
+export function nodeChildProcess(): typeof import('child_process') {
+    if (Platform.isMobile) throw notOnTablet('child_process');
     return window.require('child_process'); // SAFE: desktop-only Pandoc and toolchain launcher; never on iPad.
 }
 
-export function nodeCrypto(): typeof NodeCrypto {
-    assertDesktop('crypto');
+export function nodeCrypto(): typeof import('crypto') {
+    if (Platform.isMobile) throw notOnTablet('crypto');
     return window.require('crypto'); // SAFE: desktop-only fingerprints, loaded when a desktop feature runs.
 }
 
-export function nodeHttp(): typeof NodeHttp {
-    assertDesktop('http');
+export function nodeHttp(): typeof import('http') {
+    if (Platform.isMobile) throw notOnTablet('http');
     return window.require('http'); // SAFE: desktop-only Local LLM endpoints; never on iPad.
 }
 
-export function nodeHttps(): typeof NodeHttps {
-    assertDesktop('https');
+export function nodeHttps(): typeof import('https') {
+    if (Platform.isMobile) throw notOnTablet('https');
     return window.require('https'); // SAFE: desktop-only AI streaming and cancel; never on iPad.
 }
 
-export function nodeStringDecoder(): typeof NodeStringDecoder {
-    assertDesktop('string_decoder');
+export function nodeStringDecoder(): typeof import('string_decoder') {
+    if (Platform.isMobile) throw notOnTablet('string_decoder');
     return window.require('string_decoder'); // SAFE: desktop-only AI streaming text.
 }

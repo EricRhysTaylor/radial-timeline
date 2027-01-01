@@ -86,6 +86,11 @@ describe('Use as Title changes only the Title', () => {
         expect(withBookTitle(wrap('Book:\n  title: |\n    # Old\n    # name\n  # who\n  author: A\n'), 'New Name')).toBe(wrap('Book:\n  title: New Name\n  # who\n  author: A\n'));
     });
 
+    it.each(['Paris, 1945', 'Night [draft]', 'a {b} c', 'Plain'])('replaces a Title between braces with %s', name => {
+        const next = withBookTitle(wrap('Book: { title: Old, author: A } # mine\n'), name);
+        expect(next).toBe(wrap(`Book: { title: ${name === 'Plain' ? name : JSON.stringify(name)}, author: A } # mine\n`));
+    });
+
     it('adds the group when the note has no Book', () => {
         expect(withBookTitle(wrap('Class: BookMeta # mine\n'), 'New Name')).toBe(wrap('Class: BookMeta # mine\nBook:\n  title: New Name\n'));
     });

@@ -296,7 +296,9 @@ export function findCanonicalAliasConflicts(fm: Record<string, unknown>, customM
     return names.get(key) ?? key;
   };
 
+  const builtInNames = buildFrontmatterKeyMappings();
   for (const key of Object.keys(fm)) {
+    if (names.get(key) === key && isOnlyNamedLikeAField(key, builtInNames, customMappings)) continue;
     const canonicalKey = legacyConflictCanonical(key);
     const keys = seen.get(canonicalKey) ?? [];
     keys.push(key);
@@ -311,6 +313,17 @@ export function findCanonicalAliasConflicts(fm: Record<string, unknown>, customM
 const oldStampRank = (value: unknown) => (isPulseStamp(value) ? 2 : isFlagged(value) ? 1 : 0);
 
 /**
+ * Whether a property that keeps its own name is a field in name only: the
+ * author mapped it to another field and gave the field it is named like another
+ * name. Say Status and Pulse Update are named after each other, and Status holds
+ * the author's words: it is not Pulse Update, and must not stand in for Status.
+ */
+function isOnlyNamedLikeAField(key: string, builtInNames: Record<string, string>, mappings: Record<string, string> | undefined): boolean {
+  const field = builtInNames[compact(key)];
+  return field !== undefined && isMappedElsewhere(key, field, mappings) && authorKeyFromMappings(field, mappings) !== field;
+}
+
+/**
  * Each canonical name a note has, with the raw property that holds it. When
  * several properties share a canonical name, the first one in the note counts,
  * except for Pulse Update, which has its own order (pulseUpdateKeyOf), and
@@ -321,10 +334,12 @@ function canonicalKeysOf(fm: Record<string, unknown>, customMappings?: Record<st
   // Mapped to Pulse Update and to another field too: it is read as neither, as nothing writes it.
   const disputed = (key: string) => mappedTargetOf(key, customMappings) === 'Pulse Update' && isMappedElsewhere(key, 'Pulse Update', customMappings);
   const pulseKey = pulseUpdateKeyOf(fm, [...names.keys()].filter(key => names.get(key) === 'Pulse Update' && !disputed(key)));
+  const builtInNames = buildFrontmatterKeyMappings();
   const found = new Map<string, string>();
   for (const [key, canonical] of names) {
     // An analysis list's name the author mapped, holding their words: no Pulse.
     if (canonical === key && isMappedAnalysisField(key, customMappings)) continue;
+    if (canonical === key && isOnlyNamedLikeAField(key, builtInNames, customMappings)) continue;
     if (disputed(key) || (canonical === 'Pulse Update' && key !== pulseKey)) continue;
     const first = found.get(canonical);
     if (first === undefined || (canonical === 'Pulse Last Updated' && oldStampRank(fm[key]) > oldStampRank(fm[first]))) found.set(canonical, key);

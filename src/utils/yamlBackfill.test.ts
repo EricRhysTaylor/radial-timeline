@@ -2,6 +2,8 @@ import { makeFile } from '../../tests/helpers/obsidianFixtures';
 import { describe, expect, it } from 'vitest';
 import { parse, stringify } from 'yaml';
 import type { App, TFile } from 'obsidian';
+import { normalizeFrontmatterKeys } from './frontmatter';
+import { reorderFrontmatterContent } from './yamlManager';
 import { normalizeDefault, planDeprecatedFieldMigration, planFillEmptyValues, runBackdropSynopsisToContextMigration, runBeatDescriptionToPurposeMigration, runYamlBackfill, runYamlFillEmptyValues } from './yamlBackfill';
 
 function makeApp(frontmatterByPath: Record<string, Record<string, unknown>>): App {
@@ -279,6 +281,26 @@ describe('backfill keeps the author\'s YAML', () => {
         // Each named after the other.
         const swapped = await run('---\nClass: Scene\nPulse Update: Draft\n---\nBody', { fieldsToInsert, mappings: { 'Pulse Update': 'Status', Status: 'Pulse Update' } });
         expect(swapped.content).toBe('---\nClass: Scene\nPulse Update: Draft\nStatus:\nAct:\n---\nBody');
+    });
+
+    it.each(['Status', 'status', 'STATUS'])('adds a field when two are named after each other and the note has only the other one, holding the author\'s words: %s', async name => {
+        const mappings = { 'Pulse Update': 'Status', Status: 'Pulse Update' };
+        const fieldsToInsert = { Status: 'Todo', 'Pulse Update': '', Act: '' };
+        const { content } = await run(`---\nClass: Scene\n${name}: Redo by Friday\n---\nBody`, { fieldsToInsert, mappings });
+        expect(content).toBe(`---\nClass: Scene\n${name}: Redo by Friday\nPulse Update: Todo\nAct:\n---\nBody`);
+        // Once only, and the scene's Status is the new property, not the author's words.
+        expect((await run(content, { fieldsToInsert, mappings })).content).toBe(content);
+        const fields = { [name]: 'Redo by Friday', 'Pulse Update': 'Todo' };
+        expect(normalizeFrontmatterKeys(fields, mappings)).toEqual({ Status: 'Todo' });
+        // Reordering isn't refused, and keeps both.
+        const reordered = reorderFrontmatterContent(content, ['Class', 'Act', 'Status', 'Pulse Update'], () => false, mappings);
+        expect(reordered).not.toBe(content);
+        expect(parse(reordered.split('---')[1])).toEqual({ Class: 'Scene', [name]: 'Redo by Friday', 'Pulse Update': 'Todo', Act: null });
+    });
+
+    it('still reads a property mapped to Pulse Update whose own field has no other name', () => {
+        const Book = { title: 'Original', author: 'A' };
+        expect(normalizeFrontmatterKeys({ Class: 'BookMeta', Book }, { Book: 'Pulse Update', Class: 'Pulse Update' })).toEqual({ Class: 'BookMeta', Book });
     });
 
     it.each(['Review_Note', 'review-note', 'ReviewNote'])('counts the mapped name as used in another spelling: %s', async name => {

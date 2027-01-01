@@ -312,7 +312,7 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
                 if (items.length) leftOut.push(t('ui.dropTime.unsupported', { items: items.join(', ') }));
             };
             const content = flow === 'docx' ? extractDocxText(await only.bytes(), inspect) : extractPlainText(name, await only.text());
-            if (/[\u0000\ufffd]/.test(content)) return stopped(t('ui.dropTime.readError', { name }));
+            if (content.includes('\u0000') || content.includes('\ufffd')) return stopped(t('ui.dropTime.readError', { name }));
             const { model, doubts } = readBookFile(flow === 'docx' ? 'docx' : 'md', name, content);
             const notText = new Set(doubts.filter(doubt => doubt.kind === 'properties').flatMap(doubt => doubt.scenes));
             const manuscript = flattenScenes(model).filter((_, id) => !notText.has(id));

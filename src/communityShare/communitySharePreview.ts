@@ -240,9 +240,7 @@ export async function buildCommunityDailyEntries(
     const settings = normalizeCommunityShareSettings(plugin.settings.communityShare);
     const includeWords = communityDailyIncludesWords(settings);
     const sessions = plugin.getWritingSessionService().getSettings().records;
-    // The scenes finished each day are the report's book's too.
-    const book = await reportBook(plugin, settings);
-    const scenes = await plugin.getSceneData(book ? { sourcePath: book.sourceFolder } : undefined);
+    const scenes = await plugin.getSceneData();
     const modeKeys: WritingSessionMode[] = ['drafting', 'revising', 'editing', 'planning'];
     const entries: CommunityDailyEntry[] = [];
     for (let offset = days - 1; offset >= 0; offset--) {

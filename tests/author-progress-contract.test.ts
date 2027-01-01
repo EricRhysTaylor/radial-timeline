@@ -147,21 +147,11 @@ describe('authorProgress contract', () => {
             name: 'Launch Week', updateFrequency: 'weekly', aprExportQuality: 'ultra', exportFormat: 'png',
             teaserReveal: { enabled: true }
         } as const;
-        // Two campaigns whose names give one file name: each has its own file, and the first keeps the name it had.
-        const novel = () => 'My Novel';
-        const named = ['Launch', 'Launch!', 'Launch 2', '発売', '予約'].map((name, i) => ({ ...base, name, id: `n${i}` }));
-        const files = named.map(report => buildReportEmbedPath(report, novel, named));
-        expect(new Set(files).size).toBe(named.length);
-        for (const kept of [0, 2, 3]) expect(files[kept]).toBe(buildReportEmbedPath(named[kept], novel, []));
-        // The same file name in another book or on another schedule is another path, so nothing moves.
-        const apart = [named[0], { ...named[1], updateFrequency: 'manual' as const }, { ...named[1], id: 'other-book' }];
-        const titleOf = (report: { id: string }) => report.id === 'other-book' ? 'My Second Novel' : 'My Novel';
-        for (const report of apart) expect(buildReportEmbedPath(report, titleOf, apart)).toBe(buildReportEmbedPath(report, titleOf, []));
-        expect(buildReportEmbedPath({ ...base, id: DEFAULT_REPORT_ID }, novel, []))
+        expect(buildReportEmbedPath({ ...base, id: DEFAULT_REPORT_ID }, 'My Novel'))
             .toBe('Radial Timeline/Social/my-novel/apr-default-auto-weekly-ultra.png');
-        expect(buildReportEmbedPath({ ...base, id: 'c1' }, novel, []))
+        expect(buildReportEmbedPath({ ...base, id: 'c1' }, 'My Novel'))
             .toBe('Radial Timeline/Social/my-novel/campaigns/apr-launch-week-auto-weekly-ultra-teaser.png');
-        expect(buildReportEmbedPath({ ...base, id: 'c1', updateFrequency: 'manual', teaserReveal: { enabled: false } }, novel, []))
+        expect(buildReportEmbedPath({ ...base, id: 'c1', updateFrequency: 'manual', teaserReveal: { enabled: false } }, 'My Novel'))
             .toBe('Radial Timeline/Social/my-novel/campaigns/apr-launch-week-manual-ultra.png');
     });
 

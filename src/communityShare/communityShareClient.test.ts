@@ -2260,28 +2260,6 @@ describe('standing-share exits: begin, pause, resume, session post', () => {
         expect(request).toHaveBeenCalled();
     });
 
-    it('resumeCommunitySharing sends nothing about the old book when Community has another one, or does not say', async () => {
-        for (const answer of [{ ok: true, connected_project_id: 'project-2', profile: null, projects: [] }, null]) {
-            const harness = createPluginHarness();
-            await armReadyToPublish(harness, 4);
-            const { plugin } = harness;
-            vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-            await pauseCommunitySharing(plugin as never);
-            const request = vi.spyOn(obsidian, 'requestUrl').mockImplementation((async ({ url }: { url: string }) => {
-                if (!url.endsWith('community-share-context')) return { status: 200, text: JSON.stringify(publishedBody) };
-                if (!answer) throw new Error('offline');
-                return { status: 200, text: JSON.stringify(answer) };
-            }) as never);
-            request.mockClear();
-
-            await resumeCommunitySharing(plugin as never);
-
-            expect(plugin.settings.communityShare.connection.projectId).toBe(answer ? 'project-2' : 'project-1');
-            expect(sentTo(request)).not.toContain('community-share-publish');
-            expect(sentTo(request)).not.toContain('community-daily-sync');
-        }
-    });
-
     it('Level 4 keeps the session feed: it includes Level 3\'s writing activity', async () => {
         const harness = createPluginHarness();
         await armReadyToPublish(harness, 4);

@@ -1879,29 +1879,9 @@ export async function resumeCommunitySharing(plugin: RadialTimelinePlugin): Prom
     await tellOwedSharingNotice(plugin);
     // Push anything that changed while paused so the website catches up, then
     // refresh the daily aggregate companion. Both handle their own failures.
-    // Not known which book they are about: the regular sync sends them later.
-    if (await readConnectedBook(plugin)) {
-        await syncCommunityShareIfDue(plugin);
-        await syncCommunityDailyIfEligible(plugin);
-    }
+    await syncCommunityShareIfDue(plugin);
+    await syncCommunityDailyIfEligible(plugin);
     await syncCommunityTimelinesIfDue(plugin);
-}
-
-/** The author can have chosen another book for this vault on Community while nothing was sent: what goes out next is about that one. False when Community did not say. */
-async function readConnectedBook(plugin: RadialTimelinePlugin): Promise<boolean> {
-    const { connection } = normalizeCommunityShareSettings(plugin.settings.communityShare);
-    if (connection.status !== 'connected') return true;
-    try {
-        const { connected_project_id: projectId } = await fetchCommunityShareContext(plugin);
-        const live = normalizeCommunityShareSettings(plugin.settings.communityShare);
-        if (!projectId || projectId === live.connection.projectId || !isSameConnection(live.connection, connection)) return true;
-        commitCommunityShare(plugin, now => ({ ...now, connection: { ...now.connection, projectId } }));
-        await plugin.saveSettings();
-        return true;
-    } catch (error) {
-        console.warn('Community could not say which book this vault is connected to:', error instanceof Error ? error.message : error);
-        return false;
-    }
 }
 
 /**

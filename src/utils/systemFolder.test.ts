@@ -26,7 +26,7 @@ describe('canonical folder callers', () => {
             DEFAULT_INQUIRY_ARTIFACT_FOLDER,
             INQUIRY_SIDECAR_DIR,
             TIMELINE_SNAPSHOT_FOLDER,
-            buildReportEmbedPath({ id: DEFAULT_REPORT_ID, name: 'Default', updateFrequency: 'manual', aprExportQuality: 'standard', exportFormat: 'png', teaserReveal: { enabled: false } }, () => 'My Novel', []),
+            buildReportEmbedPath({ id: DEFAULT_REPORT_ID, name: 'Default', updateFrequency: 'manual', aprExportQuality: 'standard', exportFormat: 'png', teaserReveal: { enabled: false } }, 'My Novel'),
         ];
         for (const destination of destinations) {
             expect(destination).toBeTruthy();

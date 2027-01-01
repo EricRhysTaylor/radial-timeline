@@ -28,15 +28,17 @@ describe('Scene time Save', () => {
         expect((await frontmatter(app, path)).trim()).toBe('Class: Scene\nWhen: 2026-03-08 02:30\nTime zone: Mara, in the villa');
     });
 
-    it('leaves a flag in place when Time zone is mapped to Pulse Update', async () => {
+    it.each(['true', 'Mara, in the villa'])('leaves %s in place when Time zone is mapped to Pulse Update', async (held) => {
         const path = 'Book/Rome.md';
-        const note = '---\nClass: Scene\nTime zone: true\nWhen: 2026-03-08 01:30\n---\nText.';
+        const note = `---\nClass: Scene\nTime zone: ${held}\nWhen: 2026-03-08 01:30\n---\nText.`;
         const app = createInMemoryApp({ [path]: note });
-        const refused = await writeFrontmatterUpdates(app as never, [{
-            file: app.vault.getAbstractFileByPath(path) as TFile, when: parseWhenClock('2026-03-08 02:30')!, whenSource: 'manual', expectedWhenRaw: '2026-03-08 01:30', timeZone: 'Europe/Rome',
+        const save = (timeZone: string) => writeFrontmatterUpdates(app as never, [{
+            file: app.vault.getAbstractFileByPath(path) as TFile, when: parseWhenClock('2026-03-08 02:30')!, whenSource: 'manual', expectedWhenRaw: '2026-03-08 01:30', timeZone,
         }], { logTool: 'scene-time', mappings: { 'Time zone': 'Pulse Update' } });
-        expect(refused.success).toBe(0);
+        expect((await save('Europe/Rome')).success).toBe(0);
         expect(await app.vault.read(app.vault.getAbstractFileByPath(path) as TFile)).toBe(note);
+        expect((await save('')).success).toBe(1);
+        expect(await frontmatter(app, path)).toContain(`Time zone: ${held}`);
     });
 
     it('writes Time zone right after When and keeps every other property', async () => {

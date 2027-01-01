@@ -37,7 +37,7 @@ import type { PlanetaryProfile } from '../types';
 export function setTimeZoneAfterWhen(fm: Record<string, unknown>, text: string, mappings?: Record<string, string>): void {
     const value = text.trim() ? text.trim() : null;
     const existing = authoredKeyOf(fm, TIME_ZONE_KEY, mappings);
-    if (existing) {
+    if (existing && !isMappedElsewhere(existing, TIME_ZONE_KEY, mappings)) {
         fm[existing] = value;
         return;
     }

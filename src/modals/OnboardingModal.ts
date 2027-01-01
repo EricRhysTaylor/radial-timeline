@@ -205,8 +205,8 @@ interface OnboardingSession {
 }
 
 let activeSession: OnboardingSession | null = null;
-/** The window opened last. One closed before it may still be stopping its AI work, and must not save over it. */
-let sessionWindow: object | null = null;
+/** How many windows have opened. One closed before the latest may still be stopping its AI work, and must not save over it. */
+let windowsOpened = 0;
 
 /** All the text of one big file, and the places of the pieces the author left out of the book. */
 interface FileText extends OneFileReading {
@@ -293,9 +293,11 @@ export class OnboardingModal extends Modal {
     this.service = new OnboardingService(plugin);
   }
 
+  private windowNumber = 0;
+
   /** Snapshot the run into the module-scoped session so dismissal loses nothing. */
   private persistSession(stage: OnboardingSession['stage']): void {
-    if (sessionWindow !== this) return;
+    if (this.windowNumber !== windowsOpened) return;
     activeSession = {
       sourceBook: this.book,
       folder: this.book?.sourceFolder ?? '', // SAFE: no book selected yet; the empty path is the "nothing chosen" state the form renders
@@ -353,7 +355,7 @@ export class OnboardingModal extends Modal {
   }
 
   onOpen(): void {
-    sessionWindow = this;
+    this.windowNumber = ++windowsOpened;
     const { modalEl, contentEl } = this;
     // Sizing and top-edge placement live on .ert-modal--onboarding (onboarding.css).
     modalEl.classList.add('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal--onboarding');

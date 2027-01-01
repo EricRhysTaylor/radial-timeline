@@ -2038,6 +2038,56 @@ describe('standing-share exits: begin, pause, resume, session post', () => {
         expect(plugin.saveSettings).toHaveBeenCalled();
     });
 
+    it.each([
+        ['connected to another account', (share: { connection: object }) => { Object.assign(share.connection, { connectionId: 'conn-other', profileId: 'profile-other' }); }],
+        ['disconnected', (share: { connection: object }) => { Object.assign(share.connection, { status: 'disconnected' }); }],
+        ['set to another level', (share: { connection: object }) => { Object.assign(share, { tier: 4 }); }],
+        ['set to share another field', (share: { connection: object }) => { Object.assign((share as unknown as { fieldPolicy: object }).fieldPolicy, { 'activity.streak': true }); }],
+    ])('beginCommunitySharing turns on no schedule when the vault was %s while the first report was on its way', async (_what, change) => {
+        const harness = createPluginHarness();
+        await armReadyToPublish(harness);
+        const { plugin } = harness;
+        plugin.settings.communityShare.scheduledPublishEnabled = false;
+        const request = vi.spyOn(obsidian, 'requestUrl').mockImplementation((async () => {
+            change(plugin.settings.communityShare);
+            return { status: 200, text: JSON.stringify(publishedBody) };
+        }) as never);
+        request.mockClear();
+
+        expect((await beginCommunitySharing(plugin as never)).publish_id).toBe('publish-1');
+
+        expect(plugin.settings.communityShare.scheduledPublishEnabled).toBe(false);
+        // Nor does the daily activity go to the new connection.
+        expect(request).toHaveBeenCalledOnce();
+    });
+
+    it('beginCommunitySharing leaves the schedule off when another account finishes connecting during the last save', async () => {
+        const harness = createPluginHarness();
+        await armReadyToPublish(harness);
+        const { plugin } = harness;
+        const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({ status: 200, text: JSON.stringify(publishedBody) } as never);
+        request.mockClear();
+        plugin.saveSettings.mockImplementation(async () => {
+            const share = plugin.settings.communityShare;
+            if (share.scheduledPublishEnabled) Object.assign(share.connection, { connectionId: 'conn-other', profileId: 'profile-other' });
+        });
+        await beginCommunitySharing(plugin as never);
+        expect(plugin.settings.communityShare).toMatchObject({ scheduledPublishEnabled: false, connection: { connectionId: 'conn-other' } });
+        expect(request).toHaveBeenCalledOnce();
+    });
+
+    it('beginCommunitySharing keeps a pause made while the first report was on its way', async () => {
+        const harness = createPluginHarness();
+        await armReadyToPublish(harness);
+        const { plugin } = harness;
+        vi.spyOn(obsidian, 'requestUrl').mockImplementation((async () => {
+            Object.assign(plugin.settings.communityShare, { sharingPaused: true, scheduledPublishEnabled: false });
+            return { status: 200, text: JSON.stringify(publishedBody) };
+        }) as never);
+        await beginCommunitySharing(plugin as never);
+        expect(plugin.settings.communityShare).toMatchObject({ sharingPaused: true, scheduledPublishEnabled: false });
+    });
+
     it('pauseCommunitySharing freezes every exit and records the pause', async () => {
         const harness = createPluginHarness();
         await armReadyToPublish(harness);

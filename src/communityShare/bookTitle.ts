@@ -49,6 +49,8 @@ export function reportName(plugin: RadialTimelinePlugin, book: BookProfile, answ
     const card = answered.get(book.id);
     const known = communityBookFor(plugin, book.id);
     if (card === undefined || card?.title !== known?.title || (card && card.visibility !== 'public') || (known && known.visibility !== 'public')) return undefined;
+    // Readers see the card's name. One that can't be used here (it has link code) is no reason to use the old label.
+    if (known && !shownName(known.title)) return undefined;
     return nameToSend(plugin, book);
 }
 

@@ -516,6 +516,11 @@ export class CommunityMailbox {
         this.keyMissing = keyMissing;
         this.syncKey = this.currentSyncKey();
         this.emit();
+        // A check that left while the key still worked would hide this when it ends: drop it, and check at the next turn.
+        if (keyMissing !== null) {
+            this.refreshGeneration++;
+            this.armTimer();
+        }
         new Notice(failure === null
             ? heldBookNote(this.plugin) ?? t('ui.communityMailbox.syncedJustNow')
             : t('ui.communityMailbox.syncFailedWithReason', { error: failure }));

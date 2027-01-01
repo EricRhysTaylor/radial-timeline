@@ -200,6 +200,27 @@ describe('InquiryRunnerService execution policy', () => {
         expect(runInquiryRequest).not.toHaveBeenCalled();
     });
 
+    it('says which model is too small when the book is too long for it, and sends nothing', async () => {
+        const refusal = 'Claude Haiku 5.5 can’t hold this much text for Inquiry. Choose a model with a larger context window, such as Claude Opus 5.6, in AI settings.';
+        const run = vi.fn();
+        const client = { run, prepareRunEstimate: vi.fn().mockResolvedValue({ ok: false, result: { ...buildRunResult(), aiStatus: 'unavailable', error: refusal } }) };
+        const service = createService();
+        vi.mocked(getAIClient).mockReturnValueOnce(client as never);
+        const result = await (service.callProvider as (...args: unknown[]) => Promise<Record<string, unknown>>)(
+            'system', 'user', TEST_AI, { type: 'object' }, 0.2, 4000, 'question'
+        );
+        expect(result).toMatchObject({ success: false, error: refusal, multiPassTriggerReason: refusal, failureStage: 'preflight' });
+        expect(run).not.toHaveBeenCalled();
+
+        // The estimate made before a run says the same.
+        service.buildEvidenceBlocks = async () => [];
+        service.buildPrompt = () => ({ systemPrompt: 'System', userPrompt: 'Question', evidenceText: '' });
+        vi.mocked(getAIClient).mockReturnValueOnce(client as never);
+        await expect((service as unknown as InquiryRunnerService).buildTrace({
+            ai: TEST_AI, corpus: { entries: [] }, questionText: 'Question', targetSceneIds: []
+        } as never)).rejects.toThrow(refusal);
+    });
+
     it('propagates forceFreshRun into one-pass provider dispatches', async () => {
         const service = createService();
         const getExecutionPrecheck = vi.fn().mockResolvedValue(buildPrecheck({ onePassFit: 'fits' }));

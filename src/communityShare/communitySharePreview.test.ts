@@ -134,6 +134,11 @@ describe('Community Share preview builder', () => {
             expect(await reportName(undefined, null)).toBe('Old Label');
         });
 
+        it.each(['[[Private/Night', 'https://example.com/night', '[A](https://example.com/a(b(c)))'])('has no name in the report, not the old label, when the name on Community has link code: %s', async shown => {
+            expect(await reportName(undefined, shown)).toBeUndefined();
+            expect(await reportName('The Real Title', shown)).toBeUndefined();
+        });
+
         it.each(['private', 'circle', ''])('leaves out the name of a card that is not public (%s)', async visibility => {
             expect(await reportName('The Real Title', 'A Name Given On Community', false, true, visibility)).toBeUndefined();
             expect(await reportName(undefined, 'Old Label', false, true, visibility)).toBeUndefined();

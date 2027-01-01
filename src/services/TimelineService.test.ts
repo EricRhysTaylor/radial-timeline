@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { App } from 'obsidian';
 import { TimelineService } from './TimelineService';
+import { RadialTimelineView } from '../view/TimeLineView';
 
 describe('Holding timeline refreshes while a batch of notes is written', () => {
     afterEach(() => vi.useRealTimers());
@@ -40,5 +41,26 @@ describe('Holding timeline refreshes while a batch of notes is written', () => {
         await timeline.holdRefreshes(async () => {});
         expect(scheduled).not.toHaveBeenCalled();
         timeline.cancelPendingRender();
+    });
+});
+
+describe('A refresh with several timelines open', () => {
+    afterEach(() => vi.useRealTimers());
+
+    const open = (active: number | null) => {
+        const views = [0, 1].map(() => Object.assign(Object.create(RadialTimelineView.prototype) as RadialTimelineView, { refreshTimeline: vi.fn() }));
+        const app = { workspace: {
+            getLeavesOfType: () => views.map(view => ({ view })),
+            getActiveViewOfType: () => active === null ? null : views[active],
+        } } as unknown as App;
+        return { views, timeline: new TimelineService(app) };
+    };
+
+    it.each([['the first is in front', 0], ['the second is in front', 1], ['a note is in front', null]])('reaches every one when %s, so a moved scene shows in each', (_what, active) => {
+        vi.useFakeTimers();
+        const { views, timeline } = open(active);
+        timeline.refreshTimelineIfNeeded(null, 0);
+        vi.runAllTimers();
+        for (const view of views) expect(view.refreshTimeline).toHaveBeenCalledOnce();
     });
 });

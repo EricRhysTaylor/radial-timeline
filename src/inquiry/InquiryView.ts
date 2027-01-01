@@ -6709,13 +6709,14 @@ export class InquiryView extends ItemView {
 
     /**
      * Asked when an answer came back cut off and finishing it takes more
-     * calls, each billed. Every Inquiry run passes it: a run without it stops
+     * calls, each billed. From a Local server it means the server refused a
+     * request too long for it, and nothing is billed. Every Inquiry run passes it: a run without it stops
      * instead of sending them.
      */
-    private confirmChunkedRun = ({ passCount }: { passCount: number }): Promise<boolean> =>
+    private confirmChunkedRun = ({ passCount, isLocal }: { passCount: number; isLocal: boolean }): Promise<boolean> =>
         confirmWithErtModal(this.app, {
-            title: t('inquiry.runner.chunkConfirmTitle'),
-            message: t('inquiry.runner.chunkConfirmBody', { passes: passCount }),
+            title: t(isLocal ? 'inquiry.runner.localRefusedTitle' : 'inquiry.runner.chunkConfirmTitle'),
+            message: t(isLocal ? 'inquiry.runner.localRefusedBody' : 'inquiry.runner.chunkConfirmBody', { passes: passCount }),
             confirmText: t('inquiry.runner.chunkConfirmButton', { passes: passCount }),
             cancelText: t('inquiry.runner.chunkConfirmCancel')
         });

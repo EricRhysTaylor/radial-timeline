@@ -391,3 +391,10 @@ describe('settings copies', () => {
         expect(bookSetup(restored, 'b')).toEqual(timelineSetup(before()));
     });
 });
+
+describe('the number of acts', () => {
+    it('stays within what the timeline can draw, typed or already saved', () => {
+        expect([31234, 200, 12, 1, Number.NaN].map(normalizeActCount)).toEqual([200, 200, 12, 3, 3]);
+        expect(getConfiguredActCount({ ...DEFAULT_SETTINGS, actCount: 31234 })).toBe(200);
+    });
+});

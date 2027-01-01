@@ -40,12 +40,14 @@ export const BOOK_SETUPS_SCHEMA_VERSION = 1;
 
 /** The fewest acts a book has. */
 export const MIN_ACTS = 3;
+/** More acts than any book has. Every act is drawn, and a number typed by mistake (31234) stopped Obsidian. */
+export const MAX_ACTS = 200;
 
 /** What a book's setup is read from. */
 export type BookSetupSettings = Partial<Pick<RadialTimelineSettings, 'bookSetups' | 'actCount' | 'actLabelsRaw' | 'subplotColors' | 'books' | 'activeBookId'>>;
 
 export function normalizeActCount(value: unknown): number {
-    return typeof value === 'number' && Number.isFinite(value) ? Math.max(MIN_ACTS, Math.floor(value)) : MIN_ACTS;
+    return typeof value === 'number' && Number.isFinite(value) ? Math.min(MAX_ACTS, Math.max(MIN_ACTS, Math.floor(value))) : MIN_ACTS;
 }
 
 function normalizeSetup(raw: Partial<Record<keyof BookSetup, unknown>>): BookSetup {

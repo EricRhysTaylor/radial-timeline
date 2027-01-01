@@ -185,6 +185,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this._advancedSectionLifecycle?.dispose();
         this._advancedSectionLifecycle = undefined;
         this._advancedBookStale = false;
+        this._socialColorsStale = false;
         this.expandCalendar = undefined;
         this.refreshNotifications = undefined;
         this.sceneEditor = undefined;
@@ -281,6 +282,20 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     /** The active book changed while Advanced was hidden: refresh it when it is shown. */
     private _advancedBookStale = false;
 
+    /** A color or pattern changed while Social was hidden: its report preview redraws when it is shown. */
+    private _socialColorsStale = false;
+
+    /** Called after each color or pattern change, which can come many times while the author drags in a color picker. */
+    public colorsChanged(): void {
+        this._socialColorsStale = true;
+    }
+
+    private refreshSocialIfStale(): void {
+        if (!this._socialColorsStale) return;
+        this._socialColorsStale = false;
+        this._redrawSocialHeader?.();
+    }
+
     private refreshAdvancedIfStale(): void {
         if (!this._advancedBookStale) return;
         this._advancedBookStale = false;
@@ -313,6 +328,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this.updateRenderedTabState();
         if (tab === 'ai') this._aiTabActivationHandler?.();
         if (tab === 'advanced') this.refreshAdvancedIfStale();
+        if (tab === 'social') this.refreshSocialIfStale();
     }
 
     /** Switch to Social settings with a specific report selected. */
@@ -955,6 +971,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             this.updateRenderedTabState();
             if (tab === 'ai' && arriving) this._aiTabActivationHandler?.();
             if (tab === 'advanced') this.refreshAdvancedIfStale();
+            if (tab === 'social') this.refreshSocialIfStale();
         };
         this.plugin.registerDomEvent(coreTab, 'click', () => persistTab('core'));
         this.plugin.registerDomEvent(socialTab, 'click', () => persistTab('social'));

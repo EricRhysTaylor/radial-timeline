@@ -2185,8 +2185,9 @@ export class ManuscriptOptionsModal extends Modal {
     private createTemplateSnapshot(name: string, existingId?: string): ModalExportProfile {
         const mode = this.getUiMode();
         const selectedLayoutId = this.resolveLayoutIdForProfile(this.selectedExportProfile);
-        // The switch is hidden for a folder or file, so a saved preset keeps its own choice.
+        // A folder or file hides these choices, so a saved preset keeps its own.
         const kept = this.source && this.source.kind !== 'book' ? this.getTemplateList().find(item => item.id === existingId) : undefined;
+        const includeSceneId = kept ? resolveIncludeSceneId(kept) : this.includeSceneId;
         return {
             id: existingId ?? `${Date.now()}`,
             name,
@@ -2195,11 +2196,11 @@ export class ManuscriptOptionsModal extends Modal {
             outputFormat: mode.isOutline ? 'markdown' : this.outputFormat,
             exportType: this.exportType,
             outlinePreset: this.outlinePreset,
-            tocMode: mode.showToc ? this.tocMode : 'none',
+            tocMode: !mode.showToc ? 'none' : kept && this.tocMode === 'none' && kept.tocMode !== 'document' ? kept.tocMode : this.tocMode,
             tocDepth: this.tocDepth,
-            includeSceneIdInToc: mode.showToc ? this.includeSceneId : false,
-            includeSceneIdInHeading: this.includeSceneId,
-            includeMatter: mode.showIncludeMatter ? this.includeMatterUserChoice : false,
+            includeSceneIdInToc: mode.showToc && includeSceneId,
+            includeSceneIdInHeading: includeSceneId,
+            includeMatter: mode.showIncludeMatter && (kept ? !!kept.includeMatter : this.includeMatterUserChoice),
             includeSynopsis: mode.isOutline ? this.includeSynopsisUserChoice : false,
             // Save the computer preference. The tablet toggle is only for this export.
             updateWordCounts: mode.showWordCount && (kept ? !!kept.updateWordCounts : this.updateWordCounts),
@@ -2211,8 +2212,8 @@ export class ManuscriptOptionsModal extends Modal {
             splitMode: mode.showSplit ? this.splitMode : 'single',
             splitParts: mode.showSplit && this.splitMode === 'parts' ? this.splitParts : 1,
             selectionPolicy: 'manual-range',
-            order: this.order,
-            subplot: this.subplot,
+            order: kept ? kept.order : this.order,
+            subplot: kept ? kept.subplot : this.subplot,
             selectedLayoutId: mode.isPdfManuscript ? selectedLayoutId : undefined,
         };
     }

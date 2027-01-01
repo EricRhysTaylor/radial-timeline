@@ -103,6 +103,11 @@ describe('documentXmlToText', () => {
     expect(documentXmlToText(xml)).toBe('# Kapitel Eins\n\nProsa.');
   });
 
+  it('reads outline level 9, which Word calls Body Text, as prose', () => {
+    const xml = documentXml('<w:p><w:pPr><w:outlineLvl w:val="9"/></w:pPr><w:r><w:t>She left at noon.</w:t></w:r></w:p>');
+    expect(documentXmlToText(xml)).toBe('She left at noon.');
+  });
+
   it('joins multiple runs, honors w:br and w:tab, and skips empty paragraphs', () => {
     const xml = documentXml(
       '<w:p><w:r><w:t xml:space="preserve">He said</w:t></w:r>' +

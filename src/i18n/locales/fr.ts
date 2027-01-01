@@ -8274,6 +8274,7 @@ export const fr: DeepPartial<TranslationKeys> = {
             badge: 'Temps de scène',
             time: 'Temps',
             changedSinceOpened: 'La date ou le fuseau horaire de cette scène a changé depuis l’ouverture de la fenêtre. Rouvrez-la pour vérifier la modification.',
+            zoneNameTaken: 'La propriété {{name}} contient autre chose dans vos notes. Associez un autre nom à Time zone dans Paramètres → Avancé, puis enregistrez à nouveau.',
             command: 'Modifier l’heure de la scène',
             loading: 'Lecture du livre…',
             loadFailed: 'L’éditeur d’heure de scène n’a pas pu lire le livre : {{detail}}',

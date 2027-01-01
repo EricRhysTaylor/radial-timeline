@@ -8267,6 +8267,7 @@ export const ko: DeepPartial<TranslationKeys> = {
             badge: '장면 시간',
             time: '시간',
             changedSinceOpened: '장면 시간 창을 연 뒤 이 장면의 날짜나 시간대가 변경되었습니다. 창을 다시 열어 변경 사항을 확인하세요.',
+            zoneNameTaken: '{{name}} 속성은 노트에서 다른 용도로 쓰이고 있습니다. 설정 → 고급에서 Time zone에 다른 이름을 지정한 뒤 다시 저장하세요.',
             command: '장면 시간 편집',
             loading: '책을 읽는 중…',
             loadFailed: '장면 시간에서 책을 읽지 못했습니다: {{detail}}',

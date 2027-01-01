@@ -3,6 +3,7 @@ import type RadialTimelinePlugin from '../../main';
 import type { AuthorProgressCampaign } from '../../types/settings';
 import { uploadAprToCommunity } from '../../communityShare/communityShareClient';
 import { aprDelivery } from '../../authorProgress/aprDelivery';
+import { resolveCampaignBookId } from '../../authorProgress/campaignCommunityBinding';
 import { aprOutputFingerprint, AuthorProgressRenderService, type AuthorProgressReportBuildResult } from './AuthorProgressRenderService';
 import { TEASER_LEVEL_INFO } from '../../renderer/apr/AprConstants';
 import { t, tCount } from '../../i18n';
@@ -62,21 +63,28 @@ export class AuthorProgressCampaignService {
     }
 
     private async buildForDelivery(campaignId: string, options?: AprPublishOptions) {
+        const bookOf = (): string | undefined => {
+            const report = this.renderService.getReport(campaignId);
+            return report && resolveCampaignBookId(this.plugin.settings, report);
+        };
+        const bookKey = bookOf();
         const result = await this.renderService.buildReport(campaignId);
         if (!result) return null;
+        // The scenes were read for one book and the title for another.
+        if (bookOf() !== bookKey) throw new Error(t('ui.authorProgressModal.destinationChanged'));
         const path = this.renderService.getReportPath(result.report);
         const fingerprint = aprOutputFingerprint(path, result.svgString);
         if (!result.sceneCount || (options?.previewFingerprint && options.previewFingerprint !== fingerprint)) {
             throw new Error(t('ui.authorProgressModal.previewChanged'));
         }
-        return { result, path, fingerprint };
+        return { result, path, fingerprint, bookKey };
     }
 
     /** Publish a report: write its image and, when it shares to Community, send it there. */
     public async generateCampaignReport(campaignId: string, options?: AprPublishOptions): Promise<AprPublishResult | null> {
         const built = await this.buildForDelivery(campaignId, options);
         if (!built) return null;
-        const { result, path, fingerprint } = built;
+        const { result, path, fingerprint, bookKey } = built;
         const { svgString, report, width, height } = result;
         await this.renderService.saveAprOutput(path, report.exportFormat, svgString, width, height);
         report.lastPublishedFingerprint = fingerprint;
@@ -99,7 +107,7 @@ export class AuthorProgressCampaignService {
             return { path, community: 'blocked', error: t('ui.authorProgressModal.destinationChanged') };
         }
         try {
-            const community = await this.uploadCampaignReport(result, options);
+            const community = await this.uploadCampaignReport(result, bookKey, options);
             return { path, community };
         } catch (error) {
             const message = error instanceof Error ? error.message : t('ui.authorProgressCampaignService.unknownError');
@@ -111,7 +119,7 @@ export class AuthorProgressCampaignService {
     public async sendCampaignToCommunity(campaignId: string, options?: AprPublishOptions): Promise<'private' | 'active' | null> {
         const built = await this.buildForDelivery(campaignId, options);
         if (!built) return null;
-        return this.uploadCampaignReport(built.result, options);
+        return this.uploadCampaignReport(built.result, built.bookKey, options);
     }
 
     /** Publish every report whose schedule is due, and retry Community sends that failed. */
@@ -159,6 +167,8 @@ export class AuthorProgressCampaignService {
 
     private async uploadCampaignReport(
         result: AuthorProgressReportBuildResult,
+        /** The book the image was drawn from: the only one it can go to. */
+        drawnBookKey: string | undefined,
         options?: AprPublishOptions
     ): Promise<'private' | 'active'> {
         const campaign = this.renderService.getReport(result.report.id);
@@ -170,7 +180,7 @@ export class AuthorProgressCampaignService {
         if (destination.kind !== 'community') throw new Error(t('ui.authorProgressModal.destinationChanged'));
         const { bookKey } = destination;
 
-        if (options?.previewBookKey !== undefined && options.previewBookKey !== bookKey) {
+        if (bookKey !== drawnBookKey || (options?.previewBookKey !== undefined && options.previewBookKey !== bookKey)) {
             throw new Error(t('ui.authorProgressModal.destinationChanged'));
         }
 

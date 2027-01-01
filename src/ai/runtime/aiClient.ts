@@ -21,7 +21,7 @@ import { resolveActiveRoleTemplate, buildNeutralRoleTemplate } from '../roleTemp
 import { buildDefaultAiSettings } from '../settings/aiSettings';
 import { validateAiSettings } from '../settings/validateAiSettings';
 import { beginGenerationReport } from '../localLlm/tokenReport';
-import { resolveLocalLlmSelection } from '../localLlm/settings';
+import { localServerKey, resolveLocalLlmSelection } from '../localLlm/settings';
 import type {
     AIProvider,
     AIRequestControl,
@@ -924,6 +924,7 @@ export class AIClient {
         const featureRoutingAtStart = JSON.stringify(this.plugin.settings.aiSettings?.featureProfiles?.[request.feature]);
         const bookAtStart = this.plugin.settings.activeBookId;
         const sourcePathAtStart = this.plugin.settings.sourcePath;
+        const localServerAtStart = localServerKey(this.plugin);
         const prepared = request.preparedEstimate
             ? { ok: true as const, estimate: request.preparedEstimate }
             : await this.prepareRunEstimate(request);
@@ -959,7 +960,8 @@ export class AIClient {
             assertActive: () => {
                 const routingChanged = this.plugin.settings.aiSettings?.provider !== providerAtStart
                     || JSON.stringify(this.plugin.settings.aiSettings?.modelPolicy) !== policyAtStart
-                    || JSON.stringify(this.plugin.settings.aiSettings?.featureProfiles?.[request.feature]) !== featureRoutingAtStart;
+                    || JSON.stringify(this.plugin.settings.aiSettings?.featureProfiles?.[request.feature]) !== featureRoutingAtStart
+                    || (provider === 'ollama' && localServerKey(this.plugin) !== localServerAtStart);
                 if (this.disposed || this.plugin.settings.enableAiSceneAnalysis !== true || request.shouldAbort?.()
                     || routingChanged || this.plugin.settings.activeBookId !== bookAtStart
                     || this.plugin.settings.sourcePath !== sourcePathAtStart) {

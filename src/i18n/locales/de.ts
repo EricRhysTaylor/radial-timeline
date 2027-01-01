@@ -8267,6 +8267,7 @@ export const de: DeepPartial<TranslationKeys> = {
             badge: 'Szenenzeit',
             time: 'Zeit',
             changedSinceOpened: 'Datum oder Zeitzone dieser Szene haben sich seit dem Öffnen der Szenenzeit geändert. Öffne sie erneut, um die Änderung zu prüfen.',
+            zoneNameTaken: 'Die Eigenschaft {{name}} enthält in deinen Notizen etwas anderes. Ordne Time zone unter Einstellungen → Erweitert einen anderen Namen zu und speichere erneut.',
             command: 'Szenenzeit ändern',
             loading: 'Buch wird gelesen…',
             loadFailed: 'Die Szenenzeit konnte das Buch nicht lesen: {{detail}}',

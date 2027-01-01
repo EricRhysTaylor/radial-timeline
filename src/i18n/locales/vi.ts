@@ -8274,6 +8274,7 @@ export const vi: DeepPartial<TranslationKeys> = {
             badge: 'Thời gian cảnh',
             time: 'Thời gian',
             changedSinceOpened: 'Ngày hoặc múi giờ của cảnh này đã thay đổi kể từ khi bạn mở cửa sổ Thời gian cảnh. Hãy mở lại để kiểm tra thay đổi.',
+            zoneNameTaken: 'Thuộc tính {{name}} đang chứa nội dung khác trong ghi chú của bạn. Hãy gán tên khác cho Time zone trong Cài đặt → Nâng cao, rồi lưu lại.',
             command: 'Sửa thời gian cảnh',
             loading: 'Đang đọc sách…',
             loadFailed: 'Không thể đọc sách trong cửa sổ Thời gian cảnh: {{detail}}',

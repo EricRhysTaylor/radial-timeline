@@ -8269,6 +8269,7 @@ export const zh: DeepPartial<TranslationKeys> = {
             badge: '场景时间',
             time: '时间',
             changedSinceOpened: '打开场景时间后，该场景的日期或时区已更改。请重新打开窗口查看更改。',
+            zoneNameTaken: '属性 {{name}} 在你的笔记中用于其他内容。请在设置 → 高级中为 Time zone 指定其他名称，然后重新保存。',
             command: '编辑场景时间',
             loading: '正在读取图书…',
             loadFailed: '场景时间无法读取图书：{{detail}}',

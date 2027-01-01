@@ -147,11 +147,16 @@ describe('authorProgress contract', () => {
             name: 'Launch Week', updateFrequency: 'weekly', aprExportQuality: 'ultra', exportFormat: 'png',
             teaserReveal: { enabled: true }
         } as const;
-        expect(buildReportEmbedPath({ ...base, id: DEFAULT_REPORT_ID }, 'My Novel'))
+        // Two campaigns whose names give one file name: each has its own file, and the first keeps the name it had.
+        const named = ['Launch', 'Launch!', 'Launch 2', '発売', '予約'].map((name, i) => ({ ...base, name, id: `n${i}` }));
+        const files = named.map(report => buildReportEmbedPath(report, 'My Novel', named));
+        expect(new Set(files).size).toBe(named.length);
+        expect(files[0]).toBe(buildReportEmbedPath(named[0], 'My Novel', []));
+        expect(buildReportEmbedPath({ ...base, id: DEFAULT_REPORT_ID }, 'My Novel', []))
             .toBe('Radial Timeline/Social/my-novel/apr-default-auto-weekly-ultra.png');
-        expect(buildReportEmbedPath({ ...base, id: 'c1' }, 'My Novel'))
+        expect(buildReportEmbedPath({ ...base, id: 'c1' }, 'My Novel', []))
             .toBe('Radial Timeline/Social/my-novel/campaigns/apr-launch-week-auto-weekly-ultra-teaser.png');
-        expect(buildReportEmbedPath({ ...base, id: 'c1', updateFrequency: 'manual', teaserReveal: { enabled: false } }, 'My Novel'))
+        expect(buildReportEmbedPath({ ...base, id: 'c1', updateFrequency: 'manual', teaserReveal: { enabled: false } }, 'My Novel', []))
             .toBe('Radial Timeline/Social/my-novel/campaigns/apr-launch-week-manual-ultra.png');
     });
 

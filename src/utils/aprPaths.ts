@@ -59,18 +59,36 @@ export interface AprReportPathFields {
 }
 
 /**
- * The vault path a report publishes to. This is the only place the path is
- * decided: it follows the report's own settings and its book, so it is derived
- * each time and never stored.
+ * The part of a campaign's file name that comes from its name. Two names can
+ * give the same one ("Launch" and "Launch!", or two names in Japanese), and the
+ * later campaign then gets a number, so neither writes over the other's file.
  */
-export function buildReportEmbedPath(report: AprReportPathFields, bookTitle: string): string {
+function campaignSlugOf(report: Pick<AprReportPathFields, 'id' | 'name'>, campaigns: ReadonlyArray<Pick<AprReportPathFields, 'id' | 'name'>>): string {
+    const taken = new Set<string>();
+    for (const campaign of campaigns) {
+        if (campaign.id === DEFAULT_REPORT_ID) continue;
+        const slug = kebabSlug(campaign.name, 'campaign');
+        let own = slug;
+        for (let n = 2; taken.has(own); n += 1) own = `${slug}-${n}`;
+        if (campaign.id === report.id) return own;
+        taken.add(own);
+    }
+    return kebabSlug(report.name, 'campaign');
+}
+
+/**
+ * The vault path a report publishes to. This is the only place the path is
+ * decided: it follows the report's own settings, its book and the campaigns
+ * listed before it, so it is derived each time and never stored.
+ */
+export function buildReportEmbedPath(report: AprReportPathFields, bookTitle: string, campaigns: ReadonlyArray<Pick<AprReportPathFields, 'id' | 'name'>>): string {
     const bookSlug = kebabSlug(bookTitle, 'book');
     const mode = formatAprMode(report.updateFrequency);
     const format = normalizeAprExportFormat(report.exportFormat);
     if (report.id === DEFAULT_REPORT_ID) {
         return `${SOCIAL_ROOT}/${bookSlug}/apr-default-${mode}-${report.aprExportQuality}.${format}`;
     }
-    const campaignSlug = kebabSlug(report.name, 'campaign');
+    const campaignSlug = campaignSlugOf(report, campaigns);
     const teaserSuffix = report.teaserReveal.enabled ? '-teaser' : '';
     return `${SOCIAL_ROOT}/${bookSlug}/campaigns/apr-${campaignSlug}-${mode}-${report.aprExportQuality}${teaserSuffix}.${format}`;
 }

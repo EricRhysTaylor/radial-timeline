@@ -25,7 +25,7 @@ import { activateLoadedBeatTab, ensureBeatWorkspaceState, ensureMaterializedBeat
 import type { HoverMetadataField, SavedBeatSystem } from '../../types/settings';
 import { ERT_CLASSES, ERT_DATA } from '../../ui/classes';
 import { clampActNumber, getConfiguredActCount, parseActLabels, resolveActLabel } from '../../utils/acts';
-import { bookSetup, changeBookSetup } from '../../utils/bookSetup';
+import { bookSetup, changeBookSetup, MAX_ACTS, MIN_ACTS, normalizeActCount } from '../../utils/bookSetup';
 import { getActiveBook } from '../../utils/books';
 import { renderBookSetupRow } from './bookSetupRow';
 import { DEFAULT_CUSTOM_BEAT_SYSTEM_ID, getCustomBeatConfigKey, replaceSavedBeatSystem, resolveSelectedBeatModelFromSettings, } from '../../utils/beatSystemState';
@@ -671,11 +671,13 @@ export function renderBeatPropertiesSection(params: {
             text.setPlaceholder(t('settings.beats.actCount.placeholder'));
             text.setValue(String(getActCount()));
             text.inputEl.type = 'number';
-            text.inputEl.min = '3';
+            text.inputEl.min = String(MIN_ACTS);
+            text.inputEl.max = String(MAX_ACTS);
             text.inputEl.addClass('ert-input--xs');
+            // A number too small or too large becomes the one that was saved.
+            plugin.registerDomEvent(text.inputEl, 'blur', () => { text.setValue(String(getActCount())); });
             text.onChange(async (value) => {
-                const parsed = parseInt(value, 10);
-                const next = Number.isFinite(parsed) ? Math.max(3, parsed) : 3;
+                const next = normalizeActCount(parseInt(value, 10));
                 changeBookSetup(plugin.settings, actsBook?.id, { actCount: next });
                 await plugin.saveSettings();
                 plugin.onSettingChanged(IMPACT_FULL); // Tier 3: act count affects timeline beat grouping
@@ -2542,7 +2544,9 @@ export function renderBeatPropertiesSection(params: {
         // preference ('system' → OS trash, anything else → vault .trash/ folder).
         for (const file of files) {
             try {
-                await app.fileManager.trashFile(file);
+                // Newer versions of Obsidian answer false when the file stayed where it was.
+                const moved: unknown = await (app.fileManager.trashFile(file) as Promise<unknown>);
+                if (moved === false) throw new Error('Obsidian could not move it to the trash.');
                 trashed += 1;
             } catch (error) {
                 failed += 1;
@@ -2757,7 +2761,8 @@ export function renderBeatPropertiesSection(params: {
             renderSavedBeatSystems();
             renderStageSwitcher();
             updateStageVisibility();
-            const parts = [t('ui.beatPropertiesSection.movedToTrash', { notes: tCount('beatNote', result.trashed) })];
+            const parts: string[] = [];
+            if (result.trashed > 0) parts.push(t('ui.beatPropertiesSection.movedToTrash', { notes: tCount('beatNote', result.trashed) }));
             if (result.failed > 0) parts.push(t('ui.beatPropertiesSection.failedCountShort', { count: result.failed }));
             new Notice(parts.join(' '));
         };

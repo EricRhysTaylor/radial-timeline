@@ -7523,9 +7523,10 @@
 .ert-story-navigator__label, .ert-story-navigator__review-text { font-size: var(--font-ui-smaller); }
 .ert-story-navigator__label { flex: 1 1 0; min-width: 0; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ert-story-navigator__slider { flex: 0 0 160px; min-width: 50px; }
-/* Obsidian's track is 6px. Its own offset (--slider-thumb-y) is for its own tab, which is taller on a tablet. */
+/* Our own 6px track: Obsidian 1.16.2 dropped its track height, and the tab is centered on the track. Obsidian's offset (--slider-thumb-y) is for its own tab, which is taller on a tablet. */
 .ert-story-navigator input.ert-story-navigator__slider::-webkit-slider-thumb,
 .ert-story-navigator input.ert-story-navigator__slider:is(:hover, :active)::-webkit-slider-thumb { width: var(--ert-story-tab-width); height: var(--ert-story-tab-height); border-radius: 999px; top: calc((6px - var(--ert-story-tab-height)) / 2); }
+.ert-story-navigator input.ert-story-navigator__slider::-webkit-slider-runnable-track { height: 6px; }
 /* For a finger: the slider reaches 44px tall inside the same bar, and only the track is painted. */
 .is-mobile .ert-story-navigator { --ert-story-tab-width: 36px; --ert-story-tab-height: 24px; }
 .is-mobile .ert-story-navigator input.ert-story-navigator__slider { height: 44px; margin-block: -17px; background: none; touch-action: none; }

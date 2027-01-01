@@ -32,6 +32,7 @@ import { DEFAULT_CHARS_PER_TOKEN, estimateHeuristicInputTokens, nonAsciiTokenCos
 import { logCountingForensics } from '../../ai/diagnostics/countingForensics';
 import { buildInquiryJsonSchema, buildInquiryOmnibusJsonSchema } from '../jsonSchema';
 import { buildInquiryPromptParts, INQUIRY_EVIDENCE_HEADING, INQUIRY_ROLE_TEMPLATE_GUARDRAIL } from '../promptScaffold';
+import { localServerKey } from '../../ai/localLlm/settings';
 import { BUILTIN_MODELS } from '../../ai/registry/builtinModels';
 import { buildInquiryBookAnchorId } from '../services/canonicalInquiryCorpus';
 import { fnv1a32Hex, fnv1a32HexUnpadded } from '../../utils/hash';
@@ -1128,6 +1129,7 @@ export class InquiryRunnerService implements InquiryRunner {
         cacheableUserInput?: string,
         providerReuseKey?: string
     ): Promise<ProviderResult> {
+        executionOptions = this.stopWhenLocalServerChanges(ai, executionOptions);
         const aiClient = getAIClient(this.plugin);
         const executionPrecheck = await this.getExecutionPrecheck({
             aiClient,
@@ -1783,10 +1785,10 @@ export class InquiryRunnerService implements InquiryRunner {
 
         if (options.askBeforeSending) {
             const passes = chunkPlan.prompts.length + 1;
-            const confirmed = await options.executionOptions?.confirmChunkedRun?.({ passCount: passes }) ?? false; // SAFE: no way to ask means no yes, so nothing more is sent
+            const confirmed = await options.executionOptions?.confirmChunkedRun?.({ passCount: passes, isLocal: options.ai.provider === 'ollama' }) ?? false; // SAFE: no way to ask means no yes, so nothing more is sent
             this.throwIfAborted(options.executionOptions?.shouldAbort);
             if (!confirmed) {
-                const declined = t('inquiry.runner.chunkDeclined', { passes });
+                const declined = t(options.ai.provider === 'ollama' ? 'inquiry.runner.localDeclined' : 'inquiry.runner.chunkDeclined', { passes });
                 return {
                     ok: false,
                     failureStage: 'preflight',
@@ -2050,6 +2052,19 @@ export class InquiryRunnerService implements InquiryRunner {
                     executionPassCount: passCount,
                 multiPassTriggerReason: t('inquiry.runner.multiPassTriggerReason')
             })
+        };
+    }
+
+    /** Each pass reads the Local server again. The author agreed to send the book to the one the run began with. */
+    private stopWhenLocalServerChanges(ai: InquiryRunnerInput['ai'], options?: InquiryRunExecutionOptions): InquiryRunExecutionOptions | undefined {
+        if (ai.provider !== 'ollama') return options;
+        const serverAtStart = localServerKey(this.plugin);
+        return {
+            ...options,
+            shouldAbort: () => {
+                if (localServerKey(this.plugin) !== serverAtStart) throw new Error(t('inquiry.runner.localServerChanged'));
+                return options?.shouldAbort?.() ?? false; // SAFE: a run without a stop button is never asked to stop
+            }
         };
     }
 

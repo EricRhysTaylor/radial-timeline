@@ -143,7 +143,7 @@ export interface InquiryRunExecutionOptions {
      * Asked before a cut-off one-pass answer is split into smaller calls
      * (each billed). Without it, or on a no, the run stops instead.
      */
-    confirmChunkedRun?: (request: { passCount: number }) => Promise<boolean>;
+    confirmChunkedRun?: (request: { passCount: number; isLocal: boolean }) => Promise<boolean>;
 }
 
 export interface InquiryRunTrace {

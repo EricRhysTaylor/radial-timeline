@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildDefaultAiSettings } from '../../ai/settings/aiSettings';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { AIRunResult } from '../../ai/types';
@@ -805,7 +806,7 @@ describe('InquiryRunnerService execution policy', () => {
             const { service, runInquiryRequest } = setUp();
             const confirmChunkedRun = vi.fn().mockResolvedValue(true);
             const result = await call(service, { confirmChunkedRun });
-            expect(confirmChunkedRun).toHaveBeenCalledWith({ passCount: 3 });
+            expect(confirmChunkedRun).toHaveBeenCalledWith({ passCount: 3, isLocal: false });
             expect(runInquiryRequest).toHaveBeenCalledTimes(4);
             for (const [, request] of runInquiryRequest.mock.calls.slice(1)) expect(request.singleAttempt).toBe(true);
             expect(result.success).toBe(true);
@@ -1074,6 +1075,28 @@ describe('InquiryRunnerService execution policy', () => {
         );
 
         expect(passCount).toBe(4);
+    });
+
+    it('sends no further pass once the Local server changes', async () => {
+        const settings = { aiSettings: buildDefaultAiSettings() };
+        settings.aiSettings.localLlm.baseUrl = 'http://localhost:1234/v1';
+        const service = new InquiryRunnerService({ settings } as never, {} as never, {} as never) as unknown as Record<string, unknown>;
+        const runInquiryRequest = vi.fn().mockImplementation(async () => {
+            settings.aiSettings.localLlm.baseUrl = 'http://192.168.1.20:1234/v1';
+            return buildRunResult();
+        });
+        Object.assign(service, {
+            buildEvidenceChunkPrompts: () => ({ prompts: ['chunk-1', 'chunk-2', 'chunk-3'] }),
+            getExecutionPrecheck: async () => ({ ok: true, inputTokens: 50_000, safeInputTokens: 20_000, onePassFit: 'exceeds' }),
+            runInquiryRequest
+        });
+        vi.mocked(getAIClient).mockReturnValueOnce({ prepareRunEstimate: async () => ({
+            ok: true, estimate: { tokenEstimateInput: 100, maxOutputTokens: 4000, model: { contextWindow: 32_768 } }
+        }) } as never);
+        await expect((service.callProvider as (...args: unknown[]) => Promise<unknown>)(
+            'system', EVIDENCE_PROMPT, { ...TEST_AI, provider: 'ollama' }, { type: 'object' }, 0.2, 4000
+        )).rejects.toThrow('The Local server changed');
+        expect(runInquiryRequest).toHaveBeenCalledTimes(1);
     });
 
     it('stops multi-pass orchestration after the current chunk when abort is requested', async () => {

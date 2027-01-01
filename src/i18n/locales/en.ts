@@ -1442,6 +1442,10 @@ export const en = {
             multiPassFailureWithReason: 'The run stopped during multi-pass {{stageLabel}}. {{reason}}',
             multiPassFailureGeneric: 'The run failed during multi-pass {{stageLabel}}. RT did not receive valid structured output for a required pass. This is a multi-pass/parsing failure in the current Inquiry path. Open Inquiry Log for details.',
             runAborted: 'Inquiry run aborted.',
+            localServerChanged: 'The Local server changed while Inquiry was running, so Inquiry stopped. Ask again to use the new server.',
+            localRefusedTitle: 'The Local server refused the request',
+            localRefusedBody: 'The request was too long for the server. Inquiry can send the book in {{passes}} smaller calls and combine the answers.',
+            localDeclined: 'The Local server refused the request. Inquiry did not send the {{passes}} smaller calls it would need.',
             tokenEstimateUnavailable: 'Token estimate unavailable — AI client returned no estimate',
             jsonNotFound: 'Unable to locate JSON in AI response.',
             inquiryAiUnavailable: 'Inquiry AI is unavailable.',
@@ -8996,6 +9000,7 @@ export const en = {
             calendarAria: 'Which calendar Date and Time are on',
             changedSinceOpened: 'This scene’s date or clock changed since Scene time opened. Open it again to review the change.',
             saveFailed: 'Scene time could not save: {{detail}}',
+            zoneNameTaken: 'the property {{name}} holds something else in your notes. Map another name to Time zone in Settings → Advanced, then save again.',
         },
         sceneClock: {
             awayWhen: '{{local}} in {{place}} · {{home}} in the Setting time zone',

@@ -41,6 +41,12 @@ export function getCanonicalLocalLlmSettings(plugin: RadialTimelinePlugin): Loca
     return withScopedCapabilities(validated.value.localLlm);
 }
 
+/** Which Local server and model a request goes to. A run stops when this changes before it is done. */
+export function localServerKey(plugin: RadialTimelinePlugin): string {
+    const { backend, baseUrl, defaultModelId } = validateAiSettings(plugin.settings.aiSettings ?? buildDefaultAiSettings()).value.localLlm;
+    return JSON.stringify([backend, baseUrl, defaultModelId]);
+}
+
 export function getLocalLlmSettings(aiSettings: AiSettingsV1): LocalLlmSettings {
     return withScopedCapabilities(validateAiSettings(aiSettings).value.localLlm);
 }

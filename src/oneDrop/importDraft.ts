@@ -13,6 +13,7 @@ import { flattenScenes, type ManuscriptModel } from '../onboarding/adapters/manu
 import type { SceneProposal, StructureOnlyImport } from '../onboarding/OnboardingService';
 import type { Stage } from '../utils/constants';
 import { parseActValue, resolveImportActs } from '../onboarding/extraction';
+import { MAX_ACTS } from '../utils/bookSetup';
 import { DEFAULT_MAIN_PLOT_NAME } from '../utils/mainPlot';
 import { countWords } from '../utils/text';
 import { sameChapterTitle } from '../utils/timelineChapters';
@@ -152,7 +153,7 @@ export function draftBook(model: ManuscriptModel, edits: ImportEdits, propose: P
     const base = propose(mapped, { publishStage: edits.stage, startingActs: edits.startingActs });
     const words = wordsOf(model);
     const included = edits.order.filter(id => !edits.leftOut.includes(id));
-    const naming = scenesNamingActs(mapped, Math.max(MAX_NAMED_ACT, base.actCount, words.length));
+    const naming = scenesNamingActs(mapped, Math.min(MAX_ACTS, Math.max(MAX_NAMED_ACT, base.actCount, words.length)));
     const fileActCount = Math.max(base.actCount, resolveImportActs(naming, base.actCount).highest);
     const actCount = edits.actCount ?? fileActCount; // SAFE: no number picked yet, so the book keeps the one it came with
     const named = resolveImportActs(naming, fileActCount);

@@ -8274,6 +8274,7 @@ export const es: DeepPartial<TranslationKeys> = {
             badge: 'Tiempo de escena',
             time: 'Tiempo',
             changedSinceOpened: 'La fecha o la zona horaria de esta escena cambió desde que abriste Hora de la escena. Vuelve a abrirla para revisar el cambio.',
+            zoneNameTaken: 'La propiedad {{name}} contiene otra cosa en tus notas. Asigna otro nombre a Time zone en Ajustes → Avanzado y guarda de nuevo.',
             command: 'Editar la hora de la escena',
             loading: 'Leyendo el libro…',
             loadFailed: 'No se pudo leer el libro en Hora de la escena: {{detail}}',

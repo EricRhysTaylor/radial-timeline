@@ -8268,6 +8268,7 @@ export const ja: DeepPartial<TranslationKeys> = {
             badge: 'シーン時間',
             time: '時間',
             changedSinceOpened: 'シーン時刻を開いた後に、このシーンの日付またはタイムゾーンが変更されました。開き直して変更を確認してください。',
+            zoneNameTaken: 'プロパティ {{name}} は、ノートで別の内容に使われています。設定 → 詳細で Time zone に別の名前を割り当ててから、もう一度保存してください。',
             command: 'シーン時刻を編集',
             loading: '本を読み込んでいます…',
             loadFailed: 'シーン時刻で本を読み取れませんでした：{{detail}}',

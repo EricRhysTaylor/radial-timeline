@@ -346,7 +346,7 @@ export class OneDropView extends ItemView {
                 .setButtonText(t('ui.onboardingScrivenerReview.importScenes', { scenes: tCount('scene', book.scenes.length) }))
                 .onClick(() => {
                     try {
-                        const plan = planImport({ title: target.title, folder: destination, actCount: book.actCount, subplotColors: history.current.ringColors, proposals: book.proposals }, this.plugin.settings, this.deps.computer);
+                        const plan = planImport({ title: target.title, folder: destination, actCount: book.actCount, subplotColors: bookColors(), proposals: book.proposals }, this.plugin.settings, this.deps.computer);
                         this.showWriting(startWriting(this.plugin, plan, importBook, review.onImported));
                     } catch (error) {
                         console.error('One drop: the notes could not be made:', error);

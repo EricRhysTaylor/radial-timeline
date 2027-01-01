@@ -330,7 +330,6 @@ describe('importing a book', () => {
                 if (what !== 'the saved import is gone') expect(made.state.saved.size, where).toBe(1);
             }
         }
-        if (what === 'Act count goes down') return; // Undo is still right then.
         for (const at of await callsOf(made => undoImport(made.deps, made.book))) {
             const made = await stoppedAfter(2);
             const { result, then } = await changedAt(made, at, () => change(made.state, made.book), () => undoImport(made.deps, made.book));

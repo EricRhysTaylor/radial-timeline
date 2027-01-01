@@ -36,8 +36,9 @@ import {
   type MarkdownIngestResult,
 } from './adapters/mdAdapter';
 import { detectFlow, isProseFileName, type FlowDetection, type ImportFlow } from './importFlow';
-import { ingestSingleFile } from './adapters/singleFileAdapter';
-import { ingestDocxFile, DocxParseError } from './adapters/docxAdapter';
+import { extractPlainText } from './adapters/singleFileAdapter';
+import { extractDocxText, DocxParseError } from './adapters/docxAdapter';
+import { readOneFile, type DoubtfulText } from './adapters/oneFileReader';
 import {
   createObsidianScrivenerSource,
   findScrivenerOutline,
@@ -347,9 +348,10 @@ export class OnboardingService {
   /**
    * Parse the book folder into a Manuscript Model for the given lane — the
    * detected one, or the author's Prepare-screen choice. Scrivener exports have
-   * their own path (ingestScrivener).
+   * their own path (ingestScrivener). One big file also says which of its text
+   * may not belong to the book, for the author to decide.
    */
-  async ingest(folderPath: string, flow: Exclude<ImportFlow, 'scrivener'>): Promise<MarkdownIngestResult> {
+  async ingest(folderPath: string, flow: Exclude<ImportFlow, 'scrivener'>): Promise<MarkdownIngestResult & { doubts?: DoubtfulText[] }> {
     if (flow === 'docx' || flow === 'single') {
       const proseFiles = this.listProseFiles(folderPath);
       const file = proseFiles[0];
@@ -358,7 +360,7 @@ export class OnboardingService {
         // .docx is a ZIP — must be read as binary, never through vault.read.
         try {
           const data = await this.plugin.app.vault.readBinary(file);
-          return { kind: 'ok', model: ingestDocxFile(file.name, data) };
+          return { kind: 'ok', ...readOneFile('docx', file.name, extractDocxText(data)) };
         } catch (error) {
           if (error instanceof DocxParseError) {
             return { kind: 'needs-order', reason: error.message };
@@ -367,7 +369,7 @@ export class OnboardingService {
         }
       }
       const content = await this.plugin.app.vault.read(file);
-      return { kind: 'ok', model: ingestSingleFile(file.name, content) };
+      return { kind: 'ok', ...readOneFile('md', file.name, extractPlainText(file.name, content)) };
     }
 
     const source = createObsidianMarkdownSource(this.plugin.app);

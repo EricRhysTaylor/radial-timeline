@@ -1,0 +1,161 @@
+/*
+ * Manuscript import, the older window, on one file that holds a whole book:
+ * every chapter comes in, and the author decides about the rest before any of
+ * it can go to AI. The window and the reader are the real ones.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { strToU8, zipSync } from 'fflate';
+import { TFile, TFolder, type App } from 'obsidian';
+import { FakeElement } from '../../tests/mocks/fakeDom';
+import type RadialTimelinePlugin from '../main';
+import type { SceneProposal } from '../onboarding/OnboardingService';
+import type { ScenePlan } from '../onboarding/sceneSplitting';
+
+interface Switch { isOn: boolean; isDisabled: boolean; flip: () => void }
+const switches = vi.hoisted((): Switch[] => []);
+vi.mock('../../tests/mocks/obsidian', async original => {
+    const dom = await import('../../tests/mocks/fakeDom');
+    class Button extends dom.FakeButton { setDestructive() { return this; } }
+    class Control {
+        selectEl = new dom.FakeElement();
+        addOptions() { return this; } setValue() { return this; } onChange() { return this; }
+        then(run: (control: Control) => void) { run(this); return this; }
+    }
+    class ToggleComponent {
+        toggleEl = new dom.FakeElement();
+        private made: Switch = { isOn: false, isDisabled: false, flip: () => undefined };
+        constructor() { switches.push(this.made); }
+        setValue(on: boolean) { this.made.isOn = on; return this; }
+        setDisabled(off: boolean) { this.made.isDisabled = off; return this; }
+        onChange(run: () => void) { this.made.flip = run; return this; }
+    }
+    return { ...await original<typeof import('obsidian')>(), DropdownComponent: Control, ButtonComponent: Button, ToggleComponent, setIcon: vi.fn() };
+});
+vi.mock('../utils/domTooltip', () => ({ setAccessibleLabel: (el: unknown) => el, withAccessibleLabel: (el: unknown) => el, setTooltip: vi.fn() }));
+vi.mock('../settings/FolderSuggest', () => ({ ModalFolderSuggest: class {} }));
+vi.mock('./BookDesignerModal', () => ({ BookDesignerModal: class {} }));
+import { OnboardingModal } from './OnboardingModal';
+
+// SAFE: the window's private steps, called in the order its buttons call them.
+interface Window {
+    app: App;
+    contentEl: FakeElement;
+    book: { title: string; sourceFolder: string };
+    aiAvailable: boolean;
+    manuscriptChars: number;
+    proposals: SceneProposal[];
+    service: { proposeSplits: (plans: ScenePlan[]) => Promise<Map<string, 'split'>> };
+    plugin: { aiActivity: object };
+    showPreflight(): Promise<void>;
+    showSplitCheckpoint(): void;
+    runExtraction(): Promise<void>;
+    runSplitProposal(): Promise<void>;
+    showReviewCheckpoint(): void;
+    renderBusy(): void;
+    renderStageHeader(): void;
+    renderStatusRow(): void;
+    refreshSpendLabel(): void;
+    engineStillCurrent(): boolean;
+}
+
+/** The window on a folder with this one file, at **Confirm scenes**. */
+async function confirmScenes(name: string, content: string | Uint8Array<ArrayBuffer>): Promise<Window> {
+    const folder = Object.assign(Object.create(TFolder.prototype) as TFolder, { path: 'Draft', name: 'Draft' });
+    const file = Object.assign(Object.create(TFile.prototype) as TFile, { path: `Draft/${name}`, name, extension: name.slice(name.lastIndexOf('.') + 1), parent: folder });
+    folder.children = [file];
+    const app = {
+        vault: {
+            getAbstractFileByPath: (path: string) => path === 'Draft' ? folder : path === file.path ? file : null, getRoot: () => folder, getFiles: () => [file],
+            read: () => Promise.resolve(content), readBinary: () => Promise.resolve(content),
+        },
+        metadataCache: { getFileCache: () => null },
+    } as unknown as App; // SAFE: reading one file uses only these vault methods
+    const modal = new OnboardingModal(app, { app, settings: {} } as RadialTimelinePlugin) as unknown as Window; // SAFE: as above
+    Object.assign(modal, {
+        contentEl: new FakeElement(), book: { title: 'Draft', sourceFolder: 'Draft' },
+        renderBusy: vi.fn(), renderStageHeader: vi.fn(), renderStatusRow: vi.fn(), refreshSpendLabel: vi.fn(), showReviewCheckpoint: vi.fn(),
+    });
+    await modal.showPreflight();
+    switches.length = 0;
+    modal.showSplitCheckpoint();
+    return modal;
+}
+
+const flip = (index: number): void => { const now = switches.slice(); switches.length = 0; now[index].flip(); };
+const all = (el: FakeElement, name: string): FakeElement[] => el.children.flatMap(child => [...child.classList.contains(name) ? [child] : [], ...all(child, name)]);
+const listed = (modal: Window): string[] => all(modal.contentEl, 'ert-onb-scene__title').map(el => el.text);
+async function imported(modal: Window): Promise<Array<[string, string]>> {
+    await modal.runExtraction();
+    return modal.proposals.map(({ title, body }) => [title, body]);
+}
+
+const CONTACT = 'Ann Author, 12 Rose Lane, Portland, OR 97201 | ann@example.com';
+const BOOK = `# My Novel\n\n${CONTACT}\n\n# My Novel\n\nIt was dark.\n\n# Jo\n\nFirst Jo.\n\n# Ann\n\nAnn slept.\n\n# Jo\n\nSecond Jo.`;
+
+describe('one big file in Manuscript import', () => {
+    beforeEach(() => { switches.length = 0; });
+
+    it('brings in every chapter that shares a heading, from a text file and from Word', async () => {
+        const chapters: Array<[string, string]> = [['Jo', 'First Jo.'], ['Ann', 'Ann slept.'], ['Jo', 'Second Jo.']];
+        const text = chapters.map(([title, body]) => `# ${title}\n\n${body}`).join('\n\n');
+        const word = zipSync({ 'word/document.xml': strToU8(`<w:document><w:body>${chapters.map(([title, body]) =>
+            `<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>${title}</w:t></w:r></w:p><w:p><w:r><w:t>${body}</w:t></w:r></w:p>`).join('')}</w:body></w:document>`) });
+        for (const [name, content] of [['Book.md', text], ['Book.txt', text], ['Book.docx', word]] as const) {
+            const modal = await confirmScenes(name, content);
+            expect(listed(modal)).toEqual(['Jo', 'Ann', 'Jo']);
+            expect(await imported(modal)).toEqual(chapters);
+        }
+    });
+
+    it('keeps an address and a file’s properties out until the author switches them on', async () => {
+        const modal = await confirmScenes('Book.md', `---\n# Jo\nprivate: family notes\n---\n\n${BOOK}`);
+        // The properties, the address, and the first Jo. Only the last is in the book.
+        expect(switches.map(({ isOn }) => isOn)).toEqual([false, false, true]);
+        expect(modal.contentEl.content).toContain('2 pieces left out');
+        const scenes = await imported(modal);
+        expect(scenes.map(([title]) => title)).toEqual(['My Novel', 'Jo', 'Ann', 'Jo']);
+        expect(JSON.stringify(scenes)).not.toMatch(/ann@example|family notes/);
+    });
+
+    it('takes text out and puts it back in its place, with the breaks the author made', async () => {
+        const modal = await confirmScenes('Book.txt', BOOK.replace('First Jo.', 'First Jo.\n\nShe ran.'));
+        all(modal.contentEl, 'ert-onb-scene__head')[1].click();
+        modal.contentEl.querySelector('.ert-onb-break__btn')?.click();
+        const whole = modal.manuscriptChars;
+        flip(1);
+        expect(listed(modal)).toEqual(['My Novel', 'Ann', 'Jo']);
+        expect(modal.manuscriptChars).toBeLessThan(whole);
+        flip(1);
+        expect([listed(modal), modal.manuscriptChars]).toEqual([['My Novel', 'Jo', 'Ann', 'Jo'], whole]);
+        expect((await imported(modal)).map(([, body]) => body)).toEqual(['It was dark.', 'First Jo.', 'She ran.', 'Ann slept.', 'Second Jo.']);
+    });
+
+    it('opens again as the author left it', async () => {
+        const modal = await confirmScenes('Book.txt', BOOK);
+        flip(1);
+        switches.length = 0;
+        const again = new OnboardingModal(modal.app, modal.plugin as unknown as RadialTimelinePlugin) as unknown as Window & { onOpen(): void }; // SAFE: as in confirmScenes
+        Object.assign(again, { contentEl: new FakeElement(), modalEl: new FakeElement(), titleEl: new FakeElement(), renderStageHeader: vi.fn(), showReviewCheckpoint: vi.fn() });
+        again.onOpen();
+        expect(switches.map(({ isOn }) => isOn)).toEqual([false, false]);
+        expect(listed(again)).toEqual(['My Novel', 'Ann', 'Jo']);
+        expect((await imported(again)).map(([, body]) => body)).toEqual(['It was dark.', 'Ann slept.', 'Second Jo.']);
+    });
+
+    it('sends AI only the text that is in the book', async () => {
+        const modal = await confirmScenes('Book.txt', BOOK);
+        const sent: string[] = [];
+        modal.service.proposeSplits = plans => { sent.push(...plans.flatMap(plan => plan.paragraphs)); return Promise.resolve(new Map()); };
+        modal.plugin.aiActivity = { begin: () => ({ id: 1, end: vi.fn(), markStopping: vi.fn() }) };
+        modal.engineStillCurrent = () => true;
+        await modal.runSplitProposal();
+        expect(sent).toEqual(['It was dark.', 'First Jo.', 'Ann slept.', 'Second Jo.']);
+    });
+
+    it('shows no switches for a book with nothing to decide, and never lets the last text go', async () => {
+        expect((await confirmScenes('Book.txt', 'Chapter One\n\nRain.')).contentEl.content).not.toContain('Check this text');
+        expect(switches).toEqual([]);
+        await confirmScenes('Book.txt', `${CONTACT}\n\nChapter One`);
+        expect(switches).toMatchObject([{ isOn: true, isDisabled: true }]);
+    });
+});

@@ -712,7 +712,7 @@ Doctrine fit: no new abstraction layer beyond the adapters, no fallback chains
 - **2026-07-16 (all three import flows live)** — the background agents delivered
   and both adapters are integrated on `main`: **Word `.docx`** (fflate@0.8.2 —
   the repo's first runtime dep, ~8 KB bundled; headings→divisions through the
-  shared `detectDivisions` pipeline; `DocxParseError` surfaces as a blocked
+  shared pipeline, now `readOneFile`; `DocxParseError` surfaces as a blocked
   state) and **Scrivener export** (File▸Export▸Files + optional "Outliner
   Contents as CSV" sidecar; delimiter-sniffing RFC-4180 parser; synopsis/
   metadata carry with canonical-key collisions prefixed `Scrivener `;

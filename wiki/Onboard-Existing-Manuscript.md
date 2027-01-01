@@ -55,6 +55,8 @@ If Obsidian closes partway, open **Import a manuscript** again. **Finish import*
 
 Manuscript import shows your draft in three steps: **Prepare**, **Confirm scenes**, then a review of the notes before they are made. On **Confirm scenes**, keep a chapter together by leaving it without breaks. Add a break where you want another note to begin.
 
+Every chapter comes in, also when several share a name, such as two chapters called *Jo*. If one file holds your whole book, **Confirm scenes** shows **Check this text** above the chapters when there is something to check. It works as on the new screen: turn off what isn't part of your book. Do this before you ask for AI help, because only the text that is turned on is sent.
+
 ### Sources
 
 * **Scrivener export:** export one text or Markdown file per scene using **File → Export → Files**. Preserve the binder hierarchy and enable numbered filenames. Export **Outliner Contents as CSV** with Title, Synopsis, and the metadata columns you want to carry, covering the same manuscript selection. Put the CSV beside the exported files or in their parent folder, then copy the export into your vault. Raw `.scriv` projects and RTF exports are not supported.

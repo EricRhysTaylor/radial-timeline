@@ -4,21 +4,17 @@
  * A `.docx` is a ZIP whose main part is `word/document.xml` (OOXML). This
  * adapter inflates the archive (fflate), walks the `w:p` paragraphs in
  * document order, surfaces Heading1/2/3 + Title paragraph styles as
- * `#`-style heading lines, and then reuses the single-file division pipeline
- * (`detectDivisions`) so a single .docx with heading chapters yields one
- * `ManuscriptScene` per division — exactly mirroring `ingestSingleFile`.
+ * `#`-style heading lines. `readOneFile` then reads that text like any other
+ * file that holds a whole book.
  *
  * Deterministic and Obsidian-free (pure) so it is fully unit-testable.
  *
- * Error contract: `ingestDocxFile` / `extractDocxText` THROW a
- * `DocxParseError` with a clear message when the buffer is not a valid ZIP
+ * Error contract: `extractDocxText` THROWS a `DocxParseError` with a clear message when the buffer is not a valid ZIP
  * or the archive has no `word/document.xml`. Callers surface the message in
  * a Notice / blocked state — no silent empty-model fallback.
  */
 
 import { unzipSync, strFromU8 } from 'fflate';
-import type { ManuscriptModel } from './manuscriptModel';
-import { detectDivisions, divisionsToModel } from './singleFileAdapter';
 
 /** Thrown when the given bytes are not a readable .docx (bad ZIP / missing document.xml). */
 export class DocxParseError extends Error {
@@ -136,15 +132,4 @@ export function documentXmlToText(xml: string): string {
 export function extractDocxText(data: ArrayBuffer | Uint8Array): string {
   const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
   return documentXmlToText(extractDocumentXml(bytes));
-}
-
-// --- Model assembly ---------------------------------------------------------
-
-/**
- * Ingest one `.docx` manuscript into a Manuscript Model (one scene per
- * detected division), mirroring `ingestSingleFile`. Throws `DocxParseError`
- * on a corrupt or non-docx buffer.
- */
-export function ingestDocxFile(fileName: string, data: ArrayBuffer | Uint8Array): ManuscriptModel {
-  return divisionsToModel('docx', fileName, detectDivisions(extractDocxText(data)));
 }

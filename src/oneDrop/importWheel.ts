@@ -42,12 +42,12 @@ export function draftSubplotColors(book: DraftBook, palette: SubplotPalette): (s
     });
 }
 
-/** The new book starts with the active book's act labels and ring colors, and its own acts (utils/bookSetup). */
-export function importWheelSettings(settings: RadialTimelineSettings, title: string, actCount: number): RadialTimelineSettings {
+/** The new book starts with the active book's act labels, and has its own acts and ring colors (utils/bookSetup). */
+export function importWheelSettings(settings: RadialTimelineSettings, title: string, actCount: number, subplotColors: readonly string[] = timelineSetup(settings).subplotColors): RadialTimelineSettings {
     const book: BookProfile = { id: 'import', title, sourceFolder: '' };
     return {
         ...settings, books: [book], activeBookId: book.id, timelineScope: 'book', currentMode: 'narrative',
-        ...timelineSetup(settings), actCount, bookSetups: undefined,
+        ...timelineSetup(settings), actCount, subplotColors: [...subplotColors], bookSetups: undefined,
         sortByWhenDate: false, pulseHeatmap: false, showCharacterLanes: false, showCompletionEstimate: false,
         dominantSubplots: {}, timelapseYearSimulation: undefined,
     };
@@ -62,10 +62,17 @@ export interface ImportWheel {
     sceneAt: (event: UIEvent) => number | null;
 }
 
+/**
+ * The import wheel's own names for the month ring's colors and the status patterns. The first of a name in the window
+ * paints every wheel: a timeline in a hidden tab would leave the month ring blank, and a wheel drawn before a color
+ * changed in Settings would keep the old pattern on the timeline.
+ */
+export const ownPaints = (svgMarkup: string): string => svgMarkup.replace(/(id="|url\(#)(linearColors\d+|plaid\w+)/g, '$1import-$2');
+
 /** Draw the wheel in `host`, replacing what it held. With no book it is the starter timeline. */
-export function drawImportWheel(plugin: RadialTimelinePlugin, host: HTMLElement, book: DraftBook | null, options: { title: string; stage: string; openScene: number | null; label: string }): ImportWheel {
+export function drawImportWheel(plugin: RadialTimelinePlugin, host: HTMLElement, book: DraftBook | null, options: { title: string; stage: string; openScene: number | null; label: string; ringColors?: readonly string[] }): ImportWheel {
     const doc = host.ownerDocument;
-    const settings = importWheelSettings(plugin.settings, options.title, book ? book.actCount : 3);
+    const settings = importWheelSettings(plugin.settings, options.title, book ? book.actCount : 3, options.ringColors);
     const facade: PluginRendererFacade = {
         settings: settings as unknown as PluginRendererFacade['settings'], // SAFE: the renderer reads the plugin's settings through this narrower type, as RendererService passes them
         searchState: { ...plugin.searchState, active: false },
@@ -78,9 +85,7 @@ export function drawImportWheel(plugin: RadialTimelinePlugin, host: HTMLElement,
     host.empty();
     const frame = host.createDiv({ cls: 'radial-timeline-container' });
     frame.setCssProps({ '--rt-max-publish-stage-color': maxStageColor });
-    // The month ring's colors too: a timeline in a hidden tab has the same names first, and hidden colors don't paint.
-    const own = ownWheelIds(svgString).replace(/(id="|url\(#)(linearColors\d+)/g, '$1import-$2');
-    const svg = renderSvgFromString(own, frame);
+    const svg = renderSvgFromString(ownPaints(ownWheelIds(svgString)), frame);
     if (!svg) throw new Error('The import timeline is not well-formed, so nothing could be drawn.');
     svg.setAttribute('data-mode', 'narrative');
     svg.setAttribute('role', 'img');

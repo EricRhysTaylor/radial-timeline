@@ -15,11 +15,12 @@ Click **Import a manuscript**. You'll find it on the Welcome screen, in the midd
    * Choose how many **Acts** it has. **Even length** gives each act about the same number of words, **Even count** the same number of scenes, and **Long middle** makes the first and last act shorter.
    * Open an act to see its scenes. Open a scene to change its title, synopsis, subplots or place in the book, or to start an act or a chapter there.
    * Add subplots.
+   * Pick a set of colors for the subplot rings from the strips under the timeline. They are the [color themes](Settings-Core#color-themes), and any you saved yourself. The timeline shows them at once.
 4. **Click Import.** Radial Timeline makes a new folder named after your book, such as "Pride and Prejudice Draft RT", with one note for each scene, and opens the book on the timeline. Your manuscript stays as it is.
 
 <p align="center"><img src="images/release-9-7-import-review.webp" alt="Pride and Prejudice in Review your import: 61 scenes on the timeline, with the book title, acts, subplots and word counts beside it" width="780"></p>
 
-The new book keeps the number of acts you chose. Your other books keep theirs.
+The new book keeps the number of acts and the ring colors you chose. Your other books keep theirs.
 
 ### What you can drop
 

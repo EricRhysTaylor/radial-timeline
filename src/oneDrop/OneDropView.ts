@@ -16,6 +16,7 @@ import { basename } from '../onboarding/paths';
 import { t, tCount } from '../i18n';
 import type { BookProfile } from '../types/settings';
 import { getConfiguredActCount, parseActLabels, resolveActLabel } from '../utils/acts';
+import { paintPalette } from '../renderer/utils/subplotColors';
 import { timelineSetup } from '../utils/bookSetup';
 import { setAccessibleLabel } from '../utils/domTooltip';
 import { draftBook, EditHistory, startingEdits, startingMapping, type DraftBook } from './importDraft';
@@ -24,7 +25,7 @@ import { countWritten, finishImport, importBook, obsidianImportDeps, planImport,
 import { draftSubplotColors, drawImportWheel, importWheelSettings, type ImportWheel } from './importWheel';
 import { renderDropPanel, renderDropWheel } from './dropScreen';
 import { readManuscript, titleFromSource, vaultChoice, type ManuscriptChoice, type ManuscriptFiles, type ManuscriptReading } from './readManuscript';
-import { isLeftOut, refreshSceneTitles, renderReviewPanel, wordsText, type ReviewFolds, type ReviewHost } from './reviewScreen';
+import { isLeftOut, refreshSceneTitles, renderReviewPanel, renderRingColors, wordsText, type ReviewFolds, type ReviewHost } from './reviewScreen';
 
 export const ONE_DROP_VIEW_TYPE = 'radial-timeline-one-drop';
 
@@ -209,7 +210,7 @@ export class OneDropView extends ItemView {
     }
 
     /** The bar, the wheel, the side panel and the foot that every screen has. */
-    private frame(title: string, tag: string): { head: HTMLElement; wheel: HTMLElement; stage: HTMLElement; panel: HTMLElement; foot: HTMLElement } {
+    private frame(title: string, tag: string): { head: HTMLElement; body: HTMLElement; wheel: HTMLElement; stage: HTMLElement; panel: HTMLElement; foot: HTMLElement } {
         this.leaveScreen();
         const bar = this.contentEl.createDiv({ cls: 'ert-one-drop__bar' });
         bar.createDiv({ cls: 'ert-one-drop__title', text: title });
@@ -220,7 +221,7 @@ export class OneDropView extends ItemView {
         const stage = body.createDiv({ cls: 'ert-one-drop__stage' });
         const wheel = stage.createDiv({ cls: 'ert-one-drop__wheel' });
         const panel = body.createDiv({ cls: 'ert-one-drop__panel' });
-        return { head, wheel, stage, panel, foot: this.contentEl.createDiv({ cls: 'ert-one-drop__foot' }) };
+        return { head, body, wheel, stage, panel, foot: this.contentEl.createDiv({ cls: 'ert-one-drop__foot' }) };
     }
 
     private iconButton(parent: HTMLElement, icon: string, label: string, onClick: () => void): HTMLButtonElement {
@@ -281,9 +282,10 @@ export class OneDropView extends ItemView {
 
     private showReview(review: Review): void {
         const { source, reading, history, folds } = review;
-        const { head, wheel: wheelHost, stage, panel, foot } = this.frame(t('ui.onboardingScrivenerReview.reviewTitle'),
+        const { head, body, wheel: wheelHost, stage, panel, foot } = this.frame(t('ui.onboardingScrivenerReview.reviewTitle'),
             reading.fromScrivener ? t('ui.onboardingScrivenerReview.badge') : t('ui.onboardingModal.importBadge'));
         const makeBook = (): DraftBook => draftBook(reading.model, history.current, (model, options) => this.service.buildStructureOnlyProposals(model, options));
+        const bookColors = (): readonly string[] => history.current.ringColors ?? timelineSetup(this.plugin.settings).subplotColors;
         const actLabel = (act: number): string => resolveActLabel(act - 1, parseActLabels(importWheelSettings(this.plugin.settings, '', book.actCount), undefined));
         let book = makeBook();
         let wheel: ImportWheel;
@@ -291,7 +293,9 @@ export class OneDropView extends ItemView {
 
         const undo = this.iconButton(head, 'undo-2', t('ui.oneDrop.undo'), () => { history.undo(); redraw(); });
         const redo = this.iconButton(head, 'redo-2', t('ui.oneDrop.redo'), () => { history.redo(); redraw(); });
-        const play = new ButtonComponent(stage).setClass('ert-one-drop__play');
+        const under = stage.createDiv({ cls: 'ert-one-drop__under' });
+        const play = new ButtonComponent(under);
+        const ringColors = under.createDiv({ cls: 'ert-one-drop__ring-colors' });
 
         const showHub = (): void => {
             const { center } = wheel;
@@ -311,8 +315,10 @@ export class OneDropView extends ItemView {
         };
         const drawWheel = (): void => {
             const { title, stage: publishStage } = history.current;
+            const colors = bookColors();
+            paintPalette(body, colors);
             wheel = drawImportWheel(this.plugin, wheelHost, book, {
-                title, stage: publishStage, openScene: review.openScene,
+                title, stage: publishStage, openScene: review.openScene, ringColors: colors,
                 label: t('ui.oneDrop.wheelLabel', { title, scenes: tCount('scene', book.scenes.length) }),
             });
             wheel.light(lit);
@@ -340,7 +346,7 @@ export class OneDropView extends ItemView {
                 .setButtonText(t('ui.onboardingScrivenerReview.importScenes', { scenes: tCount('scene', book.scenes.length) }))
                 .onClick(() => {
                     try {
-                        const plan = planImport({ title: target.title, folder: destination, actCount: book.actCount, proposals: book.proposals }, this.plugin.settings, this.deps.computer);
+                        const plan = planImport({ title: target.title, folder: destination, actCount: book.actCount, subplotColors: history.current.ringColors, proposals: book.proposals }, this.plugin.settings, this.deps.computer);
                         this.showWriting(startWriting(this.plugin, plan, importBook, review.onImported));
                     } catch (error) {
                         console.error('One drop: the notes could not be made:', error);
@@ -352,13 +358,14 @@ export class OneDropView extends ItemView {
             this.screen.removeChild(this.panelEvents);
             this.panelEvents = this.screen.addChild(new Component());
             renderReviewPanel(host, panel);
+            renderRingColors(host, ringColors, this.plugin.settings);
         };
         const drawHistory = (): void => { undo.disabled = !history.canUndo; redo.disabled = !history.canRedo; };
         const redraw = (): void => {
             if (this.wheelTimer !== null) { window.clearTimeout(this.wheelTimer); this.wheelTimer = null; }
             this.stopPlaying();
             book = makeBook();
-            host.colorOf = draftSubplotColors(book, timelineSetup(this.plugin.settings).subplotColors);
+            host.colorOf = draftSubplotColors(book, bookColors());
             drawWheel();
             drawPanel();
             drawFoot();
@@ -380,7 +387,7 @@ export class OneDropView extends ItemView {
             reading, folds, actLabel, light, open, redraw,
             get openScene() { return review.openScene; },
             set openScene(sceneId) { review.openScene = sceneId; },
-            colorOf: draftSubplotColors(book, timelineSetup(this.plugin.settings).subplotColors),
+            colorOf: draftSubplotColors(book, bookColors()),
             endTyping: () => history.endTyping(),
             commit: (next, typingIn) => {
                 history.commit(next, typingIn);

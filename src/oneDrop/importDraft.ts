@@ -47,6 +47,10 @@ export interface ImportEdits {
     scenes: Record<number, SceneEdit>;
     /** Subplots the author added, kept while no scene is on them. */
     addedSubplots: string[];
+    /** The book's 16 subplot ring colors, once the author picks them. Until then they are the open book's. */
+    ringColors?: readonly string[];
+    /** The author's own color set those came from, when they picked one. Another set can have the same colors. */
+    ringColorSet?: string;
 }
 
 export interface DraftScene {

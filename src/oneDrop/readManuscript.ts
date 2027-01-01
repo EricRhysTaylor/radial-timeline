@@ -251,20 +251,11 @@ async function readNestedNotes(notes: MarkdownNote[], source: ManuscriptFiles): 
 function splitOffNotes(source: ManuscriptFiles, hasOutline: boolean): { scenes: ManuscriptFile[]; notes: string[] } {
     const isNotes = (file: ManuscriptFile): boolean => isScrivenerAuxiliaryFile(fileName(file.path));
     const files = source.files.filter(file => !inSnapshots(file.path) && (isProseFileName(fileName(file.path)) || isNotes(file)));
-    // A numbered chapter named “Field Notes” is prose unless it has a matching export document.
-    const main = files.filter(file => !isNotes(file));
-    const stems = new Set(main.map(file => file.path.toLowerCase().replace(/\.[^./]+$/, '')));
-    const sidecar = (file: ManuscriptFile): boolean => {
-        if (!isNotes(file)) return false;
-        if (hasOutline || !/^\d+.* notes\.md$/i.test(fileName(file.path))) return true;
-        if (main.length === 1 && !(/^\d+.*\.md$/i.test(fileName(main[0].path)) && /^\d+ notes\.md$/i.test(fileName(file.path)))) return true;
-        return stems.has(file.path.toLowerCase().replace(/ notes\.md$/, ''));
-    };
-    const scenes = files.filter(file => !sidecar(file));
-    const isMarkdown = !hasOutline && scenes.length !== 1 && files.every(file => fileExtension(file.path) === 'md');
+    const scenes = files.filter(file => !isNotes(file));
+    const isMarkdown = !hasOutline && scenes.length !== 1 && !files.some(file => fileExtension(file.path) === 'txt');
     // A document the author chose by itself is the manuscript, whatever its name.
     const isDocument = files.length === 1 && source.name === fileName(files[0].path);
-    return isMarkdown || isDocument ? { scenes: files, notes: [] } : { scenes, notes: files.filter(sidecar).map(file => fileName(file.path)) };
+    return isMarkdown || isDocument ? { scenes: files, notes: [] } : { scenes, notes: files.filter(isNotes).map(file => fileName(file.path)) };
 }
 
 /** One file that holds the whole book, with a new scene at each line such as ***. */
@@ -406,9 +397,7 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
     const result = await ingestScrivenerFolder({
         listSceneFiles: () => Promise.resolve(read),
         readSidecar: () => Promise.resolve(outline),
-    }, source.vaultFolder || source.name, {
-        ...options, includedNotes: new Set(notes.filter(file => isScrivenerAuxiliaryFile(fileName(file.path))).map(file => file.path))
-    });
+    }, source.vaultFolder || source.name, options);
     if (result.kind === 'empty') return stopped(t('ui.oneDrop.nothingToRead'), true);
     if (result.kind === 'problems') return result;
     if (!outline) result.model = carryTimes(result.model);

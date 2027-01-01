@@ -491,7 +491,7 @@ function listNames(names: string[]): string {
 export async function ingestScrivenerFolder(
   source: ScrivenerSource,
   folderPath: string,
-  options: { importAnyway?: boolean; includedNotes?: ReadonlySet<string> } = {}
+  options: { importAnyway?: boolean } = {}
 ): Promise<ScrivenerIngestResult> {
   const listed = await source.listSceneFiles(folderPath);
   // Real exports are messy: per-doc MetaData/Notes sidecars, snapshot folders,
@@ -499,7 +499,7 @@ export async function ingestScrivenerFolder(
   // prose survives; everything else is export furniture, not manuscript.
   const files = listed.filter(
     (file) =>
-      (!isScrivenerAuxiliaryFile(file.fileName) || options.includedNotes?.has(file.path)) &&
+      !isScrivenerAuxiliaryFile(file.fileName) &&
       !/ Snapshots\//i.test(file.path) &&
       stripLeadingYaml(file.content).trim().length > 0
   );

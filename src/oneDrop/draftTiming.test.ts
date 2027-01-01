@@ -134,6 +134,8 @@ describe('One Drop story time', () => {
         for (const files of [
             { 'Book/1 One.txt': 'First.', 'Book/2 Two.txt': 'Last.', 'Book/1 One Notes.md': 'Working draft.' },
             { 'Book/My Novel.md': 'First.', 'Book/1 Character Notes.md': 'Working draft.' },
+            { 'Book/1 One.txt': 'First.', 'Book/2 Two.txt': 'Last.', 'Book/3 Art Notes.md': 'Working draft.' },
+            { 'Book/1 My Novel.md': '# One\n\nFirst.\n\n# Two\n\nLast.', 'Book/2 Notes.md': 'Working draft.' },
             { 'Book/My Novel.docx': zipSync({ 'word/document.xml': strToU8('<w:document><w:body><w:p><w:r><w:t>First.</w:t></w:r></w:p></w:body></w:document>') }), 'Book/1 Character Notes.md': 'Working draft.' }
         ] as Record<string, string | Uint8Array>[]) {
             const result = await readManuscript(drop(files));
@@ -155,11 +157,12 @@ describe('One Drop story time', () => {
         }
     });
 
-    it('retains a numbered Notes chapter in a mixed folder and reports an unreadable file', async () => {
+    it('names an excluded notes file in a mixed export and reports an unreadable file', async () => {
         const files = { 'Book/1 First.txt': 'Hello.', 'Book/2 Field Notes.md': 'My notes.', 'Book/3 Last.txt': 'Goodbye.' };
         const result = await readManuscript(drop(files));
         if (result.kind !== 'read') throw new Error(result.kind);
-        expect(result.model.chapters[0].scenes[1].rawText).toBe('My notes.');
+        expect(result.warnings.join()).toContain('2 Field Notes.md');
+        expect(result.model.chapters.flatMap(c => c.scenes.map(s => s.rawText))).toEqual(['Hello.', 'Goodbye.']);
         expect(await readManuscript(drop({ ...files, 'Book/4 Broken.txt': 'a\0b' }))).toMatchObject({ kind: 'stopped', omit: 'Book/4 Broken.txt' });
     });
 });

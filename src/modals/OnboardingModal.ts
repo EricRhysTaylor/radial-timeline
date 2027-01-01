@@ -183,6 +183,8 @@ interface OnboardingSession {
   splitOutcomes: Map<string, 'split' | 'failed' | 'fallback'> | null;
   survey: SurveyResult | null;
   proposals: SceneProposal[];
+  /** Every scene AI has read for this import. One object from the first window to the last, so it also tells two imports of a file apart. */
+  scenesRead: Map<string, SceneProposal>;
   cast: ImportCast;
   entityProposals: EntityProposal[];
   /**
@@ -225,6 +227,7 @@ export class OnboardingModal extends Modal {
   private fileText: FileText | null = null;
   private survey: SurveyResult | null = null;
   private proposals: SceneProposal[] = [];
+  private scenesRead = new Map<string, SceneProposal>();
   private cast = new ImportCast([]);
   private entityProposals: EntityProposal[] = [];
   /** Per-file split proposals, keyed by sourceRef; edited at Checkpoint 1. Text that is left out keeps its plan. */
@@ -297,10 +300,11 @@ export class OnboardingModal extends Modal {
 
   /** Snapshot the run into the module-scoped session so dismissal loses nothing. */
   private persistSession(stage: OnboardingSession['stage']): void {
-    // A window closed earlier still saves the scenes it read, unless text was
-    // switched on or off in this file since: its save would undo that choice.
-    const saved = activeSession?.fileText;
-    if (this.windowNumber < windowsOpened && saved && saved !== this.fileText && saved.model === this.fileText?.model) return;
+    // A window closed earlier can still be stopping. Its save must not undo a
+    // later choice: text switched on or off, or the same file imported afresh.
+    // The scenes AI read for it are in scenesRead either way.
+    if (this.windowNumber < windowsOpened && activeSession && activeSession.folder === this.book?.sourceFolder
+      && (activeSession.scenesRead !== this.scenesRead || activeSession.fileText !== this.fileText)) return;
     activeSession = {
       sourceBook: this.book,
       folder: this.book?.sourceFolder ?? '', // SAFE: no book selected yet; the empty path is the "nothing chosen" state the form renders
@@ -326,6 +330,7 @@ export class OnboardingModal extends Modal {
       splitOutcomes: this.splitOutcomes,
       survey: this.survey,
       proposals: this.proposals,
+      scenesRead: this.scenesRead,
       cast: this.cast,
       entityProposals: this.entityProposals,
     };
@@ -353,6 +358,7 @@ export class OnboardingModal extends Modal {
     this.splitOutcomes = session.splitOutcomes;
     this.survey = session.survey;
     this.proposals = session.proposals;
+    this.scenesRead = session.scenesRead;
     this.cast = session.cast;
     this.entityProposals = session.entityProposals;
   }
@@ -467,6 +473,7 @@ export class OnboardingModal extends Modal {
     this.extractModel = null;
     this.survey = null;
     this.proposals = [];
+    this.scenesRead = new Map();
     this.cast = new ImportCast([]);
     this.entityProposals = [];
     this.useAi = false;
@@ -968,6 +975,7 @@ export class OnboardingModal extends Modal {
       .setValue(this.publishStage)
       .onChange((value) => {
         this.publishStage = value as Stage; // SAFE: dropdown options are exactly STAGE_ORDER
+        this.persistSession('confirm');
       });
     stageRow.createSpan({
       cls: 'ert-section-desc',
@@ -985,7 +993,7 @@ export class OnboardingModal extends Modal {
       activeSession = null; // explicit cancel discards the run
       this.close();
     });
-    const doneCount = this.proposals.filter((proposal) => proposal.frontmatter).length;
+    const doneCount = this.proposalsReadFor(applySplitsToModel(this.model, this.splitPlans)).size;
     new ButtonComponent(actions)
       .setCta()
       .setButtonText(doneCount > 0
@@ -1261,6 +1269,7 @@ export class OnboardingModal extends Modal {
           barFill.setCssStyles({ width: `${total > 0 ? Math.round((current / total) * 100) : 0}%` }); // SAFE: progress width
         },
       });
+      for (const row of this.proposals) if (row.frontmatter) this.scenesRead.set(`${row.sourceRef}\n${row.body}`, row);
     }, () => batchStop.stopped);
 
     if (this.abortController.signal.aborted) {
@@ -1835,14 +1844,15 @@ export class OnboardingModal extends Modal {
   /** Scenes AI has read already, where the text is still the same. A break that moved makes a different scene. */
   private proposalsReadFor(model: ManuscriptModel): Map<string, SceneProposal> {
     const text = new Map(flattenScenes(model).map(scene => [scene.sourceRef, scene.rawText] as const));
-    return new Map(this.proposals.filter(row => row.frontmatter && text.get(row.sourceRef) === row.body).map(row => [row.sourceRef, row] as const));
+    return new Map([...this.scenesRead.values(), ...this.proposals].filter(row => row.frontmatter && text.get(row.sourceRef) === row.body).map(row => [row.sourceRef, row] as const));
   }
 
   private remainingReadCalls(stages: ReturnType<typeof forecastOnboardingTokens>['stages']): OnboardingStageTokens[] {
     const calls = this.survey ? [] : [stages.survey];
-    if (!this.model || !this.proposals.some(row => row.frontmatter)) return [...calls, stages.extraction];
+    if (!this.model) return [...calls, stages.extraction];
     const model = applySplitsToModel(this.model, this.splitPlans);
     const reuse = this.proposalsReadFor(model);
+    if (!reuse.size) return [...calls, stages.extraction];
     const pending = flattenScenes(model).filter(scene => !reuse.has(scene.sourceRef));
     if (pending.length) {
       const chars = pending.reduce((sum, scene) => sum + scene.rawText.length, 0);

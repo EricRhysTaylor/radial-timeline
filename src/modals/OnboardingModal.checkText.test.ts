@@ -14,12 +14,14 @@ import type { ScenePlan } from '../onboarding/sceneSplitting';
 
 interface Switch { isOn: boolean; isDisabled: boolean; flip: () => void }
 const switches = vi.hoisted((): Switch[] => []);
+const menus = vi.hoisted((): Array<(value: string) => void> => []);
 vi.mock('../../tests/mocks/obsidian', async original => {
     const dom = await import('../../tests/mocks/fakeDom');
     class Button extends dom.FakeButton { setDestructive() { return this; } }
     class Control {
         selectEl = new dom.FakeElement();
-        addOptions() { return this; } setValue() { return this; } onChange() { return this; }
+        addOptions() { return this; } setValue() { return this; }
+        onChange(run: (value: string) => void) { menus.push(run); return this; }
         then(run: (control: Control) => void) { run(this); return this; }
     }
     class ToggleComponent {
@@ -59,6 +61,7 @@ interface Window {
     runExtraction(): Promise<void>;
     runSplitProposal(): Promise<void>;
     showReviewCheckpoint(): void;
+    model: ManuscriptModel;
     onOpen(): void;
     onClose(): void;
     renderBusy(): void;
@@ -178,20 +181,61 @@ describe('one big file in Manuscript import', () => {
         expect((await imported(third)).map(([, body]) => body)).toEqual(['It was dark.', 'Ann slept.', 'Second Jo.']);
     });
 
-    it('keeps the scenes AI has read when the window is opened and closed again before it has stopped', async () => {
+    /** AI has read one scene of this book and is on the next when the window closes. Returns what lets it stop. */
+    async function closedWhileReading(): Promise<{ modal: Window; stop: () => Promise<void> }> {
         const modal = await confirmScenes('Book.txt', BOOK);
         ai(modal);
-        const read = { sourceRef: 'x', title: 'Read', frontmatter: {}, body: 'It was dark.', flags: [], characters: [], places: [] };
-        let stop = (): void => undefined;
+        const scene = flattenScenes(modal.model).find(({ rawText }) => rawText === 'Ann slept.');
+        const read = { sourceRef: scene?.sourceRef ?? '', title: 'Read', frontmatter: {}, body: 'Ann slept.', flags: [], characters: [], places: [] };
+        let answer = (): void => undefined;
         modal.survey = { subplots: [] };
-        modal.publishStage = 'Press';
-        modal.service.extractScenes = () => new Promise(resolve => { stop = () => resolve([read]); });
+        menus.at(-1)?.('Press'); // the Publish stage menu is the last one drawn
+        modal.service.extractScenes = () => new Promise(resolve => { answer = () => resolve([read]); });
         const reading = modal.runExtraction();
         modal.onClose();
+        return { modal, stop: () => { answer(); return reading; } };
+    }
+
+    /** The scenes the next AI run would not read again. */
+    async function reused(modal: Window): Promise<string[]> {
+        let bodies: string[] = [];
+        modal.service.survey = () => Promise.resolve({ subplots: [] });
+        modal.service.extractScenes = (_model, _survey, { reuse }) => { bodies = [...reuse.values()].map(({ body }) => body); return Promise.resolve([]); };
+        await modal.runExtraction();
+        return bodies;
+    }
+
+    it('keeps the scenes AI has read when the window is opened and closed again before it has stopped', async () => {
+        const { modal, stop } = await closedWhileReading();
         reopen(modal).onClose();
-        stop();
-        await reading;
-        expect(reopen(modal)).toMatchObject({ proposals: [read], survey: { subplots: [] }, publishStage: 'Press' });
+        await stop();
+        const last = reopen(modal);
+        expect(last).toMatchObject({ survey: { subplots: [] }, publishStage: 'Press' });
+        expect(await reused(last)).toEqual(['Ann slept.']);
+    });
+
+    it('keeps them too when text was switched in the window opened in between', async () => {
+        const { modal, stop } = await closedWhileReading();
+        const second = reopen(modal);
+        flip(0);
+        flip(0);
+        await stop();
+        second.onClose();
+        const last = reopen(modal);
+        expect(last.publishStage).toBe('Press');
+        expect(listed(last)).toEqual(['My Novel', 'Jo', 'Ann', 'Jo']);
+        expect(await reused(last)).toEqual(['Ann slept.']);
+    });
+
+    it('does not bring back an import that was replaced by a new one of the same file', async () => {
+        const { modal, stop } = await closedWhileReading();
+        const again = await confirmScenes('Book.txt', BOOK);
+        flip(1);
+        await stop();
+        again.onClose();
+        const last = reopen(modal);
+        expect(listed(last)).toEqual(['My Novel', 'Ann', 'Jo']);
+        expect(await reused(last)).toEqual([]);
     });
 
     it('surveys the book again after a switch, so nothing learned from left-out text goes to AI', async () => {

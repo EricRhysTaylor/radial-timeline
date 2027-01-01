@@ -22,7 +22,7 @@ import { thisComputerZoneName } from '../utils/timeZones';
  */
 export async function addBookToManager(
     plugin: RadialTimelinePlugin,
-    fields: Pick<BookProfile, 'title' | 'sourceFolder'> & Partial<Pick<BookProfile, 'id' | 'homeTimeZone' | 'strictImportDates'>>,
+    fields: Pick<BookProfile, 'title' | 'sourceFolder'> & Partial<Pick<BookProfile, 'id' | 'homeTimeZone' | 'unresolvedImportDates'>>,
     actCount?: number,
     subplotColors?: readonly string[]
 ): Promise<BookProfile> {

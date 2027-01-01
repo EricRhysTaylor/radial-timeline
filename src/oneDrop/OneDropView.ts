@@ -45,6 +45,7 @@ interface Review {
     time: TimeReview;
     checkpoint?: string;
     confirmed?: boolean;
+    resumePending?: boolean;
     folds: ReviewFolds;
     openScene: number | null;
 }
@@ -281,8 +282,12 @@ export class OneDropView extends ItemView {
             const next = this.contentEl.querySelector<HTMLElement>('.ert-one-drop__panel');
             if (omitted && next && source.files.length > 1) {
                 timeButton(next, t('ui.dropTime.omit', { name: omitted }), () => {
-                    const files = source.files.filter(item => item.path !== omitted);
-                    void this.read({ ...choice, load: async () => ({ ...source, files, omitted: [...(source.omitted ?? []), omitted] }) }, { onImported });
+                    const load = async (): Promise<ManuscriptFiles> => {
+                        const fresh = choice.canReload ? await choice.load() : source;
+                        const files = fresh.files.filter(item => item.path !== omitted);
+                        return { ...fresh, files, omitted: [...(fresh.omitted ?? []), omitted] };
+                    };
+                    void this.read({ ...choice, load }, { onImported });
                 });
             }
             return;
@@ -323,9 +328,8 @@ export class OneDropView extends ItemView {
         let book = makeBook();
         const destination = () => this.service.destinationFor({ id: 'import', title: history.current.title.trim(), sourceFolder: source.vaultFolder });
         let times = draftTimings(this.plugin, book, destination());
-        let resume: typeof history.current | null = null;
-        if (review.checkpoint && !history.canUndo && !history.canRedo) {
-            try { resume = resumeTiming(this.app, review.checkpoint, history.current, times); }
+        if (review.checkpoint && review.resumePending === undefined) {
+            try { review.resumePending = !!resumeTiming(this.app, review.checkpoint, history.current, times); }
             catch { review.checkpoint = undefined; }
         }
         const heading = this.contentEl.querySelector<HTMLElement>('.ert-one-drop__title');
@@ -416,7 +420,7 @@ export class OneDropView extends ItemView {
             new ButtonComponent(foot).setButtonText(t('common.cancel')).onClick(() => this.leaf.detach());
             const matches = draftMatches(reading.model, history.current, book);
             if (!matches) foot.createDiv({ cls: 'ert-onb-warn', text: t('ui.dropTime.mismatch') });
-            new ButtonComponent(foot).setCta().setDisabled(!matches || !target.title || taken || !!overlap || !!resume || (!!reading.needsConfirmation && !review.confirmed))
+            new ButtonComponent(foot).setCta().setDisabled(!matches || !target.title || taken || !!overlap || !!review.resumePending || (!!reading.needsConfirmation && !review.confirmed))
                 .setButtonText(t('ui.onboardingScrivenerReview.importScenes', { scenes: tCount('scene', book.scenes.length) }))
                 .onClick(() => {
                     try {
@@ -470,18 +474,22 @@ export class OneDropView extends ItemView {
                 label.createSpan({ text: t('ui.dropTime.exclude') });
                 host.scope.registerDomEvent(ack, 'change', () => { review.confirmed = ack.checked; drawFoot(); });
             }
-            if (resume) {
+            if (review.resumePending) {
                 line.createSpan({ text: t('ui.dropTime.saved') });
                 timeButton(line, t('ui.dropTime.resume'), () => {
                     if (review.checkpoint) {
                         const restored = resumeTiming(this.app, review.checkpoint, history.current, times);
-                        if (restored) history.commit(restored);
+                        if (!restored) {
+                            new Notice(t('ui.dropTime.stale'));
+                            return;
+                        }
+                        history.commit(restored);
                     }
-                    resume = null;
+                    review.resumePending = false;
                     redraw();
                 });
                 timeButton(line, t('ui.dropTime.discard'), () => {
-                    resume = null;
+                    review.resumePending = false;
                     saveTiming(this.app, review.checkpoint);
                     redraw();
                 });
@@ -508,7 +516,7 @@ export class OneDropView extends ItemView {
             this.stopPlaying();
             book = makeBook();
             times = draftTimings(this.plugin, book, destination());
-            if (savedEdits !== history.current && !resume) {
+            if (savedEdits !== history.current && !review.resumePending) {
                 local = saveTiming(this.app, review.checkpoint, history.current);
                 savedEdits = history.current;
             }

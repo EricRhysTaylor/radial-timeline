@@ -39,7 +39,7 @@ export function sceneTimeNotice(scene: TimelineItem, context: TimelineItem[]): S
     }
     if (!shouldDisplayMissingWhenWarning(scene)) return null;
     const rawWhen = typeof scene.rawFrontmatter?.When === 'string' ? scene.rawFrontmatter.When.trim() : '';
-    if (rawWhen && !parseWhenField(rawWhen)) {
+    if (rawWhen && (!scene.when || !parseWhenField(rawWhen))) {
         return { kind: 'invalid', label: t('ui.sceneDetails.badWhen'), detail: t('ui.sceneDetails.quoted', { text: rawWhen }),
             message: t('sceneTime.label.invalidWhen'), fix: true };
     }

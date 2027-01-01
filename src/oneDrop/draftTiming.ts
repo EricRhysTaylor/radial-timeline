@@ -30,8 +30,9 @@ export function draftTimings(plugin: RadialTimelinePlugin, book: DraftBook, dest
     const mappings = getActiveFrontmatterMappings(plugin.settings);
     const home = homeClockForFolder({
         planetaryProfiles: plugin.settings.planetaryProfiles,
-        books: [{ id: 'import', sourceFolder: destination, title: '', homeTimeZone: thisComputerZoneName(), strictImportDates: true }]
+        books: [{ id: 'import', sourceFolder: destination, title: '', homeTimeZone: thisComputerZoneName() }]
     }, destination);
+    home.draft = true;
     let prior: { moment: number; title: string } | undefined;
     return book.proposals.map((scene, index) => {
         const fields = scene.frontmatter ?? {}; // SAFE: a scene with no metadata is undated

@@ -118,7 +118,12 @@ export function renderChronology(host: ReviewHost, panel: HTMLElement, times: Dr
                 save.disabled = !valid || value === timing[name];
                 hint.setText(value && !valid ? t(name === 'When' ? 'ui.dropTime.dateHint' : 'ui.dropTime.durationHint') : '');
             });
-            host.scope.registerDomEvent(box, 'keydown', event => { if ('key' in event && event.key === 'Enter' && !save.disabled) save.click(); });
+            host.scope.registerDomEvent(box, 'keydown', event => {
+                if ('key' in event && event.key === 'Enter' && !save.disabled) {
+                    event.preventDefault();
+                    save.click();
+                }
+            });
             if (timing[name]) timeButton(tools, t('ui.dropTime.remove'), () => accept(''));
             if (suggestion) {
                 timeButton(section, t('ui.dropTime.suggestion', { value: suggestion }), () => accept(suggestion)).addClass('ert-review-time__use');

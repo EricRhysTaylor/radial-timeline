@@ -36,6 +36,8 @@ import type { BookProfile, RadialTimelineSettings } from '../types/settings';
 import { bookSetup, takeBackBookSetup } from '../utils/bookSetup';
 import { createBookId, getOverlappingBook } from '../utils/books';
 import { isPathInFolderScope } from '../utils/pathScope';
+import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
+import { toRawWhenValue, parseWhenClock } from '../utils/date';
 import { readSceneId } from '../utils/sceneIds';
 import { thisComputerZoneName } from '../utils/timeZones';
 
@@ -61,6 +63,7 @@ export interface PlannedImport {
     subplotColors?: readonly string[];
     /** In reading order. */
     notes: PlannedNote[];
+    unresolvedImportDates?: Record<string, string>;
     chronologue?: boolean;
     checkpoint?: string;
 }
@@ -126,6 +129,8 @@ const idsOf = (plan: PlannedImport): ReadonlySet<string> => new Set(plan.notes.m
 export function planImport(book: { title: string; folder: string; actCount: number; subplotColors?: readonly string[]; proposals: readonly SceneProposal[] }, settings: RadialTimelineSettings, computer: string): PlannedImport {
     const scenes = book.proposals.map((proposal, index) => ({ ...proposal, order: index + 1 }));
     const width = sceneNumberWidth(scenes);
+    const unresolvedImportDates: Record<string, string> = {};
+    const mappings = getActiveFrontmatterMappings(settings);
     const notes = scenes.map(scene => {
         if (!scene.frontmatter) throw new Error(t('ui.oneDrop.sceneUnreadable', { title: scene.title }));
         // A file name holds only the start of a long title, so the whole of it opens the scene's text.
@@ -134,10 +139,13 @@ export function planImport(book: { title: string; folder: string; actCount: numb
         if (body && !content.replace(/\r\n/g, '\n').endsWith('\n' + body.replace(/\r\n/g, '\n') + '\n')) throw new Error(t('ui.dropTime.mismatch'));
         const sceneId = sceneIdOnDisk(content);
         if (!sceneId) throw new Error(t('ui.oneDrop.sceneUnreadable', { title: scene.title }));
+        const when = toRawWhenValue(normalizeFrontmatterKeys(scene.frontmatter, mappings).When);
+        if (when && parseWhenClock(when) && !parseWhenClock(when, true)) unresolvedImportDates[sceneId] = when;
         return { sceneId, fileName: `${transferNoteName(scene, width)}.md`, content };
     });
     if (!notes.length || new Set(notes.map(note => note.sceneId)).size !== notes.length) throw new Error(t('ui.dropTime.mismatch'));
-    return { schemaVersion: IMPORT_SCHEMA_VERSION, bookId: createBookId(), computer, title: book.title, folder: book.folder, actCount: book.actCount, subplotColors: book.subplotColors, notes };
+    return { schemaVersion: IMPORT_SCHEMA_VERSION, bookId: createBookId(), computer, title: book.title, folder: book.folder, actCount: book.actCount, subplotColors: book.subplotColors, notes,
+        ...(Object.keys(unresolvedImportDates).length && { unresolvedImportDates }) };
 }
 
 /** Why a new book can't go in this folder, or null. */
@@ -221,9 +229,9 @@ async function writeBook(deps: ImportDeps, plan: PlannedImport, onProgress: Prog
             note.content !== content && !content.startsWith(note.content) &&
             !allowed.short.some(kept => kept.path === note.path && kept.content === note.content)));
         if (changed.length) return { kind: 'stopped', plan,
-            message: t('ui.dropTime.changed', { names: namesOf(changed.map(note => note.path)) }),
+            message: t('ui.dropTime.changed', { names: changed.map(note => note.path).join(', ') }),
             goAhead: { label: t('ui.dropTime.keepChanges'), allowed: { ...allowed, short: [...allowed.short, ...changed] } } };
-        return unasked.length > 0 ? { kind: 'stopped', plan, message: t('ui.oneDrop.shortNotes', { names: unasked.map(note => basename(note.path)).join(', ') }), goAhead: { label: t('ui.oneDrop.keepShort'), allowed: { ...allowed, short } } } : null;
+        return unasked.length > 0 ? { kind: 'stopped', plan, message: t('ui.oneDrop.shortNotes', { names: unasked.map(note => basename(note.path)).join(', ') }), goAhead: { label: t('ui.oneDrop.keepShort'), allowed: { ...allowed, short: [...allowed.short, ...unasked] } } } : null;
     };
 
     const before = await obstacle();
@@ -368,6 +376,8 @@ function parsePlan(text: string): PlannedImport | null {
     }
     const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
     if (plan?.schemaVersion !== IMPORT_SCHEMA_VERSION || !isText(plan.bookId) || !isText(plan.computer) || !isText(plan.title) || !isText(plan.folder) || !Number.isSafeInteger(plan.actCount) || !Array.isArray(plan.notes)) return null;
+    if (plan.unresolvedImportDates !== undefined && (!plan.unresolvedImportDates || typeof plan.unresolvedImportDates !== 'object' ||
+        !Object.entries(plan.unresolvedImportDates).every(([id, raw]) => isText(raw) && plan.notes?.some(note => note?.sceneId === id)))) return null;
     if (plan.chronologue !== undefined && typeof plan.chronologue !== 'boolean') return null;
     if (plan.checkpoint !== undefined && (typeof plan.checkpoint !== 'string' || !/^radial-timeline:drop-time:[a-f0-9]{64}$/.test(plan.checkpoint))) return null;
     if (plan.subplotColors !== undefined && !(Array.isArray(plan.subplotColors) && plan.subplotColors.every(isText))) return null;
@@ -451,6 +461,7 @@ export function obsidianImportDeps(plugin: RadialTimelinePlugin): ImportDeps {
             const settings = read.data as Partial<RadialTimelineSettings>; // SAFE: only the persisted book and its setup are inspected
             const profile = settings.books?.find(item => item.id === plan.bookId);
             if (profile?.sourceFolder !== plan.folder || profile.title !== plan.title) return false;
+            if (plan.unresolvedImportDates && Object.entries(plan.unresolvedImportDates).some(([id, raw]) => profile.unresolvedImportDates?.[id] !== raw)) return false;
             const setup = bookSetup(settings, plan.bookId);
             return setup.actCount === plan.actCount && (!plan.subplotColors ||
                 plan.subplotColors.every((color, i) => setup.subplotColors[i] === color));
@@ -459,7 +470,7 @@ export function obsidianImportDeps(plugin: RadialTimelinePlugin): ImportDeps {
             const { activeBookId, timelineScope, bookSetups } = plugin.settings;
             let problem = new Error(t('ui.oneDrop.bookNotSaved'));
             try {
-                await addBookToManager(plugin, { id: plan.bookId, title: plan.title, sourceFolder: plan.folder, homeTimeZone: thisComputerZoneName(), strictImportDates: true }, plan.actCount, plan.subplotColors);
+                await addBookToManager(plugin, { id: plan.bookId, title: plan.title, sourceFolder: plan.folder, homeTimeZone: thisComputerZoneName(), unresolvedImportDates: plan.unresolvedImportDates }, plan.actCount, plan.subplotColors);
             } catch (error) {
                 if (error instanceof Error) problem = error;
             }

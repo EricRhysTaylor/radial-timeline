@@ -12,6 +12,7 @@
 
 import type { App, TFile } from 'obsidian';
 import type { PlanetaryProfile, RadialTimelineSettings } from '../types';
+import { readSceneId } from './sceneIds';
 import { parseWhenClock, toRawWhenValue } from './date';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from './frontmatter';
 import {
@@ -22,7 +23,8 @@ import { sameZone, type StoryZone } from './timeZones';
 
 /** A book's Home time zone as written, and as a zone: null when it names none. */
 export interface BookHomeClock {
-    strictImportDates?: boolean;
+    draft?: boolean;
+    unresolvedImportDates?: Record<string, string>;
     text: string | undefined;
     zone: StoryZone | null;
     /** The worlds in Planetary time, for scenes on other worlds. */
@@ -31,6 +33,7 @@ export interface BookHomeClock {
 
 /** How a note is placed in time. */
 export interface NoteTiming {
+    unresolvedImport?: boolean;
     /** The home clock at the note's real moment, as a local Date for labels. */
     when?: Date;
     clock?: SceneClock;
@@ -47,7 +50,7 @@ export interface NoteTiming {
 export function homeClockForFolder(settings: Pick<RadialTimelineSettings, 'books' | 'planetaryProfiles'>, sourcePath: string): BookHomeClock {
     const folder = sourcePath.trim().replace(/\/+$/, '');
     const book = (settings.books ?? []).find(profile => profile.sourceFolder.trim().replace(/\/+$/, '') === folder); // SAFE: a vault without book profiles has no home clock
-    return { ...(book?.strictImportDates && { strictImportDates: true }), text: book?.homeTimeZone, zone: homeZoneOf(book?.homeTimeZone, settings.planetaryProfiles), worlds: settings.planetaryProfiles };
+    return { ...(book?.unresolvedImportDates && { unresolvedImportDates: book.unresolvedImportDates }), text: book?.homeTimeZone, zone: homeZoneOf(book?.homeTimeZone, settings.planetaryProfiles), worlds: settings.planetaryProfiles };
 }
 
 /** The Place notes a note's Place property names, each with its Time zone as written. */
@@ -82,7 +85,10 @@ export function readNoteTiming(metadata: Record<string, unknown>, places: readon
         zone: choice.zone, home: home.zone, away: !sameZone(choice.zone, home.zone),
         ...(choice.world ? { world: choice.world } : {}),
     };
-    if (!whenText || (home.strictImportDates && !choice.world && !parseWhenClock(whenText, true))) return { readsOn };
+    if (!whenText) return { readsOn };
+    const id = home.unresolvedImportDates && readSceneId(metadata);
+    const supplied = home.draft || (id && home.unresolvedImportDates?.[id] === whenText);
+    if (supplied && !choice.world && !parseWhenClock(whenText, true)) return { readsOn, unresolvedImport: true };
     const read = readSceneTime(whenText, choice, home.zone, home.worlds);
     return read ? { when: read.when, clock: read.clock, readsOn } : { readsOn };
 }

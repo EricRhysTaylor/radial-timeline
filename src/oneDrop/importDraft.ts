@@ -322,7 +322,7 @@ export function setColumnTarget(edits: ImportEdits, field: string, target: Scriv
     if (feeds(before, 'Act') || feeds(target, 'Act')) next = withoutSceneEdit({ ...next, actCount: null }, 'act');
     if (feeds(before, 'Subplot') || feeds(target, 'Subplot')) next = withoutSceneEdit(next, 'subplots');
     for (const key of ['When', 'Duration'] as const) {
-        if (field === key || (before?.target === 'rt-key' && before.key === key) || (target.target === 'rt-key' && target.key === key)) {
+        if (field.toLowerCase() === key.toLowerCase() || (before?.target === 'rt-key' && before.key === key) || (target.target === 'rt-key' && target.key === key)) {
             next = withoutSceneEdit(next, key);
         }
     }

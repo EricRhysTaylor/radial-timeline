@@ -55,11 +55,15 @@ describe('One Drop story time', () => {
     });
 
     it('preserves the original reading convention outside newly imported books', () => {
-        const profile = normalizeBookProfile({ id: 'book', title: 'Novel', sourceFolder: 'Novel', strictImportDates: true });
+        const values = ['03/04/1812', '1812-02-30', '1812-02-09 25:30', 'Year of the Falcon'];
+        const unresolvedImportDates = Object.fromEntries(values.map((raw, i) => ['scene' + i, raw]));
+        const profile = normalizeBookProfile({ id: 'book', title: 'Novel', sourceFolder: 'Novel', unresolvedImportDates });
         const home = homeClockForFolder({ books: [profile] }, 'Novel');
-        for (const raw of ['03/04/1812', '1812-02-30', '1812-02-09 25:30', 'Year of the Falcon']) {
-            expect(readNoteTiming({ When: raw }, [], home).when).toBeUndefined();
-        }
+        values.forEach((raw, i) => {
+            expect(readNoteTiming({ ID: 'scene' + i, When: raw }, [], home).when).toBeUndefined();
+        });
+        expect(readNoteTiming({ ID: 'scene0', When: '10/9/1811' }, [], home).when?.getDate()).toBe(9);
+        expect(readNoteTiming({ ID: 'new', When: values[0] }, [], home).when?.getDate()).toBe(4);
         expect(parseWhenClock('03/04/1812')).not.toBeNull();
         expect(readNoteTiming({ When: 'April 3, 1812' }, [], home).when?.getDate()).toBe(3);
         expect(readNoteTiming({ When: '1812-04-03 22:45:20' }, [], home).when?.getSeconds()).toBe(20);
@@ -114,6 +118,41 @@ describe('One Drop story time', () => {
         const result = await readManuscript(drop({ 'Draft/1 Start.md': '---\nWhen: April 3, 1812\nDuration: 2 hours\n---\nText.', 'Draft/2 End.md': 'More.' }));
         if (result.kind !== 'read') throw new Error(result.kind);
         expect(result.model.chapters[0].scenes[0].knownMetadata).toMatchObject({ When: 'April 3, 1812', Duration: '2 hours' });
+    });
+
+    it('holds an ambiguous date only for its imported scene and original value', async () => {
+        const { edits, build } = await fixture();
+        const book = build(edits);
+        const first = book.proposals[0];
+        first.frontmatter = { ...first.frontmatter, When: '03/04/1812' };
+        const plan = planImport({ ...book, title: 'Novel', folder: 'Novel RT' }, plugin.settings, 'test');
+        expect(plan.unresolvedImportDates).toEqual({ [plan.notes[0].sceneId]: '03/04/1812' });
+        expect(plan.notes[0].content).toContain('03/04/1812');
+    });
+
+    it('sets aside paired notes across file types and beside one whole manuscript', async () => {
+        for (const files of [
+            { 'Book/1 One.txt': 'First.', 'Book/2 Two.txt': 'Last.', 'Book/1 One Notes.md': 'Working draft.' },
+            { 'Book/My Novel.md': 'First.', 'Book/1 Character Notes.md': 'Working draft.' },
+            { 'Book/My Novel.docx': zipSync({ 'word/document.xml': strToU8('<w:document><w:body><w:p><w:r><w:t>First.</w:t></w:r></w:p></w:body></w:document>') }), 'Book/1 Character Notes.md': 'Working draft.' }
+        ] as Record<string, string | Uint8Array>[]) {
+            const result = await readManuscript(drop(files));
+            if (result.kind !== 'read') throw new Error(result.kind);
+            expect(result.warnings.join()).toContain('Notes.md');
+            const text = result.model.chapters.flatMap(c => c.scenes.map(s => s.rawText)).join();
+            expect(text).toContain('First.');
+            expect(text).not.toContain('Working draft.');
+        }
+    });
+
+    it('keeps a literal replacement character visible in a book or a folder', async () => {
+        for (const files of [{ 'Book.md': 'One � two.' }, { 'Draft/1 One.md': 'One � two.', 'Draft/2 Two.md': 'Last.' }] as Record<string, string>[]) {
+            const result = await readManuscript(drop(files));
+            if (result.kind !== 'read') throw new Error(result.kind);
+            expect(result.needsConfirmation).toBe(true);
+            expect(result.warnings.join()).toContain('�');
+            expect(result.model.chapters[0].scenes[0].rawText).toContain('One � two.');
+        }
     });
 
     it('retains a numbered Notes chapter in a mixed folder and reports an unreadable file', async () => {

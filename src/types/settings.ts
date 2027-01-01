@@ -687,8 +687,8 @@ export interface StageTargetDates {
 }
 
 export interface BookProfile {
-    /** One Drop verifies calendar components before placing a supplied scene date. */
-    strictImportDates?: true;
+    /** Ambiguous or impossible imported dates, held only while the same scene still has that value. */
+    unresolvedImportDates?: Record<string, string>;
     /** Relative to this book. Empty or absent keeps new marker notes beside scenes. */
     markerFolder?: string;
     id: string;

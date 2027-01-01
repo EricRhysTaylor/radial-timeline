@@ -70,7 +70,7 @@ export function mapSceneDataToSharedSceneNotes(sceneData: SceneData[], clocks: S
             // The same reading the timeline makes (utils/sceneTiming).
             const timing = readNoteTiming(scene.frontmatter, clocks.placesOf(scene), clocks.home);
             // A When on another world's calendar reads on its zone: its local clock is the date as written.
-            const parsedWhen = timing.clock?.worldWhen ? timing.clock.local : clocks.home.strictImportDates && !timing.when ? null : parseSharedSceneWhen(rawWhen);
+            const parsedWhen = timing.clock?.worldWhen ? timing.clock.local : timing.unresolvedImport ? null : parseSharedSceneWhen(rawWhen);
             const whenParseIssue = rawWhen === null
                 ? 'missing_when'
                 : parsedWhen === null

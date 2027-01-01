@@ -45,6 +45,7 @@ function isDesktopOnlyTab(tab: RadialTimelineSettingsTabId): boolean {
 }
 import { docsUrl } from '../utils/docsUrl';
 import { renderInstrumentHeader } from '../ui/ErtModal';
+import { redrawAfterTyping } from './redrawAfterTyping';
 
 export class RadialTimelineSettingsTab extends PluginSettingTab {
     private dashboardEl: HTMLElement | null = null;
@@ -134,6 +135,13 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             hide(): void { dispose(); }
         }();
     }
+    /** The active book and its folder when the panels below were last drawn. */
+    private _sectionsBook?: string;
+    private activeBookKey(): string {
+        const { activeBookId, books } = this.plugin.settings;
+        return JSON.stringify([activeBookId, books?.find(book => book.id === activeBookId)?.sourceFolder]);
+    }
+
     /** Owns the listeners of the panels that read the active book (Progress and status, Story beats system). */
     private _activeBookScope: Component | null = null;
 
@@ -171,7 +179,9 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         this.inquiryPanel = undefined;
         this._redrawSocialHeader = undefined;
         this._redrawCommunitySection = undefined;
+        this._refreshBookCards = undefined;
         this._redrawRingColors = undefined;
+        this._colorsSection = undefined;
         this._advancedSectionLifecycle?.dispose();
         this._advancedSectionLifecycle = undefined;
         this._advancedBookStale = false;
@@ -248,6 +258,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
     private _narrationSection?: HTMLElement;
     /** Pattern, stage and ring colors; the ring colors are the active book's. */
     private _redrawRingColors?: () => void;
+    private _colorsSection?: HTMLElement;
     private _coreHeaderContext?: HTMLElement | null;
     private inquirySession: QuestionSession = { drafts: new Map() };
     private inquiryPanel?: ReturnType<typeof renderInquirySection>;
@@ -264,6 +275,8 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
 
     private _redrawSocialHeader?: () => void;
     private _redrawCommunitySection?: () => void;
+    /** Show a book that joined, left or moved in Book Manager from outside its cards. */
+    private _refreshBookCards?: () => void;
     private _advancedSectionLifecycle?: AdvancedSectionLifecycle;
     /** The active book changed while Advanced was hidden: refresh it when it is shown. */
     private _advancedBookStale = false;
@@ -272,6 +285,17 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         if (!this._advancedBookStale) return;
         this._advancedBookStale = false;
         this._advancedSectionLifecycle?.refreshActiveBook();
+    }
+
+    /**
+     * Obsidian calls this to list the settings, and again each time data.json changes. It can take this computer's own
+     * save for another computer's change: it may look at the file before the save is marked as ours. Drawing the open
+     * page again would then take the field, and the next letters, from an author who is typing. So an open page is
+     * left as it is. A change that did come from another computer draws it through `redrawIfOpen`.
+     */
+    override update(): void {
+        if (this.dashboardEl?.isConnected) return;
+        super.update();
     }
 
     /** Settings changed while this window is open (another computer's, through Sync): draw it again on the same tab. */
@@ -311,13 +335,24 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
      * another. No-op when the Core panels aren't displayed.
      */
     public refreshActiveBookSections(): void {
+        // A panel the author is typing in waits until they leave the field, or the redraw would take it and their next
+        // letters. When the active book or its folder changes no panel waits: its fields would write to the wrong notes.
+        const book = this.activeBookKey();
+        const sameBook = book === this._sectionsBook;
+        this._sectionsBook = book;
+        const draw = (panels: readonly (HTMLElement | null | undefined)[], redraw: () => void): void => {
+            const drawn = panels.filter((panel): panel is HTMLElement => Boolean(panel?.isConnected));
+            if (sameBook && drawn.length) redrawAfterTyping(drawn, redraw);
+            else redraw();
+        };
         if (this._coreHeaderContext?.isConnected) {
             this._coreHeaderContext.setText(this.plugin.getActiveBookTitle());
         }
-        if (this.publishHost?.isConnected) this.renderPublishPanel();
+        if (this.dashboardEl?.isConnected) this._refreshBookCards?.();
+        if (this.publishHost?.isConnected) draw([this.publishHost], () => this.renderPublishPanel());
         // Social's title bar, Community's active book, and Advanced's chapter/renumber state follow the active book too.
-        this._redrawSocialHeader?.();
-        if (this.dashboardEl?.isConnected) this._redrawCommunitySection?.();
+        draw([this._tabContentEls.social], () => this._redrawSocialHeader?.());
+        if (this.dashboardEl?.isConnected) draw([this._tabContentEls.community], () => this._redrawCommunitySection?.());
         // Advanced scans the book twice; while its tab is hidden, wait until it is shown.
         if (this.dashboardEl?.isConnected && this._advancedSectionLifecycle) {
             if (this._activeTab === 'advanced') this._advancedSectionLifecycle.refreshActiveBook();
@@ -331,22 +366,25 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
             narrationSection.empty();
             this.renderNarration(narrationSection);
         }
-        if (this.dashboardEl?.isConnected) this._redrawRingColors?.();
+        if (this.dashboardEl?.isConnected) draw([this._colorsSection], () => this._redrawRingColors?.());
         const progressStack = this._progressStatusStack;
         const beatsWrapper = this._beatsWrapper;
         if (!progressStack?.isConnected || !beatsWrapper?.isConnected) return;
-        const scope = this.resetActiveBookScope();
-        progressStack.empty();
-        this.renderProgressStatus(progressStack, scope);
-        beatsWrapper.empty();
-        // The beats panel also renders the Backdrop properties editor here.
-        this._backdropYamlTarget?.empty();
-        this.renderBeatProperties(beatsWrapper, scope);
+        draw([progressStack, beatsWrapper, this._backdropYamlTarget], () => {
+            const scope = this.resetActiveBookScope();
+            progressStack.empty();
+            this.renderProgressStatus(progressStack, scope);
+            beatsWrapper.empty();
+            // The beats panel also renders the Backdrop properties editor here.
+            this._backdropYamlTarget?.empty();
+            this.renderBeatProperties(beatsWrapper, scope);
+        });
     }
 
     private renderColors(containerEl: HTMLElement): void {
         this.renderGuarded(t('ui.settingsTab.guardColors'), containerEl, () => {
             this._redrawRingColors = renderColorsSection(containerEl, this.plugin);
+            this._colorsSection = containerEl;
         });
     }
 
@@ -803,6 +841,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
 
     private renderDashboard(): void {
         const containerEl = this.dashboardEl ?? this.containerEl;
+        this._sectionsBook = this.activeBookKey();
         this.disposeAsyncWork();
         containerEl.empty();
         containerEl.addClass('ert-ui', 'ert-settings-root', 'ert-scope--settings');
@@ -964,7 +1003,7 @@ export class RadialTimelineSettingsTab extends PluginSettingTab {
         });
         const generalStack = generalSection.createDiv({ cls: ERT_CLASSES.STACK });
         this.renderGuarded(t('ui.settingsTab.guardGeneral'), generalStack, () => {
-            renderGeneralSection({
+            this._refreshBookCards = renderGeneralSection({
                 app: this.app,
                 plugin: this.plugin,
                 attachFolderSuggest: (text) => this.attachFolderSuggest(text),

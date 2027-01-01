@@ -63,6 +63,10 @@ export class FakeElement {
     value = '';
     placeholder = '';
     draggable = false;
+    /** A text box's selection, as the last `setSelectionRange` left it. */
+    selectionStart: number | null = null;
+    selectionEnd: number | null = null;
+    setSelectionRange(start: number, end: number): void { this.selectionStart = start; this.selectionEnd = end; }
     dataset: Record<string, string> = {};
     private listeners = new Map<string, Array<(event?: unknown) => void>>();
     classList = {
@@ -178,6 +182,12 @@ export class FakeElement {
         const [, tag, name, value] = match;
         return this.all().find(el => (!tag || el.tag === tag) && el.attributes[name] === value) ?? null;
     }
+
+    get tagName(): string { return this.tag.toUpperCase(); }
+
+    /** For `.class` alone. */
+    matches(selector: string): boolean { return this.classList.contains(selector.slice(1)); }
+    closest(selector: string): FakeElement | null { return this.matches(selector) ? this : this.parent?.closest(selector) ?? null; }
 
     /** Fire an event at this element (a drag, a key, a changed text box), with the event the handlers read. */
     dispatch(type: string, event: Record<string, unknown> = {}): void {

@@ -40,6 +40,7 @@ import { tooltipForComponent } from '../../utils/tooltip';
 import { computeCanonicalOrder, extractKeysInOrder, getBaseKeys, getCustomKeys, getTemplateParts, RESERVED_OBSIDIAN_KEYS, safeParseYaml } from '../../utils/yamlTemplateNormalize';
 import { confirmPropertyReset, DEFAULT_HOVER_ICON, renderPropertyTable, type PropertyRowSpec } from '../propertyRows';
 import { IMPACT_FULL } from '../SettingImpact';
+import { redrawAfterTyping } from '../redrawAfterTyping';
 import { addHeadingIcon, addVideoLink, addWikiLink, applyErtHeaderLayout } from '../wikiLink';
 import { getBeatSystemCopy as getBuiltInBeatSystemCopy } from './beats/beatSystemCopy';
 import { dirtyState, type InnerStage } from './beats/dirtyState';
@@ -59,6 +60,9 @@ function isMeaningfulFrontmatterValue(value: unknown): boolean {
 // ── Module-level UI state (survives re-renders within the same plugin session) ──
 
 let _currentInnerStage: InnerStage = 'preview';
+
+/** The fields a beat's row has: how a redrawn list finds the author's field again. */
+const BEAT_FIELDS = ['.ert-beat-name-input', '.ert-beat-range-input', '.ert-beat-act-select'];
 const isBeatLibraryMode = (): boolean => _currentInnerStage === 'library';
 
 export function renderBeatPropertiesSection(params: {
@@ -1058,7 +1062,7 @@ export function renderBeatPropertiesSection(params: {
             }
             getBeatStructuralStatus(system, { refresh: allowFetch, loadedTab: getActiveBeatWorkspaceTab() ?? null });
             renderDesignStatus();
-            renderList();
+            renderListAfterTyping();
             updateTemplateButton(templateSetting, getActiveBeatWorkspaceName(system));
             refreshBusy = false;
             if (refreshQueued) {
@@ -1067,7 +1071,51 @@ export function renderBeatPropertiesSection(params: {
             }
         };
 
+        /** The beat set of the active book that the rows show, and the act count they were drawn for. */
+        let listedSet: string | undefined;
+        let listedActs = 0;
+        const listSet = () => JSON.stringify([plugin.settings.activeBookId, getActiveDirtyKey()]);
+        /** Another set or act count is drawn at once: a waiting row would save its old beats or acts. */
+        const renderListAfterTyping = () => {
+            if (listedSet === listSet() && listedActs === getActCount()) redrawAfterTyping([listContainer], renderList);
+            else renderList();
+        };
+
+        /** The beat typed in the last row and not added yet: it stays while this list is drawn again. */
+        let newBeat: { name: string; range: string; act: string } | null = null;
+
+        /** The rows on screen, top to bottom, each with its beat's place in the saved list. */
+        let rows: { el: HTMLElement; saved: number }[] = [];
+        let addRowEl: HTMLElement | null = null;
+
+        /**
+         * A renamed beat draws the list again as the author moves on: the field they moved to keeps the cursor. The
+         * rename can move beats, so the row is found by its beat: `savedAt` says where the row's beat was saved.
+         */
+        const renderListAsFocusMoves = (savedAt: (row: number) => number) => {
+            const renamedIn = rows;
+            window.setTimeout(() => {
+                // Drawn since the rename: the list shows it already.
+                if (!listContainer.isConnected || rows !== renamedIn) return;
+                const field = listContainer.ownerDocument.activeElement;
+                const from = field?.closest('.ert-custom-beat-row');
+                const kind = from ? BEAT_FIELDS.find(selector => field?.matches(selector)) : undefined;
+                const { selectionStart: start = null, selectionEnd: end = null } = (field ?? {}) as Partial<HTMLInputElement>; // SAFE: read only where the field is a text input
+                const inNewBeat = Boolean(from) && from === addRowEl;
+                const saved = savedAt(rows.findIndex(row => row.el === from));
+                renderList();
+                const to = inNewBeat ? addRowEl : rows.find(row => row.saved === saved)?.el;
+                const next = kind ? to?.querySelector<HTMLInputElement>(kind) : null;
+                next?.focus({ preventScroll: true });
+                if (start !== null) next?.setSelectionRange(start, end);
+            }, 0);
+        };
+
         const renderList = () => {
+            if (listedSet !== listSet()) newBeat = null;
+            listedSet = listSet();
+            listedActs = getActCount();
+            rows = [];
             listContainer.empty();
             const maxActs = getActCount();
             const actLabels = buildActLabels(maxActs, actRanges);
@@ -1179,6 +1227,7 @@ export function renderBeatPropertiesSection(params: {
                         .map((match) => extractPrefixToken(match.basename))
                         .find((token): token is string => !!token);
                     const row = listContainer.createDiv({ cls: 'ert-custom-beat-row' });
+                    rows.push({ el: row, saved: beats.indexOf(beatLine) });
                     row.draggable = true;
 
                     // Drag handle
@@ -1290,7 +1339,9 @@ export function renderBeatPropertiesSection(params: {
                         const updated = [...orderedBeats];
                         updated[index] = { ...orderedBeats[index], name: newName, act: parseInt(act, 10) || 1 };
                         void saveBeats(updated);
-                        renderList();
+                        // Saving sorts the beats by act.
+                        const savedOrder = orderBeatsByAct(updated.map((beat, place) => ({ ...beat, id: String(place) })), getActCount());
+                        renderListAsFocusMoves(place => savedOrder.findIndex(beat => beat.id === String(place)));
                     });
 
                     // Range input
@@ -1383,6 +1434,7 @@ export function renderBeatPropertiesSection(params: {
             // Add row at bottom (single line, matches advanced YAML add row)
             const defaultAct = orderedBeats.length > 0 ? clampBeatAct(orderedBeats[orderedBeats.length - 1].act, maxActs) : 1;
             const addRow = listContainer.createDiv({ cls: 'ert-custom-beat-row ert-custom-beat-add-row' });
+            addRowEl = addRow;
 
             addRow.createDiv({ cls: ['ert-drag-handle', 'ert-drag-placeholder'] });
             addRow.createDiv({ cls: 'ert-beat-row-info ert-beat-row-info--empty' });
@@ -1397,6 +1449,18 @@ export function renderBeatPropertiesSection(params: {
                 const opt = addActSelect.createEl('option', { value: n.toString(), text: compactActLabels[n - 1] });
                 if (defaultAct === n) opt.selected = true;
             });
+            if (newBeat) {
+                addNameInput.value = newBeat.name;
+                addRangeInput.value = newBeat.range;
+                if (Number(newBeat.act) <= maxActs) addActSelect.value = newBeat.act;
+            }
+            const keepNewBeat = () => {
+                const typed = Boolean(addNameInput.value.trim() || addRangeInput.value.trim());
+                newBeat = typed ? { name: addNameInput.value, range: addRangeInput.value, act: addActSelect.value } : null;
+            };
+            plugin.registerDomEvent(addNameInput, 'input', keepNewBeat);
+            plugin.registerDomEvent(addRangeInput, 'input', keepNewBeat);
+            plugin.registerDomEvent(addActSelect, 'change', keepNewBeat);
             const updateAddActTooltip = () => setTooltip(addActSelect, actLabels[Number(addActSelect.value) - 1]);
             updateAddActTooltip();
             plugin.registerDomEvent(addActSelect, 'change', updateAddActTooltip);
@@ -1419,6 +1483,7 @@ export function renderBeatPropertiesSection(params: {
                     id,
                     range: rangeVal,
                 }];
+                newBeat = null;
                 void saveBeats(updated);
                 renderList();
             };
@@ -1432,7 +1497,7 @@ export function renderBeatPropertiesSection(params: {
             });
         };
 
-        refreshCustomBeatList = renderList;
+        refreshCustomBeatList = renderListAfterTyping;
         renderList();
         refreshCustomBeats = (allowFetch: boolean) => { void refreshCustomBeatsData(allowFetch); };
         void refreshCustomBeatsData(true);
@@ -3432,3 +3497,4 @@ export function renderBeatPropertiesSection(params: {
     }
     return sceneEditor;
 }
+

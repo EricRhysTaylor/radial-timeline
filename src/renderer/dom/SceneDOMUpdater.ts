@@ -9,6 +9,7 @@ import { shouldFillMissingWhenSquare, type PluginRendererFacade } from '../../ut
 import { getMostAdvancedStageColor } from '../../utils/colour';
 import { createSceneTitleInk } from '../utils/sceneTitleInk';
 import { getFillForScene, sceneFillRules } from '../utils/SceneFill';
+import { statusLooks } from '../utils/statusLook';
 import { syncUndatedSlice, wheelIndex } from './SceneDOMIndex';
 
 /**
@@ -31,7 +32,8 @@ export function updateSceneFills(
             updated = true;
         };
         
-        const titleInk = createSceneTitleInk(svg.ownerDocument, viewMode);
+        const looks = statusLooks(plugin.settings);
+        const titleInk = createSceneTitleInk(svg.ownerDocument, viewMode, { looks, stageColors: publishStageColors });
         
         const { byPath } = wheelIndex(svg);
         // A note can occur in several rings. Visit each copy once and use
@@ -62,7 +64,8 @@ export function updateSceneFills(
                     fillRules.completedBySubplot,
                     fillRules.bySubplot,
                     false,
-                    fillRules.pulseHeatmap
+                    fillRules.pulseHeatmap,
+                    looks
                 );
                 
                 if (arc.getAttribute('fill') !== fill) {

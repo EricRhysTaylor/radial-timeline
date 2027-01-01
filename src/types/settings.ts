@@ -1484,10 +1484,14 @@ export interface RadialTimelineSettings {
     subplotColors: string[];
     /** The author's own color sets, beside the themes that ship (utils/colorThemes). */
     savedColorSets?: SavedColorSetsRecord | NewerSchemaRecord;
-    /** Hero Patterns motif id used for Working-status scene fills. */
+    /** Hero Patterns motif id used for Working-status scene fills; 'none' for a plain fill. */
     workingPatternId?: string;
+    /** Motif ids for the other statuses, which have no pattern until the author picks one (renderer/utils/statusLook). */
+    statusPatterns?: Partial<Record<'Todo' | 'Completed' | 'Due', string>>;
+    /** The author's own status colors. A status without one keeps the shipped color, and a completed scene its stage's. */
+    statusColors?: Partial<Record<'Todo' | 'Working' | 'Completed' | 'Due', string>>;
     /**
-     * User-defined custom working patterns (Pro feature). Each entry is the
+     * The author's custom patterns, offered for every status. Each entry is the
      * result of running pasted SVG markup through {@link validateSvgPattern}
      * and is stored as structured shape data — never as raw markup.
      */

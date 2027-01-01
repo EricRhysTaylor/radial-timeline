@@ -265,7 +265,8 @@ export function validateSvgPattern(svgText: string): ValidationResult {
 }
 
 const STORED_ID_RE = /^custom-[A-Za-z0-9_-]{1,64}$/;
-const MAX_STORED_NAME_LENGTH = 200;
+/** A saved pattern with a longer name is dropped on load, so the name field stops here. */
+export const MAX_STORED_NAME_LENGTH = 200;
 
 function isFiniteInRange(value: unknown, min: number, max: number): value is number {
     return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max;

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { renderActLabels } from './ActLabels';
 import { renderMonthSpokesAndInnerLabels } from './MonthSpokes';
 import { renderCenterGrid } from './Grid';
+import { SHIPPED_STATUS_LOOKS } from '../utils/statusLook';
 
 /*
  * The timeline is one SVG string parsed by DOMParser. One unescaped "&" or "<"
@@ -57,6 +58,7 @@ describe('writer text in the timeline SVG', () => {
             gridStageStates: {},
             isBookComplete: false,
             PUBLISH_STAGE_COLORS: { Zero: 'currentColor' },
+            looks: SHIPPED_STATUS_LOOKS,
             currentYearLabel: '2026',
             estimatedTotalScenes: 1,
             totalRuntimeSeconds: 0,

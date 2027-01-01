@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { heroPatternShapesToSvgString, type HeroPattern } from './HeroPatterns';
 import { sanitizeStoredHeroPatterns } from './heroPatternValidator';
 import { renderDefs } from './Defs';
+import { statusLooks } from '../utils/statusLook';
 
 const validPattern: HeroPattern = {
     id: 'custom-abc123',
@@ -72,7 +73,7 @@ describe('sanitizeStoredHeroPatterns', () => {
 
 describe('renderDefs', () => {
     it.each([false, true])('uses solid status tiles and preserves motif opacity (portable %s)', portable => {
-        const svg = renderDefs({ Zero: '#123456' }, 1, portable, validPattern.id, [validPattern]);
+        const svg = renderDefs({ Zero: '#123456' }, 1, portable, statusLooks({ workingPatternId: validPattern.id, customWorkingPatterns: [validPattern] }));
         const tiles = svg.match(/<pattern [^>]+>\s*<rect [^>]+>/g);
         expect(tiles).toHaveLength(2);
         for (const tile of tiles!) expect(tile).not.toMatch(/opacity=/);

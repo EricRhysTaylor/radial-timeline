@@ -232,11 +232,15 @@ Configure the Chronologue backdrop ring and micro-backdrop rings.
 > [!NOTE]
 > See [Backdrop](Chronologue-Mode#backdrop-notes-and-micro-backdrop-rings).
 
-## Working Patterns
+<a name="working-patterns"></a>
+## Status Patterns And Colors
 
-*   **Working patterns**: The pattern library used for scenes whose `Status` is `Working`.
-*   **Working pattern**: Choose the live motif used on the timeline for `Working` scenes.
-*   **Custom patterns**: A custom-pattern editor for author-defined motifs.
+In **Settings → Core → Status patterns and colors**, **Todo**, **Working**, **Complete** and **Overdue** each have a row. Your choices show in Progress mode, on Timetable numbers and in progress report pictures.
+
+*   **Pattern**: Pick a pattern from the menu, or **None** for a plain color. Working starts with **Wiggle**. The other three start with **None**.
+*   **Color**: Click the swatch to pick a color. **Complete** wears the color of each scene's stage until you pick one here.
+*   **Reset**: The arrow at the end of a row brings back its first pattern and color.
+*   **Custom patterns**: Pick **Custom…** in any of the menus, then paste a pattern from [Hero Patterns](https://heropatterns.com). It joins all four menus with a ★ beside its name.
 
 ## Color Names And Hex Codes
 

@@ -250,9 +250,9 @@
   color: var(--rt-publishStageColors-Press, var(--rt-color-press));
 }
 
-/* Counts pass hits through to the cell. Completion symbols use currentColor. */
+/* Counts pass hits through to the cell, in the ink chosen for its color. Completion symbols use currentColor. */
 .radial-timeline-container .grid-cell-count {
-  fill: var(--rt-legacy-black);
+  fill: currentColor;
   font-size: 14px;
   pointer-events: none;
 }

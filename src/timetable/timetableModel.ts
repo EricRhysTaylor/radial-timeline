@@ -17,6 +17,7 @@ import { frontmatterValueToText, getActiveFrontmatterMappings, normalizeFrontmat
 import { compareNatural, comparePrefixTokens, extractPrefixToken } from '../utils/prefixOrder';
 import { isStoryBeat } from '../utils/sceneHelpers';
 import { getFillForScene } from '../renderer/utils/SceneFill';
+import { statusLooks } from '../renderer/utils/statusLook';
 import { formatLocalDateKey, isOverdueDateString, parseWhenField } from '../utils/date';
 import { normalizeStatus } from '../utils/text';
 import { whenTextHasClock } from '../utils/whenFormat';
@@ -297,7 +298,7 @@ export function sceneNumberFill(
         'Publish Stage': fm['Publish Stage'] as string | undefined,
         due: typeof fm.Due === 'string' ? fm.Due : undefined,
     };
-    return getFillForScene(item, settings.publishStageColors).replace(/url\(#plaid/g, `url(#${patternIdPrefix}plaid`);
+    return getFillForScene(item, settings.publishStageColors, undefined, undefined, undefined, false, false, statusLooks(settings)).replace(/url\(#plaid/g, `url(#${patternIdPrefix}plaid`);
 }
 
 

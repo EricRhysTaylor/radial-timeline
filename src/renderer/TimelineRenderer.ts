@@ -56,6 +56,7 @@ import {
 } from './layout/LayoutConstants';
 import { startPerfSegment } from './utils/Performance';
 import { renderCenterGrid } from './components/Grid';
+import { statusLooks } from './utils/statusLook';
 import { renderNarrativeChapterMarkers, type NarrativePartMarker, type OuterRingChapterBoundaryGeometry } from './components/ChapterMarkers';
 import { renderMonthLabelDefs } from './components/Months';
 import { renderSubplotLabels } from './components/SubplotLabels';
@@ -358,13 +359,13 @@ export function createTimelineSVG(
     // Begin defs act
     svg += `<defs>`;
 
-    // Define patterns for Working and Todo states with Progress Stage colors
+    // Define each status's tiles, one per Progress Stage color
+    const looks = statusLooks(plugin.settings);
     svg += renderDefs(
         PUBLISH_STAGE_COLORS,
         1.0,
         false,
-        plugin.settings.workingPatternId,
-        plugin.settings.customWorkingPatterns
+        looks
     );
 
 
@@ -669,6 +670,7 @@ export function createTimelineSVG(
         gridStageStates,
         isBookComplete,
         PUBLISH_STAGE_COLORS,
+        looks,
         currentYearLabel,
         estimatedTotalScenes,
         totalRuntimeSeconds,

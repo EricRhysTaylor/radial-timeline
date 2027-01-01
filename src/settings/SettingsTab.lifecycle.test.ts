@@ -267,7 +267,7 @@ describe('Core quick links', () => {
             return button;
         } };
         const keys = ['general', 'progress-status', 'goals-sessions', 'runtime', 'scene-properties',
-            'beats-story', 'beats-acts', 'chronologue', 'pov', 'planetary', 'backdrop', 'colors-working-pattern', 'release-notes'];
+            'beats-story', 'beats-acts', 'chronologue', 'pov', 'planetary', 'backdrop', 'colors-status', 'release-notes'];
         const makeTarget = (key: string) => ({
             getAttribute: () => key, isShown: () => true, scrollIntoView: vi.fn(),
         });

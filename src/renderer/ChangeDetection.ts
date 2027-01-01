@@ -17,6 +17,7 @@ import { timelineOwnSubplotColors } from './utils/subplotColors';
 import { buildTimelineSegments } from './utils/TimelineSegments';
 import { zoneName } from '../utils/timeZones';
 import { getSynopsisHoverWordLimit } from '../utils/synopsisLimits';
+import { statusLooks } from './utils/statusLook';
 
 /**
  * Types of changes that can trigger renders
@@ -82,8 +83,7 @@ export interface TimelineSnapshot {
     microBackdropHash: string;
     publishStageColorsHash: string;
     subplotColorsHash: string;
-    workingPatternId: string;
-    customWorkingPatternsHash: string;
+    statusLooksHash: string;
     dominantSubplotsHash: string;
     narrationModesHash: string;
     /** Dismissed alerts: the settings-alert badge on the timeline follows them. */
@@ -223,9 +223,7 @@ export function createSnapshot(
         : '';
     // The palette and the subplots on this timeline that wear their own color.
     const subplotColorsHash = JSON.stringify([timelineSetup(settings).subplotColors, [...timelineOwnSubplotColors(settings)]]);
-    const customWorkingPatternsHash = settings.customWorkingPatterns
-        ? JSON.stringify(settings.customWorkingPatterns)
-        : '';
+    const statusLooksHash = JSON.stringify(statusLooks(settings));
     const dominantSubplotsHash = settings.dominantSubplots
         ? JSON.stringify(settings.dominantSubplots)
         : '';
@@ -315,8 +313,7 @@ export function createSnapshot(
         microBackdropHash,
         publishStageColorsHash,
         subplotColorsHash,
-        workingPatternId: settings.workingPatternId ?? '', // SAFE: No selected pattern contributes an empty ID to the snapshot.
-        customWorkingPatternsHash,
+        statusLooksHash,
         dominantSubplotsHash,
         // Each book's narration default: a saga marks every book's scenes by its own.
         narrationModesHash: narrationModesSignature(settings),
@@ -410,8 +407,7 @@ export function detectChanges(
         prev.microBackdropHash !== current.microBackdropHash ||
         prev.publishStageColorsHash !== current.publishStageColorsHash ||
         prev.subplotColorsHash !== current.subplotColorsHash ||
-        prev.workingPatternId !== current.workingPatternId ||
-        prev.customWorkingPatternsHash !== current.customWorkingPatternsHash ||
+        prev.statusLooksHash !== current.statusLooksHash ||
         prev.narrationModesHash !== current.narrationModesHash ||
         prev.dismissedAlertsHash !== current.dismissedAlertsHash ||
         prev.segmentLabelsHash !== current.segmentLabelsHash ||

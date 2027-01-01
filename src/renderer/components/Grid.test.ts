@@ -4,6 +4,7 @@ import type { TimelineItem } from '../../types';
 import { STAGES_FOR_GRID, STATUSES_FOR_GRID } from '../../utils/constants';
 import { computeGridData } from '../utils/GridData';
 import { renderCenterGrid } from './Grid';
+import { SHIPPED_STATUS_LOOKS, statusLooks } from '../utils/statusLook';
 import { GRID_CELL_BASE, GRID_CELL_WIDTH_EXTRA, GRID_CELL_GAP_X, GRID_CELL_GAP_Y } from '../layout/LayoutConstants';
 
 const COLORS = {
@@ -23,7 +24,7 @@ function scene(path: string, stage: string, status: string): TimelineItem {
     };
 }
 
-function renderGrid(scenes: TimelineItem[], hours = 0, count?: number): string {
+function renderGrid(scenes: TimelineItem[], hours = 0, count?: number, looks = SHIPPED_STATUS_LOOKS): string {
     const data = computeGridData(scenes);
     return renderCenterGrid({
         statusesForGrid: [...STATUSES_FOR_GRID],
@@ -33,6 +34,7 @@ function renderGrid(scenes: TimelineItem[], hours = 0, count?: number): string {
         gridStageStates: data.gridStageStates,
         isBookComplete: data.isBookComplete,
         PUBLISH_STAGE_COLORS: COLORS,
+        looks,
         currentYearLabel: '2026',
         estimatedTotalScenes: count ?? data.estimatedTotalScenes,
         totalRuntimeSeconds: hours * 3600,
@@ -49,6 +51,16 @@ function renderGrid(scenes: TimelineItem[], hours = 0, count?: number): string {
 }
 
 describe('renderCenterGrid', () => {
+    it('paints each status as its scenes are, with a count that reads on it', () => {
+        const scenes = [scene('1.md', 'Author', 'Complete'), scene('2.md', 'Author', 'Todo'), { ...scene('3.md', 'Author', 'Todo'), due: '2001-01-01' }];
+        const shipped = renderGrid(scenes);
+        expect(shipped).toContain('fill="#5b8def" fill-opacity="1"');
+        expect(shipped).toContain('fill="var(--rt-color-due, #d05e5e)" fill-opacity="1"');
+        const chosen = renderGrid(scenes, 0, undefined, statusLooks({ statusPatterns: { Completed: 'signal' }, statusColors: { Due: '#101010' } }));
+        expect(chosen).toContain('fill="url(#plaidCompletedAuthor)" fill-opacity="1"');
+        expect(chosen).toMatch(/fill="#101010" fill-opacity="1"[^]*?class="grid-cell-count" color="var\(--ert-color-white\)">1</);
+    });
+
     it('keeps the footer on one row when the labels fit', () => {
         const grid = renderGrid([scene('1.md', 'Zero', 'Todo')], 6, 61);
         expect(grid).toMatch(/<text x="0" y="120" text-anchor="start"[^>]+>6:00:00</);

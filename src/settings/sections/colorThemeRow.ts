@@ -112,6 +112,11 @@ export function renderColorThemeRow(
             emptyNotice: t('ui.colorThemes.emptyName'),
             onSubmit: async (name) => {
                 if (nameTaken(name, id)) return false;
+                // Another computer may have renamed or removed it while this was open.
+                if (savedColorSets(plugin.settings, kind).find(set => set.id === id)?.name !== old) {
+                    new Notice(t('ui.colorThemes.changedNotice'));
+                    return update();
+                }
                 renameColorSet(plugin.settings, kind, id, name);
                 await plugin.saveSettings();
                 update();

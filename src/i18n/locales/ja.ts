@@ -3707,6 +3707,7 @@ export const ja: DeepPartial<TranslationKeys> = {
             makePrivateMessage: '現在共有中のデータをオフラインにしますか？ウェブサイトのアカウント、プロフィール、本、投稿、共有履歴はそのまま残ります。',
             makePrivateConfirm: '非公開にする',
             takeOfflineFailed: '現在共有中のデータをオフラインにできませんでした。',
+            takeOfflineLater: 'レポートはまだ Community にあります。オフラインにできませんでした。Obsidian を開いている間、Radial Timeline が再試行します。',
             privateOfflineNotice: 'この保管庫は非公開になり、現在共有中のデータはオフラインです。',
             levelChangedNotice: '共有レベルが変更されました。プレビューを確認してから、共有を再度開始してください。',
             noActiveProject: 'アクティブなプロジェクトが選択されていません',

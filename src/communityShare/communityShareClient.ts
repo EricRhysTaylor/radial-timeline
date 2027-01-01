@@ -781,8 +781,8 @@ export async function publishCommunityShareReport(
         ],
         lastError: undefined
     }));
-    await plugin.saveSettings();
-    await takeOfflineIfPrivate(plugin, current);
+    // The report is out even when this save fails.
+    try { await plugin.saveSettings(); } finally { await takeOfflineIfPrivate(plugin, current); }
     return parsed;
 }
 
@@ -792,33 +792,29 @@ const takingOffline = new WeakMap<RadialTimelinePlugin, Promise<void>>();
  * Private means no report on Community. A report can finish sending after the
  * author chose Private, so both ends look: the send once it is recorded, and
  * the level menu once Private is saved. Whichever is second sees the two and
- * takes the report offline. If that fails, the level goes back to the one
- * `sentAt` holds, so the vault never says Private over a public report, and
- * the error says so.
+ * takes the report offline. If that fails, the vault stays Private and sends
+ * nothing, the error says so, and every regular sync tries again until the
+ * report is down (runShareSync).
  */
 export async function takeOfflineIfPrivate(plugin: RadialTimelinePlugin, sentAt: CommunityShareSettings): Promise<void> {
     const running = takingOffline.get(plugin);
     if (running) return running;
     const live = normalizeCommunityShareSettings(plugin.settings.communityShare);
     if (deriveCommunityShareMode(live) !== 'private' || latestReportState(live) !== 'live'
-        || !isSameConnection(live.connection, sentAt.connection)) return;
+        || live.connection.status !== 'connected' || !isSameConnection(live.connection, sentAt.connection)) return;
     const work = (async () => {
         try {
             await revokeCommunityShareReport(plugin);
         } catch (error) {
-            commitCommunityShare(plugin, now => (deriveCommunityShareMode(now) !== 'private' || !isSameConnection(now.connection, sentAt.connection) ? now : {
-                ...now,
-                enabled: sentAt.enabled,
-                audience: sentAt.audience,
-                tier: sentAt.tier,
-                sceneTextLevel: sentAt.sceneTextLevel,
-                fieldPolicy: sentAt.fieldPolicy,
-                manualPublishEnabled: sentAt.manualPublishEnabled,
-                scheduledPublishEnabled: false
-            }));
-            await plugin.saveSettings();
             console.warn('The report could not be taken offline after Private was chosen:', error instanceof Error ? error.message : error);
-            throw new CommunityShareError('take_offline_failed', t('ui.communityShareSection.takeOfflineFailed'));
+            const message = t('ui.communityShareSection.takeOfflineLater');
+            // On the page until the report is down.
+            if (isSameConnection(normalizeCommunityShareSettings(plugin.settings.communityShare).connection, sentAt.connection)
+                && plugin.settings.communityShare?.lastError !== message) {
+                commitCommunityShare(plugin, now => ({ ...now, lastError: message }));
+                await plugin.saveSettings();
+            }
+            throw new CommunityShareError('take_offline_failed', message);
         }
     })();
     takingOffline.set(plugin, work);
@@ -1968,8 +1964,10 @@ function isDailyBackfillDue(settings: CommunityShareSettings): boolean {
  * (same auto-stop rule as the report sync); transient failures only log to
  * the console, never Notices, never repeated history entries.
  */
-export async function syncCommunityDailyIfEligible(plugin: RadialTimelinePlugin): Promise<void> {
+export async function syncCommunityDailyIfEligible(plugin: RadialTimelinePlugin, sentOn?: CommunityShareConnectionSettings): Promise<void> {
     const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
+    // It rides along with a report: another account connected meanwhile did not ask for it.
+    if (sentOn && !isSameConnection(current.connection, sentOn)) return;
     if (!current.enabled || current.sharingPaused) return;
     if (current.connection.status !== 'connected' || !current.connection.connectionId || !current.connection.secretId) return;
     if (current.audience !== 'public' || current.tier !== 4) return;
@@ -2099,6 +2097,11 @@ export function syncCommunityShareIfDue(plugin: RadialTimelinePlugin): Promise<'
 
 async function runShareSync(plugin: RadialTimelinePlugin): Promise<'synced' | 'skipped' | 'failed'> {
     const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
+    try {
+        await takeOfflineIfPrivate(plugin, current);
+    } catch {
+        return 'failed'; // SAFE: takeOfflineIfPrivate has logged why, and the next sync tries again
+    }
     if (!current.enabled || !current.scheduledPublishEnabled) return 'skipped';
     // Belt-and-braces alongside scheduledPublishEnabled: a paused vault never
     // pushes, even if some path left the schedule flag on.
@@ -2115,7 +2118,7 @@ async function runShareSync(plugin: RadialTimelinePlugin): Promise<'synced' | 's
             // syncCommunityDailyIfEligible applies its own pause/tier/connection
             // gates and records the marker only on server success.
             // The same goes for the vault's ID while it isn't settled.
-            if (await isVaultIdUnsettled(plugin, current.connection.secretId) || isDailyBackfillDue(current)) await syncCommunityDailyIfEligible(plugin);
+            if (await isVaultIdUnsettled(plugin, current.connection.secretId) || isDailyBackfillDue(current)) await syncCommunityDailyIfEligible(plugin, current.connection);
             return 'skipped';
         }
         // A Pause or Disconnect that landed while the preview was building is
@@ -2139,7 +2142,7 @@ async function runShareSync(plugin: RadialTimelinePlugin): Promise<'synced' | 's
         await publishCommunityShareReport(plugin, 'scheduled');
         // Companion daily-aggregate sync rides along with the successful
         // report sync; it handles its own failures and never throws.
-        await syncCommunityDailyIfEligible(plugin);
+        await syncCommunityDailyIfEligible(plugin, current.connection);
         return 'synced';
     } catch (error) {
         const code = error instanceof CommunityShareError ? error.code : 'sync_failed';

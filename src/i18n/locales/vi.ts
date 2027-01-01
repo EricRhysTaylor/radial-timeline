@@ -3714,6 +3714,7 @@ export const vi: DeepPartial<TranslationKeys> = {
             "makePrivateMessage": "lấy dữ liệu được chia sẻ hiện tại của nó ngoại tuyến? Tài khoản trang web, hồ sơ, sách, bài đăng và lịch sử chia sẻ của bạn vẫn được giữ nguyên.",
             "makePrivateConfirm": "làm riêng tư",
             "takeOfflineFailed": "Không thể lấy dữ liệu được chia sẻ hiện tại ngoại tuyến.",
+            "takeOfflineLater": "Báo cáo của bạn vẫn còn trên Community. Không thể gỡ báo cáo xuống. Radial Timeline sẽ thử lại khi Obsidian đang mở.",
             "privateOfflineNotice": "Kho này đang ở chế độ riêng tư và dữ liệu đã chia sẻ hiện đang ngoại tuyến.",
             "levelChangedNotice": "Mức độ chia sẻ đã thay đổi. Xem lại bản xem trước, sau đó bắt đầu chia sẻ lại.",
             "noActiveProject": "Không có dự án hoạt động nào được chọn",

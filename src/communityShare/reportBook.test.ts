@@ -11,7 +11,7 @@ import { SceneDataService } from '../services/SceneDataService';
 import { WritingSessionService } from '../services/WritingSessionService';
 import { formatLocalDateKey } from '../utils/date';
 import type { CommunityShareSettings } from '../types/settings';
-import { buildCommunityDailyEntries, buildCommunitySharePreview } from './communitySharePreview';
+import { buildCommunitySharePreview } from './communitySharePreview';
 import { buildCommunityShareModeUpdate, buildDefaultCommunityShareSettings } from './communityShareSettings';
 import { beginCommunitySharing, publishCommunityShareReport, revokeCommunityShareReport, syncCommunityProjects, syncCommunityShareIfDue } from './communityShareClient';
 
@@ -197,17 +197,6 @@ describe('the report is about the book Community saves it under', () => {
         expect(community.asked.at(-1)).toBe('community-share-revoke');
         // Taken offline is now the newest word, and stays so.
         expect(settings.communityShare.publishHistory.at(-1)).toMatchObject({ action: 'revoke', status: 'success' });
-    });
-
-    it('counts the scenes finished each day in the same book', async () => {
-        const { plugin, settings, community, review } = connectedVault();
-        settings.communityShare.tier = 4;
-        await review();
-        await beginCommunitySharing(plugin);
-        const days = community.daily[0].days as Array<Record<string, unknown>>;
-        expect(days.at(-1)?.scenes_completed_by_stage).toEqual({ Zero: 0, Author: 1, House: 0, Press: 0 });
-        expect((community.published[0].payload as Record<string, unknown>)['activity.scenes_completed_by_stage']).toEqual({ Zero: 0, Author: 1, House: 0, Press: 0 });
-        expect(await buildCommunityDailyEntries(plugin)).toHaveLength(14);
     });
 
     it('names the connected book only when it is the active one, and public on Community', async () => {

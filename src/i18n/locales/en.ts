@@ -4262,6 +4262,7 @@ export const en = {
             makePrivateMessage: 'Take its current shared data offline? Your website account, profile, books, posts, and sharing history stay in place.',
             makePrivateConfirm: 'Make private',
             takeOfflineFailed: 'Could not take the current shared data offline.',
+            takeOfflineLater: 'Your report is still on Community. It could not be taken offline. Radial Timeline tries again while Obsidian is open.',
             privateOfflineNotice: 'This vault is private and its current shared data is offline.',
             levelChangedNotice: 'Sharing level changed. Review the preview, then begin sharing again.',
             noActiveProject: 'No active project selected',

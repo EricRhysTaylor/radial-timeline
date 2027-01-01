@@ -227,6 +227,26 @@ describe('Story beats Design tab', () => {
         expect(view.container.find('ert-custom-beat-add-row')[0].find('ert-beat-name-input')[0].value).toBe('');
     });
 
+    it('keeps a renamed beat when the same tap adds or deletes another', async () => {
+        const names = (view: ReturnType<typeof mount>) => view.settings.books[0].beatWorkspace.tabsById['tab-a'].beats.map(beat => beat.name);
+        const renamed = '3.01 The Birlstone Murder at the Manor';
+        const press = (button: FakeElement | undefined) => (button as FakeElement & { onclick: () => void }).onclick();
+        // A tap leaves the field and presses the button before the list is drawn again.
+        const adding = mount();
+        adding.rename('Birlstone', renamed);
+        press(adding.container.find('ert-beat-add-btn')[0]);
+        await settle();
+        expect(names(adding)).toContain(renamed);
+        expect(names(adding)).toHaveLength(3);
+        const deleting = mount();
+        vi.mocked(confirmWithErtModal).mockResolvedValue(true);
+        const trash = deleting.row('Coded Warning').find('ert-iconBtn').at(-1);
+        deleting.rename('Birlstone', renamed);
+        press(trash);
+        await settle();
+        expect(names(deleting)).toEqual([renamed]);
+    });
+
     it('keeps it while all of Settings is drawn again, as when another computer\'s settings arrive', async () => {
         const first = mount();
         await settle();

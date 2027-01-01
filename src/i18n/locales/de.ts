@@ -3706,6 +3706,7 @@ export const de: DeepPartial<TranslationKeys> = {
             makePrivateMessage: 'Die aktuell geteilten Daten offline nehmen? Ihr Website-Konto, Ihr Profil, Ihre Bücher, Beiträge und Ihr Freigabeverlauf bleiben bestehen.',
             makePrivateConfirm: 'Privat machen',
             takeOfflineFailed: 'Die aktuell geteilten Daten konnten nicht offline genommen werden.',
+            takeOfflineLater: 'Dein Bericht ist noch auf Community. Er konnte nicht offline genommen werden. Radial Timeline versucht es erneut, solange Obsidian geöffnet ist.',
             privateOfflineNotice: 'Dieser Vault ist privat und seine aktuell geteilten Daten sind offline.',
             levelChangedNotice: 'Freigabestufe geändert. Prüfen Sie die Vorschau und beginnen Sie dann erneut mit dem Teilen.',
             noActiveProject: 'Kein aktives Projekt ausgewählt',

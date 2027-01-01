@@ -413,8 +413,6 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
     const selectedFields = getSelectedFieldLabels(settings);
     const communityAprCampaigns = (plugin.settings.authorProgress?.campaigns ?? []) // SAFE: no campaigns configured means none of them are community-bound
         .filter(campaign => campaign.sendToCommunity);
-    const reportState = latestReportState(settings);
-    const hasLiveReport = reportState === 'live';
     const viewState = getViewState(containerEl);
 
     const redraw = () => {

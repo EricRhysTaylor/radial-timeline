@@ -19,7 +19,9 @@
  *     sharing level. It is an authored post (equivalent to typing on the
  *     website feed), not data exhaust. It may carry `bookKey`, the Book
  *     Manager id of the book the post is filed under (sessionPostBookId),
- *     never a book title.
+ *     never a book title. It may carry `stats.day`, the day's total in
+ *     minutes or words against the author's daily target
+ *     (buildSessionPostDay): two figures, never the date or its sessions.
  *
  * NEVER emitted to friends or community at any tier:
  *   - scenePaths
@@ -118,6 +120,12 @@ export function projectPrivate(record: WritingSessionRecord): PrivateSessionLogR
 
 /** Server-enforced community_posts body length limits. */
 export const SESSION_FEED_POST_BODY_MAX = 1000;
+/** The author's total for the session's day against their daily target. */
+export interface SessionPostDay {
+    unit: 'minutes' | 'words';
+    done: number;
+    target: number;
+}
 export interface SessionFeedPost {
     audience: 'community';
     /** Post text: stats headline plus the author's note. Never paths or raw titles. */
@@ -127,6 +135,8 @@ export interface SessionFeedPost {
         minutes: number;
         words?: number;
         mode: WritingSessionMode;
+        /** Absent when the author has no daily target for this kind of session. */
+        day?: SessionPostDay;
     };
     /**
      * The Book Manager id of the book the post is filed under (the key project
@@ -183,7 +193,7 @@ const FEED_MODE_LABELS: Record<WritingSessionMode, string> = {
  * The book goes only as `bookKey`, the id the server matches inside the
  * author's own books.
  */
-export function projectSessionFeedPost(record: WritingSessionRecord, bookKey?: string): SessionFeedPost {
+export function projectSessionFeedPost(record: WritingSessionRecord, bookKey?: string, day?: SessionPostDay): SessionFeedPost {
     const minutes = Math.max(1, Math.round((record.elapsedMs ?? 0) / 60000)); // SAFE: elapsedMs is optional; the Math.max(1) floor keeps a logged session from reading as zero-length
     const words = record.mode === 'drafting' || (record.wordsAdded ?? 0) > 0 // SAFE: wordsAdded is optional; no recorded delta reads as no words added
         ? Math.max(0, record.wordsAdded ?? 0) || undefined // SAFE: wordsAdded is optional, and a zero delta is omitted from the log line entirely
@@ -200,7 +210,7 @@ export function projectSessionFeedPost(record: WritingSessionRecord, bookKey?: s
     return {
         audience: 'community',
         body,
-        stats: { minutes, words, mode: record.mode },
+        stats: { minutes, words, mode: record.mode, ...(day ? { day } : {}) },
         ...(bookKey ? { bookKey } : {}),
     };
 }

@@ -9377,6 +9377,8 @@ export const en = {
             noteDescPrivate: 'Optional private note about what you worked on.',
             postToFeedName: 'Post to community feed',
             postToFeedDesc: 'Share this progress summary and note on your public feed. Turn off to keep the note private.',
+            postDayWords: 'The post also shows your daily target: {{done}} of {{target}} words that day.',
+            postDayMinutes: 'The post also shows your daily target: {{done}} of {{target}} minutes that day.',
         },
         writingSessionService: {
             alreadyActive: 'A writing session is already active.',

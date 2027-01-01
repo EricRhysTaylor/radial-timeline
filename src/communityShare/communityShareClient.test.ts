@@ -2295,6 +2295,12 @@ describe('standing-share exits: begin, pause, resume, session post', () => {
             session: { minutes: 30, words: 500, mode: 'drafting' }
         });
 
+        // The day against the daily target travels inside the session stats.
+        const day = { unit: 'words' as const, done: 620, target: 500 };
+        await postSessionToCommunityFeed(plugin as never, { ...post, stats: { ...post.stats, day } });
+        expect((JSON.parse((request.mock.calls.at(-1)?.[0] as { body: string }).body) as Record<string, unknown>).session)
+            .toEqual({ minutes: 30, words: 500, mode: 'drafting', day });
+
         // With the session's book, its Book Manager id goes as plugin_book_key, and nothing else is added.
         await postSessionToCommunityFeed(plugin as never, { ...post, bookKey: 'book-2' });
         const withBook = JSON.parse((request.mock.calls.at(-1)?.[0] as { body: string }).body) as Record<string, unknown>;

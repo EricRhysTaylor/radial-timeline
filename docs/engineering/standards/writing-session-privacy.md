@@ -189,6 +189,12 @@ book active when the session began. Each scene is placed in a book by its
 source folder (`getBookIdForPath`). The server matches the id only inside the
 author's own books.
 
+Since 2027-01-01 the post also carries `stats.day`: the day's total in minutes
+or words, this session included, and the author's daily target from Settings
+(`buildSessionPostDay`). It is two figures and a unit, never the date and never
+the other sessions behind the total. It is left out when that target is not
+set. The save modal shows the two figures under the toggle before saving.
+
 ### Any level, per session: the Desk Lamp
 
 The Desk Lamp is independent of the sharing level: it works at Private too.

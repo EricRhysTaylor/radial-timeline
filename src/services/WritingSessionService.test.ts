@@ -8,6 +8,7 @@ import {
     buildDailyWritingStats,
     buildDailyWritingSessionProgress,
     buildCorruptSessionLogPath,
+    buildSessionPostDay,
     buildWritingRangeStats,
     collectSceneCompletionEvents,
     followSessionPathRename,
@@ -184,6 +185,41 @@ describe('WritingSessionService pure helpers', () => {
         expect(stats.sessionsCompleted).toBe(2);
         expect(stats.remainingMinutes).toBe(5);
         expect(stats.overGoalMinutes).toBe(0);
+    });
+
+    describe('the daily target on a community feed post', () => {
+        const at = (id: string, over: Partial<WritingSessionRecord> = {}): WritingSessionRecord => ({
+            id, mode: 'drafting', startedAt: '2026-05-12T16:00:00.000Z', endedAt: '2026-05-12T16:30:00.000Z',
+            sessionDate: '2026-05-12', elapsedMs: 30 * 60000, wordsAdded: 300, source: 'timer', ...over,
+        });
+        const both = { dailyTargetMinutes: 60, dailyTargetWords: 500 };
+        const earlier = [at('a', { wordsAdded: 320 }), at('b', { mode: 'revising', wordsAdded: 50, elapsedMs: 10 * 60000 }), at('c', { sessionDate: '2026-05-11' })];
+
+        it('totals the session\'s own day, counting the session once', () => {
+            const session = at('now');
+            const words = { unit: 'words', done: 620, target: 500 };
+            expect(buildSessionPostDay({ session, targetMode: 'words', sessions: earlier, ...both })).toEqual(words);
+            expect(buildSessionPostDay({ session, targetMode: 'words', sessions: [...earlier, session], ...both })).toEqual(words);
+            expect(buildSessionPostDay({ session, targetMode: 'time', sessions: earlier, ...both })).toEqual({ unit: 'minutes', done: 70, target: 60 });
+        });
+
+        it('credits a backdated session to the day it is saved under', () => {
+            expect(buildSessionPostDay({ session: at('now', { sessionDate: '2026-05-11' }), targetMode: 'words', sessions: earlier, ...both }))
+                .toEqual({ unit: 'words', done: 600, target: 500 });
+        });
+
+        it('uses minutes for a "both" session with no drafted words or no word target', () => {
+            const minutes = { unit: 'minutes', done: 70, target: 60 };
+            expect(buildSessionPostDay({ session: at('now'), targetMode: 'both', sessions: earlier, ...both })?.unit).toBe('words');
+            expect(buildSessionPostDay({ session: at('now', { wordsAdded: undefined }), targetMode: 'both', sessions: earlier, ...both })).toEqual(minutes);
+            expect(buildSessionPostDay({ session: at('now'), targetMode: 'both', sessions: earlier, dailyTargetMinutes: 60 })).toEqual(minutes);
+        });
+
+        it('is absent when the target for that kind of session is not set', () => {
+            expect(buildSessionPostDay({ session: at('now'), targetMode: 'words', sessions: earlier, dailyTargetMinutes: 60 })).toBeUndefined();
+            expect(buildSessionPostDay({ session: at('now'), targetMode: 'time', sessions: earlier, dailyTargetWords: 500 })).toBeUndefined();
+            expect(buildSessionPostDay({ session: at('now', { mode: 'revising' }), targetMode: 'words', sessions: earlier, ...both })).toBeUndefined();
+        });
     });
 
     it('starts a new day fresh when there are no completed sessions for that date', () => {

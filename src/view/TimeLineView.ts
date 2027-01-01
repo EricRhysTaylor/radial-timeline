@@ -2446,6 +2446,9 @@ export class RadialTimelineView extends ItemView {
             const feedShare = {
                 eligible: canPostSessionsToFeed(this.plugin),
                 defaultOn: service.isPostSessionsToFeedEnabled(),
+                dayFor: (figures: { sessionDate: string; elapsedMs: number; wordsAdded?: number }) => service.getSessionPostDay({
+                    id: active.id, mode: active.mode, startedAt: active.startedAt, endedAt: new Date().toISOString(), ...figures,
+                }, active.targetMode),
             };
             new WritingSessionCompletionModal(this.app, active, service.getActiveElapsedMs(), sceneSuggestions, {
                 typedWords: active.typedWords,
@@ -2467,7 +2470,7 @@ export class RadialTimelineView extends ItemView {
                         try {
                             await service.setPostSessionsToFeed(completion.postToFeed);
                             if (completion.postToFeed) {
-                                await postSessionToCommunityFeed(this.plugin, projectSessionFeedPost(record, this.sessionPostBook(record)));
+                                await postSessionToCommunityFeed(this.plugin, projectSessionFeedPost(record, this.sessionPostBook(record), service.getSessionPostDay(record, active.targetMode)));
                                 new Notice(t('ui.timeLineView.postedToFeed'));
                             }
                         } catch (postError) {

@@ -31,6 +31,13 @@ describe('Community Share settings', () => {
         expect(Object.values(settings.fieldPolicy).every(value => value === false)).toBe(true);
     });
 
+    it('drops a missing-key error saved by an earlier version, in any language, and keeps every other', () => {
+        for (const lastError of ['The private connection secret is missing. Reconnect Community Share.', 'Falta el secreto de la conexión privada. Vuelva a conectar la comunidad compartida.']) {
+            expect(normalizeCommunityShareSettings({ lastError }).lastError).toBeUndefined();
+        }
+        expect(normalizeCommunityShareSettings({ lastError: 'Could not pause sharing. Try again.' }).lastError).toBe('Could not pause sharing. Try again.');
+    });
+
     it('normalizes future launch fields back off and keeps the standing share state', () => {
         const settings = normalizeCommunityShareSettings({
             enabled: true,

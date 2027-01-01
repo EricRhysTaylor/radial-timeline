@@ -86,9 +86,9 @@ function headingLevel(pPr: string): number | null {
     const heading = style.match(/^Heading\s?([1-9])$/i);
     if (heading) return Math.min(Number(heading[1]), 3);
   }
-  // Localized style names still carry the outline level (0-based).
+  // Localized style names still carry the outline level (0-based). Word writes 9 for "Body Text".
   const outline = pPr.match(/<w:outlineLvl\s[^>]*w:val="(\d+)"/)?.[1];
-  if (outline !== undefined) return Math.min(Number(outline) + 1, 3);
+  if (outline !== undefined && Number(outline) < 9) return Math.min(Number(outline) + 1, 3);
   return null;
 }
 

@@ -391,3 +391,10 @@ describe('settings copies', () => {
         expect(bookSetup(restored, 'b')).toEqual(timelineSetup(before()));
     });
 });
+
+describe('the number of acts', () => {
+    it('keeps what a book already has, however many', () => {
+        expect([201, 200, 1, Number.NaN].map(normalizeActCount)).toEqual([201, 200, 3, 3]);
+        expect(getConfiguredActCount({ ...DEFAULT_SETTINGS, actCount: 201 })).toBe(201);
+    });
+});

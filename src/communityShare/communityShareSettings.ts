@@ -3,6 +3,7 @@ import type {
     CommunityDailyBackfillRecord,
     CommunityDeskLampsRecord,
     CommunityShareAudience,
+    CommunitySharePublishHistoryEntry,
     CommunityServerDisconnect,
     CommunityShareConnectionSettings,
     CommunityShareFieldKey,
@@ -12,6 +13,10 @@ import type {
     CommunitySharingNoticeOwed,
     CommunityTimelineShareRecord
 } from '../types/settings';
+import { isTextInAnyLanguage } from '../i18n';
+
+/** How 9.6.0 and earlier said in English that the key is missing. */
+const OLD_SECRET_MISSING = 'The private connection secret is missing. Reconnect Community Share.';
 
 export const COMMUNITY_SHARE_SCHEMA_VERSION = 1;
 
@@ -460,6 +465,20 @@ export function deskLampChoices(settings: CommunityShareSettings): { audience: s
     return { audience: record.audience, activeSessionId: record.activeSessionId };
 }
 
+/**
+ * The last 25 entries, and always the newest one that says whether a report is
+ * live. Failed updates can fill the list; without that entry, choosing Private
+ * would leave the report online.
+ */
+function recentHistory(history: CommunitySharePublishHistoryEntry[]): CommunitySharePublishHistoryEntry[] {
+    const recent = history.slice(-25);
+    const saysReportState = (entry: CommunitySharePublishHistoryEntry) => entry?.status === 'success'
+        && (entry.action === 'publish' || entry.action === 'sync' || entry.action === 'revoke' || entry.action === 'delete');
+    if (recent.some(saysReportState)) return recent;
+    const newest = history.filter(saysReportState).pop();
+    return newest ? [newest, ...recent.slice(1)] : recent;
+}
+
 export function normalizeCommunityShareSettings(raw?: Partial<CommunityShareSettings>): CommunityShareSettings {
     // Legacy `dailyBackfillVersion` (unreleased, PR #44) was one scalar per
     // vault: it cannot say which profile/connection received the backfill or
@@ -490,7 +509,7 @@ export function normalizeCommunityShareSettings(raw?: Partial<CommunityShareSett
     const connection = input?.connection ?? defaults.connection;
     const preview = input?.preview ?? defaults.preview;
     const publishHistory = Array.isArray(input?.publishHistory)
-        ? input.publishHistory.slice(-25)
+        ? recentHistory(input.publishHistory)
         : [];
 
     return {
@@ -540,7 +559,8 @@ export function normalizeCommunityShareSettings(raw?: Partial<CommunityShareSett
             summary: preview.summary
         },
         publishHistory,
-        lastError: input?.lastError,
+        // Up to 9.6.0 a missing key was saved here, though the key is one computer's own and this travels to the others.
+        lastError: input?.lastError && (input.lastError === OLD_SECRET_MISSING || isTextInAnyLanguage(input.lastError, 'ui.communityShareClient.secretMissing')) ? undefined : input?.lastError,
         dailyBackfill: normalizeDailyBackfill(input?.dailyBackfill),
         deskLamps: normalizeDeskLamps(input?.deskLamps),
         timelineShares: normalizeTimelineShares(input?.timelineShares),

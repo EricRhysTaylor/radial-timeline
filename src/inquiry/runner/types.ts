@@ -132,6 +132,8 @@ export interface InquiryRunExecutionOptions {
     activityJobId?: number;
     onProgress?: (event: InquiryRunProgressEvent) => void;
     shouldAbort?: () => boolean;
+    /** The Local server (localServerKey) the author started on, when this run is one of several. */
+    localServer?: string;
     forceFreshRun?: boolean;
     /**
      * Send the call without provider prompt caching. For a one-shot call whose
@@ -143,7 +145,7 @@ export interface InquiryRunExecutionOptions {
      * Asked before a cut-off one-pass answer is split into smaller calls
      * (each billed). Without it, or on a no, the run stops instead.
      */
-    confirmChunkedRun?: (request: { passCount: number }) => Promise<boolean>;
+    confirmChunkedRun?: (request: { passCount: number; isLocal: boolean }) => Promise<boolean>;
 }
 
 export interface InquiryRunTrace {

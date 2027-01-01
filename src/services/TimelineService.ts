@@ -116,19 +116,9 @@ export class TimelineService implements Disposable {
     private executeScheduledRender(): void {
         if (!this.pendingRequest) return;
 
-        const views = this.getTimelineViews();
-
-        // Performance optimization: Only refresh the ACTIVE timeline view
-        const activeLeaf = this.app.workspace.getActiveViewOfType(RadialTimelineView);
-        if (activeLeaf) {
-            activeLeaf.refreshTimeline();
-        } else {
-            // No active timeline view, refresh the first one found
-            const firstView = views[0];
-            if (firstView) {
-                firstView.refreshTimeline();
-            }
-        }
+        // Every open timeline shows the same notes and settings. Each one compares them with what it last
+        // drew, so a timeline with nothing new to show is not drawn again.
+        this.getTimelineViews().forEach(view => view.refreshTimeline());
 
         // Clear pending request
         this.pendingRequest = null;

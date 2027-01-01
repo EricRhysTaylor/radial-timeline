@@ -19,6 +19,7 @@ import { getEffectiveWhen, keepsDateOnly } from './types';
 import { appendWhenChanges, type WhenChangeRecord } from './whenChangeLog';
 import { dateClock, formatWhenClock, toRawWhenValue } from '../utils/date';
 import { homeDateToSceneWhen, TIME_ZONE_KEY } from '../utils/sceneClock';
+import { isMappedElsewhere } from '../utils/pulseUpdate';
 import { FLOATING_ZONE, wallClockToMoment } from '../utils/timeZones';
 import { worldWhenTextAt } from '../utils/worldClock';
 import { t } from '../i18n';
@@ -29,18 +30,25 @@ import type { PlanetaryProfile } from '../types';
  * or spacing) keeps it where it is; one that has none gets it right after When,
  * where the scene template puts it. An empty value is written as the template
  * writes it, `Time zone:` with nothing after it.
+ *
+ * When the author gave the name to another property, that property is theirs: a
+ * time zone has nowhere to go, and the save stops with their words in place.
  */
 export function setTimeZoneAfterWhen(fm: Record<string, unknown>, text: string, mappings?: Record<string, string>): void {
     const value = text.trim() ? text.trim() : null;
     const existing = authoredKeyOf(fm, TIME_ZONE_KEY, mappings);
-    if (existing) {
+    if (existing && !isMappedElsewhere(existing, TIME_ZONE_KEY, mappings)) {
         fm[existing] = value;
         return;
+    }
+    const zoneKey = authorKeyFromMappings(TIME_ZONE_KEY, mappings);
+    if (isMappedElsewhere(zoneKey, TIME_ZONE_KEY, mappings) || authoredKeyOf({ [zoneKey]: value }, TIME_ZONE_KEY, mappings) === undefined) {
+        if (value === null) return;
+        throw new Error(t('ui.sceneWhen.zoneNameTaken', { name: zoneKey }));
     }
     const entries = Object.entries(fm);
     const whenKey = whenKeyOf(fm, mappings);
     const whenIndex = entries.findIndex(([key]) => key === whenKey);
-    const zoneKey = authorKeyFromMappings(TIME_ZONE_KEY, mappings);
     entries.splice(whenIndex >= 0 ? whenIndex + 1 : entries.length, 0, [zoneKey, value]);
     for (const key of Object.keys(fm)) delete fm[key];
     for (const [key, entry] of entries) fm[key] = entry;

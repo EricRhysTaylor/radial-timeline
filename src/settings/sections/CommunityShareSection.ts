@@ -18,7 +18,10 @@ import {
 import {
     CommunityShareError,
     beginCommunitySharing,
+    latestReportState,
+    takeOfflineIfPrivate,
     commitCommunityShare,
+    isThisComputersKeyProblem,
     syncCommunityProjectsIfConnected,
     disconnectCommunityShare,
     fetchCommunityShareContext,
@@ -198,17 +201,6 @@ function hasReadyPreview(settings: CommunityShareSettings): boolean {
     return settings.preview.status === 'ready' && Boolean(settings.preview.previewHash && settings.preview.payloadHash);
 }
 
-function latestReportState(settings: CommunityShareSettings): 'live' | 'revoked' | 'deleted' | 'none' {
-    for (let index = settings.publishHistory.length - 1; index >= 0; index -= 1) {
-        const entry = settings.publishHistory[index];
-        if (entry.status !== 'success') continue;
-        if (entry.action === 'publish' || entry.action === 'sync') return 'live';
-        if (entry.action === 'revoke') return 'revoked';
-        if (entry.action === 'delete') return 'deleted';
-    }
-    return 'none';
-}
-
 function getSelectedFieldLabels(settings: CommunityShareSettings): string[] {
     return COMMUNITY_SHARE_FIELD_KEYS
         .filter(key => settings.fieldPolicy[key])
@@ -320,11 +312,21 @@ export function describeVaultToCommunity(settings: CommunityShareSettings, count
 interface SharingButton { setDisabled(disabled: boolean): unknown; setButtonText(text: string): unknown; }
 
 /**
+ * Keep why a Community action failed as the section's last error. A problem with this computer's key is not kept:
+ * the vault's settings travel to its other computers, and this one already shows Reconnect.
+ */
+function keepLastError(plugin: RadialTimelinePlugin, error: unknown, message: string): void {
+    if (error instanceof CommunityShareError && isThisComputersKeyProblem(error.code)) return;
+    commitCommunityShare(plugin, live => ({ ...live, lastError: message }));
+    void plugin.saveSettings();
+}
+
+/**
  * Run a sharing button's work (Begin, Pause or Resume). While it runs the button is disabled; if it fails, the
  * reason is kept as the section's last error and shown, and the button works again.
  */
 export async function runSharingButton(plugin: RadialTimelinePlugin, button: SharingButton, options: {
-    idleText: string; busyText?: string; enabled: boolean; failed: string; work: () => Promise<unknown>; done: () => void;
+    idleText: string; busyText?: string; enabled: boolean; failed: string; work: () => Promise<unknown>; done: () => void; redraw?: () => void;
 }): Promise<void> {
     button.setDisabled(true);
     if (options.busyText) button.setButtonText(options.busyText);
@@ -332,12 +334,11 @@ export async function runSharingButton(plugin: RadialTimelinePlugin, button: Sha
         await options.work();
     } catch (error) {
         const message = error instanceof CommunityShareError ? error.message : options.failed;
-        const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
-        plugin.settings.communityShare = normalizeCommunityShareSettings({ ...current, lastError: message });
-        void plugin.saveSettings();
+        keepLastError(plugin, error, message);
         new Notice(message);
         button.setButtonText(options.idleText);
         button.setDisabled(!options.enabled);
+        options.redraw?.(); // The level can have changed while it was sent.
         return;
     }
     options.done();
@@ -358,7 +359,14 @@ function renderSharingAction(
                 idleText, busyText: t('ui.communityShareSection.resumingButton'), enabled: true,
                 failed: t('ui.communityShareSection.resumeFailed'),
                 work: () => resumeCommunitySharing(plugin),
-                done: () => { new Notice(t('ui.communityShareSection.resumedNotice')); redraw(); },
+                redraw,
+                done: () => {
+                    // Not when the author paused again or chose Private meanwhile.
+                    if (normalizeCommunityShareSettings(plugin.settings.communityShare).scheduledPublishEnabled) {
+                        new Notice(t('ui.communityShareSection.resumedNotice'));
+                    }
+                    redraw();
+                },
             }));
         } else if (state.action === 'pause') {
             const idleText = t('ui.communityShareSection.pauseButton');
@@ -373,7 +381,14 @@ function renderSharingAction(
                 idleText, busyText: t('ui.communityShareSection.startingButton'), enabled: canBegin,
                 failed: t('ui.communityShareSection.beginFailed'),
                 work: () => beginCommunitySharing(plugin),
-                done: () => { new Notice(t('ui.communityShareSection.sharingOnNotice')); redraw(); },
+                redraw,
+                done: () => {
+                    // Not when the author paused or changed the connection or level while the first report was sent.
+                    if (normalizeCommunityShareSettings(plugin.settings.communityShare).scheduledPublishEnabled) {
+                        new Notice(t('ui.communityShareSection.sharingOnNotice'));
+                    }
+                    redraw();
+                },
             }));
         }
     });
@@ -407,8 +422,6 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
     const selectedFields = getSelectedFieldLabels(settings);
     const communityAprCampaigns = (plugin.settings.authorProgress?.campaigns ?? []) // SAFE: no campaigns configured means none of them are community-bound
         .filter(campaign => campaign.sendToCommunity);
-    const reportState = latestReportState(settings);
-    const hasLiveReport = reportState === 'live';
     const viewState = getViewState(containerEl);
 
     const redraw = () => {
@@ -452,10 +465,7 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
     // ─────────────────────────────────────────────────────────────────────────
     const headerHost = section.createDiv({ cls: 'ert-community-header-host' });
     const pendingMatches = isConnected ? openBookMatches(plugin) : [];
-    // Older versions saved the English message itself. A healthy connection clears either warning.
-    const missingKeyWarning = settings.lastError === t('ui.communityShareClient.secretMissing')
-        || settings.lastError === 'The private connection secret is missing. Reconnect Community Share.';
-    const hasVisibleLastError = Boolean(settings.lastError && (!isConnected || !missingKeyWarning));
+    const hasVisibleLastError = Boolean(settings.lastError);
     let connectionUnhealthy = false;
     let accountPausedActive = false;
     let manageControl: { button: HTMLButtonElement; chevron: HTMLElement } | undefined;
@@ -719,16 +729,14 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
                     redraw();
                 } catch (error) {
                     const message = error instanceof CommunityShareError ? error.message : t('ui.communityShareSection.disconnectFailed');
-                    const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
-                    plugin.settings.communityShare = normalizeCommunityShareSettings({ ...current, lastError: message });
-                    void plugin.saveSettings();
+                    keepLastError(plugin, error, message);
                     new Notice(message);
                     button.setButtonText(t('ui.communityShareSection.disconnectButton'));
                     button.setDisabled(false);
                 }
             }));
         renderConnectionCodeSetting(replacementContainer);
-        if (hasVisibleLastError && settings.lastError) {
+        if (settings.lastError) {
             statusRow.descEl.createDiv({ cls: [ERT_CLASSES.FIELD_NOTE, 'ert-field-note--paragraph'], text: settings.lastError });
         }
     } else {
@@ -903,7 +911,7 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
                     fitSelectToSelectedLabel(dropdown.selectEl, { minPx: 112, maxPx: 460, extraPx: 18 });
                     return;
                 }
-                if (nextMode === 'private' && hasLiveReport) {
+                if (nextMode === 'private' && latestReportState(getCommunitySettings(plugin)) === 'live') {
                     const confirmed = await confirmWithErtModal(plugin.app, {
                         title: t('ui.communityShareSection.makePrivateTitle'),
                         message: t('ui.communityShareSection.makePrivateMessage'),
@@ -931,13 +939,22 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
                 // the two changes nothing the report sends.
                 const reportChanges = update.tier !== settings.tier
                     || JSON.stringify(update.fieldPolicy) !== JSON.stringify(settings.fieldPolicy);
-                if (settings.scheduledPublishEnabled && nextMode !== mode && reportChanges) {
+                // Read now: sharing can have begun, or a report arrived, since this page was drawn.
+                const before = getCommunitySettings(plugin);
+                if (before.scheduledPublishEnabled && nextMode !== mode && reportChanges) {
                     update.scheduledPublishEnabled = false;
                     new Notice(nextMode === 'private'
                         ? t('ui.communityShareSection.privateOfflineNotice')
                         : t('ui.communityShareSection.levelChangedNotice'));
                 }
                 await save(update);
+                if (nextMode !== 'private') return;
+                try {
+                    await takeOfflineIfPrivate(plugin, before);
+                } catch (error) {
+                    new Notice(error instanceof CommunityShareError ? error.message : t('ui.communityShareSection.takeOfflineFailed'));
+                    redraw();
+                }
             });
             fitSelectToSelectedLabel(dropdown.selectEl, { minPx: 112, maxPx: 460, extraPx: 18 });
         });
@@ -1023,7 +1040,8 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
         } catch (error) {
             const message = error instanceof Error ? error.message : t('ui.communityShareSection.previewBuildFailed');
             const live = normalizeCommunityShareSettings(plugin.settings.communityShare);
-            if (live.preview.status === 'blocked' && live.lastError === message) return;
+            const aboutKey = error instanceof CommunityShareError && isThisComputersKeyProblem(error.code);
+            if (live.preview.status === 'blocked' && (aboutKey || live.lastError === message)) return;
             commitCommunityShare(plugin, state => ({
                 ...state,
                 preview: {
@@ -1032,7 +1050,7 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
                     previewHash: undefined,
                     payloadHash: undefined
                 },
-                lastError: message
+                lastError: aboutKey ? state.lastError : message
             }));
             await plugin.saveSettings();
             redraw();

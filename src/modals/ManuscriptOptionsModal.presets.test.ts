@@ -386,6 +386,22 @@ describe.each([['the computer', true], ['a tablet', false]] as const)('the remem
         expect(modal['updateWordCounts']).toBe(true);
     });
 
+    it('keeps what a single file cannot use when Update preset saves from one', async () => {
+        const { modal, settings, openFile } = await openWindow();
+        const preset = settings.exportProfiles!.find(item => item.id === 'off')!;
+        Object.assign(preset, { tocMode: 'markdown', includeSceneIdInToc: true, includeSceneIdInHeading: true, order: 'chronological', subplot: 'Ithaca' });
+        modal['refreshExportProfileState']();
+        openFile();
+        await modal['applyTemplateById']('off');
+        // What the window does when a single file is the source.
+        Object.assign(modal, { includeSceneId: false, tocMode: 'none', order: 'narrative', subplot: 'All Subplots' });
+        expect(modal['hasSelectedTemplateChanges'](preset as never)).toBe(false);
+        await modal['saveTemplate']('off', 'off');
+        expect(settings.exportProfiles?.find(item => item.id === 'off')).toMatchObject({
+            tocMode: 'markdown', includeSceneIdInHeading: true, order: 'chronological', subplot: 'Ithaca',
+        });
+    });
+
     it('gives back a Words switch the author turned off', async () => {
         const { modal, openBook, openFile } = await openWindow();
         modal['exportWordCounts'] = false;

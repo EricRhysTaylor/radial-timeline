@@ -57,6 +57,7 @@ async function applyColorChange(plugin: RadialTimelinePlugin): Promise<void> {
     await plugin.saveSettings();
     plugin.setCSSColorVariables();
     plugin.getTimelineViews().forEach(view => { view.refreshTimeline(); });
+    plugin.settingsTab?.colorsChanged();
 }
 
 /**

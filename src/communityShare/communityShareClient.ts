@@ -27,6 +27,7 @@ import {
     type BookTransferState,
     type TransferDraftWritten,
 } from './bookTransferDocument';
+import { getActiveBook } from '../utils/books';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { getConfiguredActCount } from '../utils/acts';
 import {
@@ -286,6 +287,18 @@ function connectionSecretId(): string {
     return CONNECTION_SECRET_ID;
 }
 
+/** What Community shows of this vault's report, as its history tells it. */
+export function latestReportState(settings: CommunityShareSettings): 'live' | 'revoked' | 'deleted' | 'none' {
+    for (let index = settings.publishHistory.length - 1; index >= 0; index -= 1) {
+        const entry = settings.publishHistory[index];
+        if (entry.status !== 'success') continue;
+        if (entry.action === 'publish' || entry.action === 'sync') return 'live';
+        if (entry.action === 'revoke') return 'revoked';
+        if (entry.action === 'delete') return 'deleted';
+    }
+    return 'none';
+}
+
 function latestPublishId(settings: CommunityShareSettings): string | null {
     for (let index = settings.publishHistory.length - 1; index >= 0; index--) {
         const entry = settings.publishHistory[index];
@@ -311,7 +324,7 @@ function appendHistory(
     settings: CommunityShareSettings,
     entry: CommunitySharePublishHistoryEntry
 ): CommunitySharePublishHistoryEntry[] {
-    return [...settings.publishHistory, entry].slice(-25);
+    return [...settings.publishHistory, entry]; // SAFE: normalizeCommunityShareSettings keeps the recent ones
 }
 
 /**
@@ -643,6 +656,8 @@ export async function confirmCommunityShareActivation(
         vaultId,
         enabled: true,
         sharingPaused: false,
+        // Automatic sharing was agreed for the account it began on, not for another one.
+        scheduledPublishEnabled: current.scheduledPublishEnabled && current.connection.profileId === parsed.profile_id,
         // A notice owed to the old connection is not this one's to tell.
         sharingNoticeOwed: undefined,
         timelineShares,
@@ -728,7 +743,9 @@ export async function publishCommunityShareReport(
             payload: preview.payload,
             schema_version: COMMUNITY_SHARE_REPORT_SCHEMA_VERSION,
             preview_hash: preview.previewHash,
-            report_period: preview.reportPeriod
+            report_period: preview.reportPeriod,
+            // Outside the hashes: Community refuses the report when its book is another one by now.
+            ...(preview.bookId ? { plugin_book_key: communityBookKeys(plugin).send(preview.bookId) } : {})
         },
         isPublishSuccess,
         { code: 'publish_failed', message: t('ui.communityShareClient.publishFailed') },
@@ -764,8 +781,44 @@ export async function publishCommunityShareReport(
         ],
         lastError: undefined
     }));
-    await plugin.saveSettings();
+    // The report is out even when this save fails.
+    try { await plugin.saveSettings(); } finally { await takeOfflineIfPrivate(plugin, current); }
     return parsed;
+}
+
+const takingOffline = new WeakMap<RadialTimelinePlugin, Promise<void>>();
+
+/**
+ * Private means no report on Community. A report can finish sending after the
+ * author chose Private, so both ends look: the send once it is recorded, and
+ * the level menu once Private is saved. Whichever is second sees the two and
+ * takes the report offline. If that fails, the vault stays Private and sends
+ * nothing, the error says so, and every regular sync tries again until the
+ * report is down (runShareSync).
+ */
+export async function takeOfflineIfPrivate(plugin: RadialTimelinePlugin, sentAt: CommunityShareSettings): Promise<void> {
+    const running = takingOffline.get(plugin);
+    if (running) return running;
+    const live = normalizeCommunityShareSettings(plugin.settings.communityShare);
+    if (deriveCommunityShareMode(live) !== 'private' || latestReportState(live) !== 'live'
+        || live.connection.status !== 'connected' || !isSameConnection(live.connection, sentAt.connection)) return;
+    const work = (async () => {
+        try {
+            await revokeCommunityShareReport(plugin);
+        } catch (error) {
+            console.warn('The report could not be taken offline after Private was chosen:', error instanceof Error ? error.message : error);
+            const message = t('ui.communityShareSection.takeOfflineLater');
+            // On the page until the report is down.
+            if (isSameConnection(normalizeCommunityShareSettings(plugin.settings.communityShare).connection, sentAt.connection)
+                && plugin.settings.communityShare?.lastError !== message) {
+                commitCommunityShare(plugin, now => ({ ...now, lastError: message }));
+                await plugin.saveSettings();
+            }
+            throw new CommunityShareError('take_offline_failed', message);
+        }
+    })();
+    takingOffline.set(plugin, work);
+    try { await work; } finally { takingOffline.delete(plugin); }
 }
 
 interface AprUploadSuccess {
@@ -1403,6 +1456,38 @@ export async function loadBookCards(plugin: RadialTimelinePlugin, books: BookPro
     return answers;
 }
 
+/**
+ * The book in this vault that the report is about: the one Community saves it
+ * under, whichever book is active. The last book-list sync knows it; before
+ * one has answered, Community is asked. With no connection, or no book on it
+ * yet, no report can go, and the preview is of the active book.
+ */
+export async function reportBook(plugin: RadialTimelinePlugin, settings: CommunityShareSettings): Promise<BookProfile | undefined> {
+    const { connectionId, projectId } = settings.connection;
+    if (!projectId || !hasActiveCommunityConnection(settings)) return getActiveBook(plugin.settings) ?? undefined;
+    const synced = plugin.settings.books.find(book => {
+        const card = communityBooks.get(book.id);
+        return card?.connectionId === connectionId && card?.projectId === projectId;
+    });
+    if (synced) return synced;
+    const before = new Map(communityBooks);
+    const { projects } = await fetchCommunityShareContext(plugin);
+    const project = projects.find(candidate => candidate.id === projectId);
+    const book = project && plugin.settings.books.find(candidate => candidate.id === project.plugin_book_key);
+    if (!book) throw new CommunityShareError('report_book_missing', t('ui.communityShareClient.reportBookMissing'));
+    // Another request answered meanwhile: it may be newer.
+    if (plugin.settings.communityShare?.connection.connectionId === connectionId && communityBooks.get(book.id) === before.get(book.id)) {
+        communityBooks.set(book.id, { connectionId, projectId, title: project.title, visibility: project.visibility });
+    }
+    return book;
+}
+
+/** Whether Community last said this book is not public. A report can be read by anyone, so it never names such a book. */
+export function isHiddenOnCommunity(bookId: string): boolean {
+    const card = communityBooks.get(bookId);
+    return card !== undefined && card.visibility !== 'public';
+}
+
 /** A book's card as Community answered it. */
 export interface BookCard { projectId: string; title: string; visibility: string }
 
@@ -1650,14 +1735,27 @@ export function cancelPendingCommunityProjectSync(): void {
 }
 
 export async function beginCommunitySharing(plugin: RadialTimelinePlugin): Promise<PublishSuccess> {
+    const begun = normalizeCommunityShareSettings(plugin.settings.communityShare);
+    const agreed = (share: CommunityShareSettings) => JSON.stringify([share.audience, share.tier, share.fieldPolicy]);
     const result = await publishCommunityShareReport(plugin, 'manual');
     const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
+    // The author chose standing sharing of this much, on the connection the report went to. If they disconnected,
+    // connected another account, paused or chose another level while it was on its way, that newer choice stands.
+    if (!isStillSendable(current, begun.connection) || agreed(current) !== agreed(begun)) return result;
     plugin.settings.communityShare = normalizeCommunityShareSettings({
         ...current,
         scheduledPublishEnabled: true,
         sharingPaused: false
     });
     await plugin.saveSettings();
+    // During that save another account can have finished connecting, or the author can have chosen another level. The
+    // schedule was agreed for neither.
+    const saved = normalizeCommunityShareSettings(plugin.settings.communityShare);
+    if (!isSameConnection(saved.connection, begun.connection) || agreed(saved) !== agreed(begun)) {
+        commitCommunityShare(plugin, live => ({ ...live, scheduledPublishEnabled: false }));
+        await plugin.saveSettings();
+        return result;
+    }
     // Companion daily-aggregate sync rides along with the successful publish;
     // it never blocks or fails the publish itself.
     await syncCommunityDailyIfEligible(plugin);
@@ -1866,8 +1964,10 @@ function isDailyBackfillDue(settings: CommunityShareSettings): boolean {
  * (same auto-stop rule as the report sync); transient failures only log to
  * the console, never Notices, never repeated history entries.
  */
-export async function syncCommunityDailyIfEligible(plugin: RadialTimelinePlugin): Promise<void> {
+export async function syncCommunityDailyIfEligible(plugin: RadialTimelinePlugin, sentOn?: CommunityShareConnectionSettings): Promise<void> {
     const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
+    // It rides along with a report: another account connected meanwhile did not ask for it.
+    if (sentOn && !isSameConnection(current.connection, sentOn)) return;
     if (!current.enabled || current.sharingPaused) return;
     if (current.connection.status !== 'connected' || !current.connection.connectionId || !current.connection.secretId) return;
     if (current.audience !== 'public' || current.tier !== 4) return;
@@ -1997,6 +2097,11 @@ export function syncCommunityShareIfDue(plugin: RadialTimelinePlugin): Promise<'
 
 async function runShareSync(plugin: RadialTimelinePlugin): Promise<'synced' | 'skipped' | 'failed'> {
     const current = normalizeCommunityShareSettings(plugin.settings.communityShare);
+    try {
+        await takeOfflineIfPrivate(plugin, current);
+    } catch {
+        return 'failed'; // SAFE: takeOfflineIfPrivate has logged why, and the next sync tries again
+    }
     if (!current.enabled || !current.scheduledPublishEnabled) return 'skipped';
     // Belt-and-braces alongside scheduledPublishEnabled: a paused vault never
     // pushes, even if some path left the schedule flag on.
@@ -2013,7 +2118,7 @@ async function runShareSync(plugin: RadialTimelinePlugin): Promise<'synced' | 's
             // syncCommunityDailyIfEligible applies its own pause/tier/connection
             // gates and records the marker only on server success.
             // The same goes for the vault's ID while it isn't settled.
-            if (await isVaultIdUnsettled(plugin, current.connection.secretId) || isDailyBackfillDue(current)) await syncCommunityDailyIfEligible(plugin);
+            if (await isVaultIdUnsettled(plugin, current.connection.secretId) || isDailyBackfillDue(current)) await syncCommunityDailyIfEligible(plugin, current.connection);
             return 'skipped';
         }
         // A Pause or Disconnect that landed while the preview was building is
@@ -2037,7 +2142,7 @@ async function runShareSync(plugin: RadialTimelinePlugin): Promise<'synced' | 's
         await publishCommunityShareReport(plugin, 'scheduled');
         // Companion daily-aggregate sync rides along with the successful
         // report sync; it handles its own failures and never throws.
-        await syncCommunityDailyIfEligible(plugin);
+        await syncCommunityDailyIfEligible(plugin, current.connection);
         return 'synced';
     } catch (error) {
         const code = error instanceof CommunityShareError ? error.code : 'sync_failed';
@@ -3043,7 +3148,8 @@ export async function revokeCommunityShareReport(plugin: RadialTimelinePlugin): 
     const publishId = latestPublishId(current);
     if (!publishId) throw new CommunityShareError('publish_required', t('ui.communityShareClient.publishBeforeRevoke'));
     const secret = await getConnectedSecret(plugin, current);
-    assertStillSendable(plugin, current.connection, true);
+    // At Private too: a report that finished sending after the author chose it (takeOfflineIfPrivate).
+    assertStillSendable(plugin, current.connection, true, true);
     const result = await callReportAction(plugin, 'community-share-revoke', {
         publish_id: publishId,
         current_secret: secret

@@ -1361,8 +1361,9 @@ export class WritingSessionService {
         });
     }
 
-    async getRangeStats(days: number, endDate = formatLocalDateKey()): Promise<WritingRangeStats> {
-        const scenes = await this.plugin.getSceneData();
+    /** `bookScenes`: the scenes to count, for a book other than the active one. */
+    async getRangeStats(days: number, endDate = formatLocalDateKey(), bookScenes?: TimelineItem[]): Promise<WritingRangeStats> {
+        const scenes = bookScenes ?? await this.plugin.getSceneData();
         return buildWritingRangeStats({
             endDate,
             days,

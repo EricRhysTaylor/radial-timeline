@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildDefaultAiSettings } from '../../ai/settings/aiSettings';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { AIRunResult } from '../../ai/types';
@@ -198,6 +199,27 @@ describe('InquiryRunnerService execution policy', () => {
         expect(String(result.error)).toContain('multi-pass/parsing failure');
         expect(runChunkedInquiry).not.toHaveBeenCalled();
         expect(runInquiryRequest).not.toHaveBeenCalled();
+    });
+
+    it('says which model is too small when the book is too long for it, and sends nothing', async () => {
+        const refusal = 'Claude Haiku 5.5 can’t hold this much text for Inquiry. Choose a model with a larger context window, such as Claude Opus 5.6, in AI settings.';
+        const run = vi.fn();
+        const client = { run, prepareRunEstimate: vi.fn().mockResolvedValue({ ok: false, result: { ...buildRunResult(), aiStatus: 'unavailable', error: refusal } }) };
+        const service = createService();
+        vi.mocked(getAIClient).mockReturnValueOnce(client as never);
+        const result = await (service.callProvider as (...args: unknown[]) => Promise<Record<string, unknown>>)(
+            'system', 'user', TEST_AI, { type: 'object' }, 0.2, 4000, 'question'
+        );
+        expect(result).toMatchObject({ success: false, error: refusal, multiPassTriggerReason: refusal, failureStage: 'preflight' });
+        expect(run).not.toHaveBeenCalled();
+
+        // The estimate made before a run says the same.
+        service.buildEvidenceBlocks = async () => [];
+        service.buildPrompt = () => ({ systemPrompt: 'System', userPrompt: 'Question', evidenceText: '' });
+        vi.mocked(getAIClient).mockReturnValueOnce(client as never);
+        await expect((service as unknown as InquiryRunnerService).buildTrace({
+            ai: TEST_AI, corpus: { entries: [] }, questionText: 'Question', targetSceneIds: []
+        } as never)).rejects.toThrow(refusal);
     });
 
     it('propagates forceFreshRun into one-pass provider dispatches', async () => {
@@ -784,7 +806,7 @@ describe('InquiryRunnerService execution policy', () => {
             const { service, runInquiryRequest } = setUp();
             const confirmChunkedRun = vi.fn().mockResolvedValue(true);
             const result = await call(service, { confirmChunkedRun });
-            expect(confirmChunkedRun).toHaveBeenCalledWith({ passCount: 3 });
+            expect(confirmChunkedRun).toHaveBeenCalledWith({ passCount: 3, isLocal: false });
             expect(runInquiryRequest).toHaveBeenCalledTimes(4);
             for (const [, request] of runInquiryRequest.mock.calls.slice(1)) expect(request.singleAttempt).toBe(true);
             expect(result.success).toBe(true);
@@ -1053,6 +1075,53 @@ describe('InquiryRunnerService execution policy', () => {
         );
 
         expect(passCount).toBe(4);
+    });
+
+    it('sends no further pass once the Local server changes', async () => {
+        const settings = { aiSettings: buildDefaultAiSettings() };
+        settings.aiSettings.localLlm.baseUrl = 'http://localhost:1234/v1';
+        const service = new InquiryRunnerService({ settings } as never, {} as never, {} as never) as unknown as Record<string, unknown>;
+        const runInquiryRequest = vi.fn().mockImplementation(async () => {
+            settings.aiSettings.localLlm.baseUrl = 'http://192.168.1.20:1234/v1';
+            return buildRunResult();
+        });
+        Object.assign(service, {
+            buildEvidenceChunkPrompts: () => ({ prompts: ['chunk-1', 'chunk-2', 'chunk-3'] }),
+            getExecutionPrecheck: async () => ({ ok: true, inputTokens: 50_000, safeInputTokens: 20_000, onePassFit: 'exceeds' }),
+            runInquiryRequest
+        });
+        vi.mocked(getAIClient).mockReturnValueOnce({ prepareRunEstimate: async () => ({
+            ok: true, estimate: { tokenEstimateInput: 100, maxOutputTokens: 4000, model: { contextWindow: 32_768 } }
+        }) } as never);
+        await expect((service.callProvider as (...args: unknown[]) => Promise<unknown>)(
+            'system', EVIDENCE_PROMPT, { ...TEST_AI, provider: 'ollama' }, { type: 'object' }, 0.2, 4000
+        )).rejects.toThrow('The Local server changed');
+        expect(runInquiryRequest).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends nothing when the Local server changes while the book is read, or between two questions', async () => {
+        for (const startedOn of [undefined, 'another server']) {
+            const settings = { aiSettings: buildDefaultAiSettings() };
+            settings.aiSettings.localLlm.baseUrl = 'http://localhost:1234/v1';
+            const service = new InquiryRunnerService({ settings } as never, {} as never, {} as never) as unknown as Record<string, unknown>;
+            const runInquiryRequest = vi.fn();
+            Object.assign(service, {
+                buildInitialTrace: async () => {
+                    if (!startedOn) settings.aiSettings.localLlm.baseUrl = 'http://192.168.1.20:1234/v1';
+                    return { trace: { systemPrompt: 'system', userPrompt: 'user', tokenEstimate: { inputTokens: 1000 }, notes: [], sanitizationNotes: [] }, evidenceBlocks: [], instructionPrompt: 'instructions', cacheableUserInput: 'book' };
+                },
+                getJsonSchema: () => ({ type: 'object' }),
+                getOutputTokenRequestLimit: () => 4000,
+                getExecutionPrecheck: async () => ({ ok: true, inputTokens: 1000, safeInputTokens: 20_000, onePassFit: 'fits' }),
+                runInquiryRequest
+            });
+            const output = await (service.runWithTrace as (...args: unknown[]) => Promise<unknown>)(
+                { ai: { ...TEST_AI, provider: 'ollama' }, questionText: 'Q1', targetSceneIds: [], corpus: { cacheReuseFingerprint: 'fp', entries: [] } },
+                { localServer: startedOn }
+            );
+            expect(JSON.stringify(output)).toContain('The Local server changed');
+            expect(runInquiryRequest).not.toHaveBeenCalled();
+        }
     });
 
     it('stops multi-pass orchestration after the current chunk when abort is requested', async () => {

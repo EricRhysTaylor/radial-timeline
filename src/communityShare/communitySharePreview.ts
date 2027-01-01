@@ -13,12 +13,12 @@ import {
 import type { TimelineItem } from '../types';
 import { buildProgressSnapshot } from '../progress/progressSnapshot';
 import { STAGE_ORDER, type Stage } from '../utils/constants';
-import { isSceneInBook } from '../utils/books';
+import { getActiveBook, isSceneInBook } from '../utils/books';
 import { COMMUNITY_SHARE_FIELD_KEYS, normalizeCommunityShareSettings } from './communityShareSettings';
 import { reportName } from './bookTitle';
 import { hasOldLabel } from './publicLabel';
 // Used only inside functions, so the import cycle with the client is safe.
-import { loadBookCards, type BookCard } from './communityShareClient';
+import { isHiddenOnCommunity, loadBookCards, reportBook, type BookCard } from './communityShareClient';
 import { formatLocalDateKey } from '../utils/date';
 
 export const COMMUNITY_SHARE_REPORT_SCHEMA_VERSION = 'community-share-report-v1';
@@ -31,6 +31,8 @@ export interface CommunitySharePreviewBuild {
     payloadHash: string;
     previewHash: string;
     summary: string;
+    /** The book in this vault the report is about (reportBook), named with the publish so Community can check it. */
+    bookId?: string;
 }
 
 const FIELD_META: Record<CommunityShareFieldKey, { tier: number; precision: string; sensitive?: boolean }> = {
@@ -278,11 +280,12 @@ export async function buildCommunityHourModeMixEntries(
 
 export async function buildCommunitySharePreview(plugin: RadialTimelinePlugin): Promise<CommunitySharePreviewBuild> {
     const settings = normalizeCommunityShareSettings(plugin.settings.communityShare);
-    const book = plugin.settings.books.find(candidate => candidate.id === plugin.settings.activeBookId) ?? plugin.settings.books[0];
+    const book = await reportBook(plugin, settings);
     const end = formatLocalDateKey();
     const start = formatLocalDateKey(shiftDate(new Date(), -6));
-    const stats = await plugin.getWritingSessionService().getRangeStats(7, end);
-    const scenes = await plugin.getSceneData();
+    // From the book's own folder: getSceneData alone reads the active book's.
+    const scenes = await plugin.getSceneData(book ? { sourcePath: book.sourceFolder } : undefined);
+    const stats = await plugin.getWritingSessionService().getRangeStats(7, end, scenes);
     const stageMix = buildCurrentStageMix(scenes, book);
     // Not asked for when the report has no name in it.
     let answered = new Map<string, BookCard | null>();
@@ -291,7 +294,9 @@ export async function buildCommunitySharePreview(plugin: RadialTimelinePlugin): 
     }
     // Read again: another computer's settings can have replaced the book while Community was asked.
     const live = book && plugin.settings.books.find(candidate => candidate.id === book.id);
-    const title = live && reportName(plugin, live, answered);
+    // Sharing details show the active book's name, so no other book's name goes out unseen.
+    const named = live && live.id === getActiveBook(plugin.settings)?.id && !isHiddenOnCommunity(live.id);
+    const title = named ? reportName(plugin, live, answered) : undefined;
 
     const fieldManifest: CommunitySharePreviewBuild['fieldManifest'] = {};
     const payload: Record<string, unknown> = {};
@@ -343,6 +348,7 @@ export async function buildCommunitySharePreview(plugin: RadialTimelinePlugin): 
         reportPeriod,
         payloadHash,
         previewHash,
-        summary: `${included} public field${included === 1 ? '' : 's'} ready for review.`
+        summary: `${included} public field${included === 1 ? '' : 's'} ready for review.`,
+        bookId: book?.id
     };
 }

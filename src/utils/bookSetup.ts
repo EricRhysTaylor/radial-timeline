@@ -40,6 +40,8 @@ export const BOOK_SETUPS_SCHEMA_VERSION = 1;
 
 /** The fewest acts a book has. */
 export const MIN_ACTS = 3;
+/** The most acts the Act count box takes: every act is drawn, and a number typed by mistake (31234) stopped Obsidian. A book already saved with more keeps them. */
+export const MAX_ACTS = 200;
 
 /** What a book's setup is read from. */
 export type BookSetupSettings = Partial<Pick<RadialTimelineSettings, 'bookSetups' | 'actCount' | 'actLabelsRaw' | 'subplotColors' | 'books' | 'activeBookId'>>;

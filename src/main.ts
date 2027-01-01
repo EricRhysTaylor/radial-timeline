@@ -2183,7 +2183,11 @@ export default class RadialTimelinePlugin extends Plugin {
         this.communityMailbox?.settingsChanged();
         this.deskLamps?.settingsChanged();
         this.aiActivityStatusBar?.settingsChanged();
-        if (!noticeable) return result;
+        if (!noticeable) {
+            // The books and other settings are new objects: an open page has to show, and save to, these.
+            this.settingsTab?.redrawIfOpen();
+            return result;
+        }
         this.searchState.options = readTimelineSearchSettings(this.settings.timelineSearch);
         // A file can arrive while onload still loads the settings: it draws everything later, with these.
         if (this.themeService) this.redrawForSettings();
@@ -2397,8 +2401,9 @@ export default class RadialTimelinePlugin extends Plugin {
         this.settingsAsLoaded = null;
         this.unloadableJson = null;
         this.saveOwed = false;
-        // Reading the file back tells Obsidian this write was ours, so it doesn't redraw Settings for it. It also
-        // marks a file Sync wrote just after as seen, so that one is handed back here.
+        // Reading the file back tells Obsidian this write was ours. If Obsidian looks before that, it asks about our own
+        // write: `isKnownSettingsFile` answers, and an open Settings page stays as it is (`update` in SettingsTab). The
+        // read also marks a file Sync wrote just after as seen, so that one is handed back here.
         for (let tries = 0; tries < 3; tries++) {
             if (tries) await waitForSettingsFile();
             const now = parseSettingsText(JSON.stringify(await this.loadData().catch(() => null) ?? null)); // SAFE: a file that can't be read is looked at again, then the save fails

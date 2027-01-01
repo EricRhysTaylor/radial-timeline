@@ -396,6 +396,27 @@ describe('AuthorProgressModal publisher workflow', () => {
         await expect(render.buildReport(kickstarter.id)).rejects.toThrow('Choose a book');
     });
 
+    it('never sends the picture of one book after the author opens another', async () => {
+        for (const moment of ['while the scenes are read', 'while the file is saved']) {
+            const fixture = makeFixture({ withCampaigns: true, communityOnKickstarter: true });
+            const { plugin, kickstarter } = fixture;
+            plugin.settings.authorProgress!.campaigns = [kickstarter];
+            plugin.settings.books.push({ ...plugin.settings.books[0], id: 'book-2', title: 'Persuasion' });
+            Object.assign(kickstarter, { isActive: true, updateFrequency: 'weekly', targetBookId: undefined, lastPublishedDate: '2020-01-01' });
+            const openAnother = () => { plugin.settings.activeBookId = 'book-2'; };
+            const host = plugin as unknown as RadialTimelinePlugin;
+            if (moment === 'while the scenes are read') {
+                const read = plugin.getSceneData.getMockImplementation()!;
+                plugin.getSceneData.mockImplementationOnce(async options => { const scenes = await read(options); openAnother(); return scenes; });
+            } else {
+                plugin.saveSettings.mockImplementationOnce(async () => { openAnother(); });
+            }
+            await new AuthorProgressCampaignService(host, new AuthorProgressRenderService(host, fixture.app)).checkAutoUpdate();
+            expect(plugin.settings.activeBookId, moment).toBe('book-2');
+            expect(uploadAprToCommunity, moment).not.toHaveBeenCalled();
+        }
+    });
+
     it('refuses a retry to a different book even when its title and artwork match', async () => {
         const fixture = makeFixture({ withCampaigns: true, communityOnKickstarter: true });
         fixture.kickstarter.lastCommunityUploadError = 'Offline';

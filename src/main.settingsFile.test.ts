@@ -104,7 +104,10 @@ function makePlugin(files: Map<string, string>, folders: Set<string>, { realSave
     });
     // Views and colours are not built in these tests; their redraws only need to be asked for.
     Object.assign(plugin, { themeService: {} }); // As after onload; the redraws below do nothing.
+    const settings = vi.fn();
+    Object.assign(plugin, { settingsTab: { redrawIfOpen: settings } });
     const redraws = {
+        settings,
         timeline: vi.spyOn(plugin, 'refreshTimelineIfNeeded').mockImplementation(() => undefined),
         colours: vi.spyOn(plugin, 'setCSSColorVariables').mockImplementation(() => undefined),
     };
@@ -352,6 +355,8 @@ describe('data.json changed by another computer while this one runs', () => {
 
         expect(notices.map(n => n.message)).toEqual([]);
         expect(redraws.timeline).not.toHaveBeenCalled();
+        // An open Settings page held the settings from before: it is drawn again, or an edit there would be lost.
+        expect(redraws.settings).toHaveBeenCalledOnce();
         expect(writes).toEqual([]);
         // This computer's view.
         expect(plugin.settings.currentMode).toBe('chronologue');

@@ -11,6 +11,36 @@ async function frontmatter(app: ReturnType<typeof createInMemoryApp>, path: stri
 }
 
 describe('Scene time Save', () => {
+    it('leaves a property of the author\'s own in place when it is named Time zone', async () => {
+        const path = 'Book/Rome.md';
+        const note = '---\nClass: Scene\nWhen: 2026-03-08 01:30\nTime zone: Mara, in the villa\n---\nText.';
+        const app = createInMemoryApp({ [path]: note });
+        const file = app.vault.getAbstractFileByPath(path) as TFile;
+        const save = (timeZone: string) => writeFrontmatterUpdates(app as never, [{
+            file, when: parseWhenClock('2026-03-08 02:30')!, whenSource: 'manual', expectedWhenRaw: '2026-03-08 01:30', timeZone,
+        }], { logTool: 'scene-time', mappings: { 'Time zone': 'POV' } });
+        const refused = await save('Europe/Rome');
+        expect(refused.success).toBe(0);
+        expect(refused.errors[0]?.error).toContain('Time zone');
+        expect(await app.vault.read(file)).toBe(note);
+        // With no time zone to write, the new time saves.
+        expect((await save('')).success).toBe(1);
+        expect((await frontmatter(app, path)).trim()).toBe('Class: Scene\nWhen: 2026-03-08 02:30\nTime zone: Mara, in the villa');
+    });
+
+    it.each(['true', 'Mara, in the villa'])('leaves %s in place when Time zone is mapped to Pulse Update', async (held) => {
+        const path = 'Book/Rome.md';
+        const note = `---\nClass: Scene\nTime zone: ${held}\nWhen: 2026-03-08 01:30\n---\nText.`;
+        const app = createInMemoryApp({ [path]: note });
+        const save = (timeZone: string) => writeFrontmatterUpdates(app as never, [{
+            file: app.vault.getAbstractFileByPath(path) as TFile, when: parseWhenClock('2026-03-08 02:30')!, whenSource: 'manual', expectedWhenRaw: '2026-03-08 01:30', timeZone,
+        }], { logTool: 'scene-time', mappings: { 'Time zone': 'Pulse Update' } });
+        expect((await save('Europe/Rome')).success).toBe(0);
+        expect(await app.vault.read(app.vault.getAbstractFileByPath(path) as TFile)).toBe(note);
+        expect((await save('')).success).toBe(1);
+        expect(await frontmatter(app, path)).toContain(`Time zone: ${held}`);
+    });
+
     it('writes Time zone right after When and keeps every other property', async () => {
         const app = createInMemoryApp({
             'Book/13 The Lake Call.md': '---\nClass: Scene\nWhen: 2025-12-09 15:00\nDuration: 1 hour\nPlace: "[[Minneapolis]]"\n---\nText.',

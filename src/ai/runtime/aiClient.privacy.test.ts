@@ -217,6 +217,19 @@ describe('live permission and cache identity', () => {
         await expect(client.run(request)).rejects.toThrow('AI request cancelled');
         expect(generateText).not.toHaveBeenCalled();
     });
+    it('does not dispatch to a Local server or model chosen after the run began', async () => {
+        for (const change of [{ baseUrl: 'http://192.168.1.20:1234/v1' }, { defaultModelId: 'another-model' }, {}]) {
+            const { plugin } = makePlugin('ollama');
+            const client = new AIClient(plugin);
+            const { generateText, internal } = mockProvider(client);
+            internal.providers.ollama = { id: 'ollama', supports: () => true, generateText, generateJson: generateText };
+            vi.spyOn(internal.limiter, 'waitForSlot').mockImplementation(async () => { Object.assign(plugin.settings.aiSettings!.localLlm, change); });
+            const run = client.run(request);
+            if (Object.keys(change).length === 0) { await run; expect(generateText).toHaveBeenCalledTimes(1); continue; }
+            await expect(run).rejects.toThrow('AI request cancelled');
+            expect(generateText).not.toHaveBeenCalled();
+        }
+    });
     it('does not dispatch after AI is disabled during a queue wait', async () => {
         const { plugin } = makePlugin('openai');
         const client = new AIClient(plugin);

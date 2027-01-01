@@ -232,11 +232,15 @@ Configure the Chronologue backdrop ring and micro-backdrop rings.
 > [!NOTE]
 > See [Backdrop](Chronologue-Mode#backdrop-notes-and-micro-backdrop-rings).
 
-## Working Patterns
+<a name="working-patterns"></a>
+## Status Patterns And Colors
 
-*   **Working patterns**: The pattern library used for scenes whose `Status` is `Working`.
-*   **Working pattern**: Choose the live motif used on the timeline for `Working` scenes.
-*   **Custom patterns**: A custom-pattern editor for author-defined motifs.
+In **Settings → Core → Status patterns and colors**, **Todo**, **Working**, **Complete** and **Overdue** each have a row. Your choices show in Progress mode, on Timetable numbers and in progress report pictures.
+
+*   **Pattern**: Pick a pattern from the menu, or **None** for a plain color. Working starts with **Wiggle**. The other three start with **None**.
+*   **Color**: Click the swatch to pick a color. **Complete** wears the color of each scene's stage until you pick one here.
+*   **Reset**: The arrow at the end of a row brings back its first pattern and color.
+*   **Custom patterns**: Pick **Custom…** in any of the menus, then paste a pattern from [Hero Patterns](https://heropatterns.com). It joins all four menus with a ★ beside its name.
 
 ## Color Names And Hex Codes
 
@@ -260,16 +264,34 @@ You can also type a hex code with or without the `#`. Six digits save immediatel
 
 If you enter an unrecognized name or an incomplete code, the field briefly shows a red outline. Your previous color stays in place and you can correct the text.
 
+## Color Themes
+
+**Publishing stage colors** and **Subplot ring colors** each start with a **Theme** menu. Pick a theme and all the colors below it change at once.
+
+| Theme | Looks like |
+| --- | --- |
+| **Standard** | The colors Radial Timeline starts with |
+| **Illuminated** | A medieval manuscript: lapis, gold, mulberry and verdigris |
+| **Jazz Age** | Claret, champagne, peacock and copper |
+| **Print Shop** | Bright inks: hot pink, yellow, blue and orange |
+| **Wildflower** | Lavender, fern, blush and cornflower |
+
+A theme picked under **Publishing stage colors** applies to all your books. One picked under **Subplot ring colors** applies to the book it names. You can also pick ring colors for a new book while you [import it](Onboard-Existing-Manuscript#drop-your-book-in).
+
+**Your own themes.** Change any color and the menu says **Custom**. Click the save button beside the menu and give your colors a name. They join the menu with a star, in every book. Choose a theme of yours to rename or remove it with the buttons beside the menu.
+
+If you pick another theme while the menu says **Custom**, your colors stay in the menu as **My colors**.
+
 <a name="progress-stage-colors"></a>
 ## Progress Stage Colors
 
-Under **Publishing stage colors**, choose a color for **Zero**, **Author**, **House**, and **Press**. Click a swatch or [type a color](#color-names-and-hex-codes). Use the reset arrow beside a stage to restore its default color.
+Under **Publishing stage colors**, pick a [theme](#color-themes), or choose a color for **Zero**, **Author**, **House**, and **Press**. Click a swatch or [type a color](#color-names-and-hex-codes). Use the reset arrow beside a stage to restore its default color.
 
 The stage and subplot palettes keep each swatch, field, and reset arrow together. They show two columns in the default Settings window, one in a narrow window and four when there’s room.
 
 ## Subplot Ring Colors
 
-To change a ring, find its subplot name or ring number and [type a color name or hex code](#color-names-and-hex-codes) beside the swatch. Each book keeps its own 16 ring colors.
+Pick a [theme](#color-themes) to change all 16 rings. To change one ring, find its subplot name or ring number and [type a color name or hex code](#color-names-and-hex-codes) beside the swatch. Each book keeps its own 16 ring colors.
 
 *   **For (your book)**: Names the book these colors belong to, the one open on the timeline.
 *   **Use in all books**: Gives every book this book's ring colors. The button shows when your books differ.

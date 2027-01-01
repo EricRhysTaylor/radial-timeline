@@ -19,6 +19,7 @@ import { alignPositionsToOuterRing, computePositions, computeVoidSpans, type Pos
 import { buildOuterRingSequence } from '../utils/OuterRingSequence';
 import { createSceneTitleInk } from '../utils/sceneTitleInk';
 import { getFillForScene, sceneFillRules } from '../utils/SceneFill';
+import { statusLooks } from '../utils/statusLook';
 import { toBeatRingLabel } from '../utils/LabelMetrics';
 import { estimateBeatLabelWidth } from '../utils/FontMetricsCache';
 import { sceneArcPath, renderVoidCellPath } from '../components/SceneArcs';
@@ -87,7 +88,8 @@ export function renderRings(ctx: RingRenderContext): string {
     } = ctx;
 
     let svg = '';
-    const titleInk = createSceneTitleInk(ctx.document, ctx.viewMode);
+    const looks = statusLooks(plugin.settings);
+    const titleInk = createSceneTitleInk(ctx.document, ctx.viewMode, { looks, stageColors: PUBLISH_STAGE_COLORS });
     // Keep the live title in its scene group for hover, clipping and updates.
     // A single SVG use paints that same title above the fixed subplot headlines.
     const renderTitle = (sceneId: string, pathId: string, text: string, fill: string, isOpen: boolean, flipped: boolean): string => {
@@ -203,7 +205,7 @@ export function renderRings(ctx: RingRenderContext): string {
                     const textPathRadius = Math.max(innerR, outerR - titleInset);
                     const titleFlipped = isTitleFlipped(sceneStartAngle, sceneEndAngle);
 
-                    const color = getFillForScene(scene, PUBLISH_STAGE_COLORS, subplotColorFor, fillRules.completedBySubplot, fillRules.bySubplot, false, fillRules.pulseHeatmap);
+                    const color = getFillForScene(scene, PUBLISH_STAGE_COLORS, subplotColorFor, fillRules.completedBySubplot, fillRules.bySubplot, false, fillRules.pulseHeatmap, looks);
                     const arcPathStr = sceneArcPath(innerR, effectiveOuterR, sceneStartAngle, sceneEndAngle);
                     const sceneUniqueKey = sceneKey(scene);
                     const sceneId = makeSceneId(act, ring, idx, true, true, sceneUniqueKey);
@@ -352,7 +354,8 @@ export function renderRings(ctx: RingRenderContext): string {
                         fillRules.completedBySubplot,
                         fillRules.bySubplot,
                         false,
-                        fillRules.pulseHeatmap
+                        fillRules.pulseHeatmap,
+                        looks
                     );
 
                     const arcPathStr = sceneArcPath(innerR, outerR, sceneStartAngle, sceneEndAngle);

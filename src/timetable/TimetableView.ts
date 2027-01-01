@@ -80,6 +80,8 @@ import { tooltip } from '../utils/tooltip';
 import { dayClockWhen, zoneProblemMessage } from '../utils/sceneClockLabel';
 import { mountSvgMarkup } from '../utils/svgDom';
 import { renderDefs } from '../renderer/components/Defs';
+import { SHIPPED_STATUS_LOOKS, readStatusTile, statusBase, statusLooks } from '../renderer/utils/statusLook';
+import { createSceneTitleInk } from '../renderer/utils/sceneTitleInk';
 import { computeCacheableValues } from '../renderer/utils/Precompute';
 import type { PluginRendererFacade } from '../utils/sceneHelpers';
 import { runPromotion } from '../services/PromoteToSceneEntry';
@@ -408,6 +410,8 @@ export class TimetableView extends BasesView {
     private basesHeaderControls: HTMLElement[] = [];
     /** The ✱ key's button, made once and moved into each redrawn corner. */
     private keyButton: HTMLButtonElement | null = null;
+    /** How this draw paints scene numbers; mountPatternDefs sets it with the tiles. */
+    private numberPaint = { looks: SHIPPED_STATUS_LOOKS, ink: createSceneTitleInk() };
     private readonly patternPrefix = `ert-timetable-${Math.random().toString(36).slice(2, 9)}-`;
     private readonly collapsed = new Set<string>();
     /** Chapters folded in the Narrative outline, by chapter index; kept while the view is open. */
@@ -3155,7 +3159,11 @@ export class TimetableView extends BasesView {
                     const fill = sceneNumberFill(frontmatter, this.plugin.settings, this.patternPrefix);
                     const stage = sceneVitals(frontmatter, this.plugin.settings, new Date()).stage;
                     const stageColors: Record<string, string> = this.plugin.settings.publishStageColors;
-                    const color = fill.startsWith('url(') ? stageColors[stage] : fill;
+                    // Todo and Working portraits wear the stage color. Complete and Overdue wear their own, patterned or not.
+                    const tile = readStatusTile(fill);
+                    const color = !tile ? fill
+                        : tile.status === 'Completed' || tile.status === 'Due' ? statusBase(tile.status, stageColors[stage], statusLooks(this.plugin.settings))
+                            : stageColors[stage];
                     if (color) panel.setCssProps({ '--ert-timetable-portrait-color': color });
                 }
                 const sceneActions = !outline && row.kind === 'scene' ? panel.createDiv({ cls: 'ert-timetable-panels__scene-actions' }) : null;
@@ -3981,10 +3989,12 @@ export class TimetableView extends BasesView {
         return true;
     }
 
-    /** The wheel's Working and Todo patterns, under this table's own ID prefix. */
+    /** The wheel's status patterns, under this table's own ID prefix. */
     private mountPatternDefs(): void {
         const { settings } = this.plugin;
-        const defs = renderDefs(settings.publishStageColors, 0.5, false, settings.workingPatternId, settings.customWorkingPatterns, this.patternPrefix);
+        const looks = statusLooks(settings);
+        this.numberPaint = { looks, ink: createSceneTitleInk(this.rootEl.ownerDocument, undefined, { looks, stageColors: settings.publishStageColors }) };
+        const defs = renderDefs(settings.publishStageColors, 0.5, false, looks, this.patternPrefix);
         const host = this.rootEl.createDiv({ cls: 'ert-timetable__defs' });
         mountSvgMarkup(host, `<svg xmlns="${SVG_NS}" width="0" height="0" aria-hidden="true"><defs>${defs}</defs></svg>`);
     }
@@ -4178,7 +4188,18 @@ export class TimetableView extends BasesView {
         const chip = cell.createDiv({ cls: 'ert-timetable__chip-wrap' }).createDiv({ cls: 'ert-timetable__chip' });
         const svg = chip.createSvg('svg', { attr: { viewBox: '0 0 40 22', width: '40', height: '22', 'aria-hidden': 'true' } });
         const rect = svg.createSvg('rect', { cls: 'ert-timetable__chip-cell', attr: { x: '1', y: '1', width: '38', height: '20', rx: '3' } });
-        if (row.kind === 'scene') rect.setAttribute('fill', sceneNumberFill(frontmatter, this.plugin.settings, this.patternPrefix));
+        if (row.kind === 'scene') {
+            const { settings } = this.plugin;
+            const fill = sceneNumberFill(frontmatter, settings, this.patternPrefix);
+            const { looks, ink } = this.numberPaint;
+            rect.setAttribute('fill', fill);
+            svg.setCssProps({ '--ert-chip-ink': ink(fill) });
+            const tile = readStatusTile(fill);
+            if (tile && looks[tile.status].pattern) {
+                svg.addClass('has-pattern');
+                svg.setCssProps({ '--ert-chip-backing': statusBase(tile.status, settings.publishStageColors[tile.stage as keyof typeof settings.publishStageColors], looks) }); // SAFE: sceneNumberFill names one of these stages
+            }
+        }
         const label = svg.createSvg('text', {
             cls: 'ert-timetable__chip-text',
             attr: { x: '20', y: '11.5', 'text-anchor': 'middle', 'dominant-baseline': 'central' },

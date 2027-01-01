@@ -15,6 +15,7 @@ import { renderProgressRing, resolveProgressEstimate, resolveProgressRingDate } 
 import { renderTargetDateTick, type TargetTickEnhancedData } from '../renderer/components/ProgressTicks';
 import { renderEstimatedDateElements, renderEstimationArc } from '../renderer/components/Progress';
 import { renderCenterGrid } from '../renderer/components/Grid';
+import { statusLooks } from '../renderer/utils/statusLook';
 import { computeGridData } from '../renderer/utils/GridData';
 import {
     GRID_CELL_BASE,
@@ -143,6 +144,7 @@ export class RendererService {
             gridStageStates,
             isBookComplete,
             PUBLISH_STAGE_COLORS: this.plugin.settings.publishStageColors,
+            looks: statusLooks(this.plugin.settings),
             currentYearLabel: String(new Date().getFullYear()),
             estimatedTotalScenes,
             totalRuntimeSeconds,

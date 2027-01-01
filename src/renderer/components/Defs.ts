@@ -1,66 +1,28 @@
-import { STATUS_HEX } from '../../utils/constants';
-import { escapeXml } from '../../utils/svg';
 import { safeCssColor } from '../../utils/cssColorSafety';
 import { DEFAULT_SETTINGS } from '../../settings/defaults';
-import { getHeroPattern, heroPatternShapesToSvgString, type HeroPattern } from './HeroPatterns';
+import { hasStatusTile, LOOK_STATUSES, renderStatusTile, SHIPPED_STATUS_LOOKS, type StatusLooks } from '../utils/statusLook';
 
 /**
- * Render SVG defs (patterns, icons, filters)
+ * Render SVG defs (status tiles, icons, filters)
  * @param PUBLISH_STAGE_COLORS - Color map for publish stages
  * @param patternScale - Optional scale for patterns (1.0 = default, smaller = denser). Used by APR.
  * @param portableSvg - When true, output standalone SVG with hex-baked colors (no CSS vars).
  *                     Needed for canvas rasterization (no DOM CSS context) and standalone embed
  *                     (e.g., author's website where RT's CSS vars aren't defined).
- * @param workingPatternId - Hero Patterns motif id for the Working-status fill (user-selectable).
- * @param customPatterns - Optional user-defined patterns to consider alongside built-ins.
+ * @param looks - Each status's pattern and color, as the author chose them.
  */
 export function renderDefs(
   PUBLISH_STAGE_COLORS: Record<string, string>,
   patternScale = 1.0,
   portableSvg = false,
-  workingPatternId?: string,
-  customPatterns?: readonly HeroPattern[],
+  looks: StatusLooks = SHIPPED_STATUS_LOOKS,
   idPrefix = ''
 ): string {
-  const workingPattern = getHeroPattern(workingPatternId, customPatterns);
-  // Pattern dimensions - scale for APR density control
-  const workingW = workingPattern.tileW * patternScale;
-  const workingH = workingPattern.tileH * patternScale;
-  const todoSize = 10 * patternScale;
-
-  // Portable mode bakes hex (canvas / standalone embed has no CSS var context); CSS mode uses vars
-  // with the same hex as fallback — STATUS_HEX is the single source of truth.
-  const workingFill = portableSvg ? STATUS_HEX.Working : `var(--rt-color-working, ${STATUS_HEX.Working})`;
-  const todoFill = portableSvg ? STATUS_HEX.Todo : `var(--rt-color-todo, ${STATUS_HEX.Todo})`;
-
-  const fillRuleAttr = workingPattern.fillRule === 'evenodd' || workingPattern.fillRule === 'nonzero'
-    ? ` fill-rule="${workingPattern.fillRule}"`
-    : '';
-  const fillOpacity = Number(workingPattern.fillOpacity);
-  const workingFillOpacity = Number.isFinite(fillOpacity) ? fillOpacity : 0.4;
-  const plaid = Object.entries(PUBLISH_STAGE_COLORS).map(([rawStage, rawColor]) => {
+  const statuses = LOOK_STATUSES.filter(status => hasStatusTile(status, looks));
+  const plaid = Object.entries(PUBLISH_STAGE_COLORS).flatMap(([stage, rawColor]) => {
     // Stage names and colours come from settings; keep them inert in markup.
-    const stage = escapeXml(rawStage);
     const color = safeCssColor(rawColor, DEFAULT_SETTINGS.publishStageColors.Zero);
-    // Working pattern: Hero Patterns motif (https://heropatterns.com, CC BY 4.0)
-    // by Steve Schoger. Motif chosen via `settings.workingPatternId`.
-    const workingPath = `
-      <pattern id="${idPrefix}plaidWorking${stage}" patternUnits="userSpaceOnUse" width="${workingW}" height="${workingH}">
-        <rect width="${workingW}" height="${workingH}" fill="${workingFill}"/>
-        <g transform="scale(${patternScale})">
-          <g fill="${color}" fill-opacity="${workingFillOpacity}"${fillRuleAttr}>
-            ${heroPatternShapesToSvgString(workingPattern)}
-          </g>
-        </g>
-      </pattern>`;
-
-    // Both tiles have a solid base. Only the Working motif blends into it.
-    const todoPath = `
-      <pattern id="${idPrefix}plaidTodo${stage}" patternUnits="userSpaceOnUse" width="${todoSize}" height="${todoSize}">
-        <rect width="${todoSize}" height="${todoSize}" fill="${todoFill}"/>
-      </pattern>`;
-
-    return workingPath + todoPath;
+    return statuses.map(status => renderStatusTile(`${idPrefix}plaid${status}${stage}`, status, color, looks, patternScale, portableSvg));
   }).join('');
 
   // Icons use currentColor which won't work in portable mode - use fallback stroke color

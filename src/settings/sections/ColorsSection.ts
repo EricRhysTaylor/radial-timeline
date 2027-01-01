@@ -1,5 +1,5 @@
 import { setAccessibleLabel, withAccessibleLabel, withTooltip } from '../../utils/domTooltip';
-import { Setting as Settings, TextComponent, setIcon } from 'obsidian';
+import { Setting as Settings, TextComponent, setIcon, type DropdownComponent } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import type { TimelineItem } from '../../types';
 import type { PluginRendererFacade } from '../../utils/sceneHelpers';
@@ -10,15 +10,19 @@ import { completeHexColor } from '../../utils/colour';
 import { bindHexTextInput } from '../../ui/hexTextInput';
 import { ERT_DATA } from '../../ui/classes';
 import { addHeadingIcon, addWikiLink, applyErtHeaderLayout } from '../wikiLink';
-import { HERO_PATTERNS, DEFAULT_WORKING_PATTERN_ID, CUSTOM_PATTERN_ID_PREFIX, getHeroPattern, type HeroPattern } from '../../renderer/components/HeroPatterns';
-import { validateSvgPattern } from '../../renderer/components/heroPatternValidator';
-import { IMPACT_FULL } from '../SettingImpact';
+import { HERO_PATTERNS, DEFAULT_WORKING_PATTERN_ID, CUSTOM_PATTERN_ID_PREFIX, type HeroPattern } from '../../renderer/components/HeroPatterns';
+import { LOOK_STATUSES, NO_PATTERN_ID, renderStatusTile, statusBase, statusLooks, type StatusLooks } from '../../renderer/utils/statusLook';
+import type { Status } from '../../utils/constants';
+import { mountSvgMarkup } from '../../utils/svgDom';
+import { MAX_STORED_NAME_LENGTH, validateSvgPattern } from '../../renderer/components/heroPatternValidator';
 import { DEFAULT_MAIN_PLOT_NAME } from '../../utils/mainPlot';
 import { t } from '../../i18n';
 import { bookOwnSubplotColors, subplotsWearingColor, timelineOwnSubplotColors, type SubplotColor } from '../../renderer/utils/subplotColors';
 import { getActiveBook } from '../../utils/books';
 import { bookSetup, changeBookSetup, timelineSetup } from '../../utils/bookSetup';
 import { renderBookSetupRow } from './bookSetupRow';
+import { renderColorThemeRow } from './colorThemeRow';
+import { STAGES, stageColorList, stageColorsFrom } from '../../utils/colorThemes';
 import { clearOwnSubplotColor, setOwnSubplotColor } from '../../utils/ownSubplotColors';
 
 /**
@@ -44,11 +48,15 @@ async function getTimelineSubplotColors(plugin: RadialTimelinePlugin): Promise<M
     return computeCacheableValues(plugin as unknown as PluginRendererFacade, scenes, { viewMode: 'narrative', ownSubplotColors, palette }).subplotColors; // SAFE: the plugin satisfies the renderer facade at runtime; the structural type is narrower than the class. Every mode has the same colors
 }
 
-/** Save a subplot color change and repaint every surface that shows subplot colors. */
-async function applySubplotColorChange(plugin: RadialTimelinePlugin): Promise<void> {
+/**
+ * Save a color or pattern change and repaint every surface that shows it. Every
+ * open timeline, not only the active one: their tiles share ids in the page, so
+ * one left as it was would lend its old tile to the others.
+ */
+async function applyColorChange(plugin: RadialTimelinePlugin): Promise<void> {
     await plugin.saveSettings();
     plugin.setCSSColorVariables();
-    plugin.onSettingChanged(IMPACT_FULL);
+    plugin.getTimelineViews().forEach(view => { view.refreshTimeline(); });
 }
 
 /**
@@ -90,7 +98,7 @@ function renderOwnSubplotColors(container: HTMLElement, plugin: RadialTimelinePl
             const hex = completeHexColor(value);
             if (!hex) return null;
             setOwnSubplotColor(book, subplot, hex);
-            await applySubplotColorChange(plugin);
+            await applyColorChange(plugin);
             void markShared();
             return hex;
         };
@@ -114,7 +122,7 @@ function renderOwnSubplotColors(container: HTMLElement, plugin: RadialTimelinePl
                 withTooltip(button.setIcon('reset'), t('ui.colorsSection.ownColorClear'))
                     .onClick(async () => {
                         clearOwnSubplotColor(book, subplot);
-                        await applySubplotColorChange(plugin);
+                        await applyColorChange(plugin);
                         onCleared();
                     });
             });
@@ -123,50 +131,23 @@ function renderOwnSubplotColors(container: HTMLElement, plugin: RadialTimelinePl
     return markShared;
 }
 
-function renderWorkingPatternPreview(
-    svgEl: SVGSVGElement,
-    patternId: string,
-    stageColor: string,
-    customPatterns?: readonly HeroPattern[]
-): void {
-    const pattern = getHeroPattern(patternId, customPatterns);
-    renderPatternIntoSvg(svgEl, pattern, stageColor);
+let previewCount = 0;
+
+/** A strip painted as scenes of one status are, in each of the given stages from left to right. */
+function drawStatusPreview(host: HTMLElement, status: Status, looks: StatusLooks, stageColors: readonly string[], width = 120, height = 30): void {
+    host.empty();
+    // A pattern's id is looked up across the whole window, so each drawing has its own.
+    const id = `ert-status-preview-${++previewCount}-`;
+    const band = width / stageColors.length;
+    const tiles = stageColors.map((color, i) => renderStatusTile(`${id}${i}`, status, color, looks)).join('');
+    const bands = stageColors.map((_, i) => `<rect x="${i * band}" width="${band}" height="${height}" fill="url(#${id}${i})"/>`).join('');
+    mountSvgMarkup(host, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" preserveAspectRatio="none" aria-hidden="true"><defs>${tiles}</defs>${bands}</svg>`);
 }
 
-function renderPatternIntoSvg(svgEl: SVGSVGElement, pattern: HeroPattern, stageColor: string): void {
-    while (svgEl.firstChild) svgEl.removeChild(svgEl.firstChild);
-    const NS = 'http://www.w3.org/2000/svg';
-    const doc = svgEl.ownerDocument;
-    const defs = doc.createElementNS(NS, 'defs');
-    const pat = doc.createElementNS(NS, 'pattern');
-    pat.setAttribute('id', `ert-pattern-preview-${pattern.id}`);
-    pat.setAttribute('patternUnits', 'userSpaceOnUse');
-    pat.setAttribute('width', String(pattern.tileW));
-    pat.setAttribute('height', String(pattern.tileH));
-    // Use status Working hex as the field; stage color as the motif tint — same as Defs.ts.
-    const fieldRect = doc.createElementNS(NS, 'rect');
-    fieldRect.setAttribute('width', String(pattern.tileW));
-    fieldRect.setAttribute('height', String(pattern.tileH));
-    fieldRect.setAttribute('fill', '#FFB1B1');
-    fieldRect.setAttribute('opacity', '0.82');
-    pat.appendChild(fieldRect);
-    const tintG = doc.createElementNS(NS, 'g');
-    tintG.setAttribute('fill', stageColor);
-    tintG.setAttribute('fill-opacity', String(pattern.fillOpacity));
-    if (pattern.fillRule) tintG.setAttribute('fill-rule', pattern.fillRule);
-    for (const shape of pattern.shapes) {
-        const node = doc.createElementNS(NS, shape.tag);
-        for (const [k, v] of Object.entries(shape.attrs)) node.setAttribute(k, v);
-        tintG.appendChild(node);
-    }
-    pat.appendChild(tintG);
-    defs.appendChild(pat);
-    svgEl.appendChild(defs);
-    const rect = doc.createElementNS(NS, 'rect');
-    rect.setAttribute('width', '100%');
-    rect.setAttribute('height', '100%');
-    rect.setAttribute('fill', `url(#ert-pattern-preview-${pattern.id})`);
-    svgEl.appendChild(rect);
+/** A custom pattern as Working wears it. */
+function drawPatternPreview(host: HTMLElement, plugin: RadialTimelinePlugin, pattern: HeroPattern, width?: number, height?: number): void {
+    const looks = statusLooks(plugin.settings);
+    drawStatusPreview(host, 'Working', { ...looks, Working: { ...looks.Working, pattern } }, [plugin.settings.publishStageColors.Author], width, height);
 }
 
 interface CustomPatternsCardHandle {
@@ -174,10 +155,35 @@ interface CustomPatternsCardHandle {
     hide: () => void;
 }
 
+/** The pattern saved for a status, or undefined for its first look. */
+function chosenPatternId(plugin: RadialTimelinePlugin, status: Status): string | undefined {
+    return status === 'Working' ? plugin.settings.workingPatternId : plugin.settings.statusPatterns?.[status];
+}
+
+/** Save a status's pattern in the settings; null goes back to its first look, Wiggle for Working and none for the others. */
+function choosePattern(plugin: RadialTimelinePlugin, status: Status, id: string | null): void {
+    const { settings } = plugin;
+    if (status === 'Working') {
+        settings.workingPatternId = id ?? DEFAULT_WORKING_PATTERN_ID;
+        return;
+    }
+    const patterns = { ...settings.statusPatterns };
+    if (id === null || id === NO_PATTERN_ID) delete patterns[status];
+    else patterns[status] = id;
+    settings.statusPatterns = patterns;
+}
+
+/** Save a status's own color; null goes back to the shipped color, or for Complete the stage colors. */
+function chooseColor(plugin: RadialTimelinePlugin, status: Status, hex: string | null): void {
+    const colors = { ...plugin.settings.statusColors };
+    if (hex) colors[status] = hex;
+    else delete colors[status];
+    plugin.settings.statusColors = colors;
+}
+
 function renderCustomPatternsCard(
     parent: HTMLElement,
     plugin: RadialTimelinePlugin,
-    previewStageColor: string,
     onListChanged: () => void
 ): CustomPatternsCardHandle {
     const card = parent.createDiv({ cls: 'ert-custom-patterns-card is-hidden' });
@@ -191,7 +197,7 @@ function renderCustomPatternsCard(
     const link = desc.createEl('a', { text: 'heropatterns.com', href: 'https://heropatterns.com' });
     link.setAttr('target', '_blank');
     link.setAttr('rel', 'noopener');
-    desc.appendText(t('ui.colorsSection.customPatternsDescTail'));
+    desc.appendText(t('ui.colorsSection.customPatternsUse'));
 
     // --- Existing custom patterns list ---
     const list = card.createDiv({ cls: 'ert-custom-patterns-list' });
@@ -204,9 +210,7 @@ function renderCustomPatternsCard(
         }
         for (const p of customs) {
             const item = list.createDiv({ cls: 'ert-custom-patterns-item' });
-            const swatch = item.createSvg('svg', { attr: { viewBox: '0 0 60 24', width: '60', height: '24', preserveAspectRatio: 'none' } });
-            swatch.addClass('ert-working-pattern-preview');
-            renderPatternIntoSvg(swatch, p, previewStageColor);
+            drawPatternPreview(item.createDiv({ cls: 'ert-status-look-preview' }), plugin, p, 60, 24);
             item.createSpan({ cls: 'ert-custom-patterns-item-name', text: p.name });
             const removeBtn = item.createEl('button', { cls: 'clickable-icon ert-custom-patterns-remove' });
             setIcon(removeBtn, 'trash-2');
@@ -214,14 +218,11 @@ function renderCustomPatternsCard(
             plugin.registerDomEvent(removeBtn, 'click', async () => {
                 const next = (plugin.settings.customWorkingPatterns ?? []).filter(x => x.id !== p.id);
                 plugin.settings.customWorkingPatterns = next;
-                // If the removed pattern was selected, fall back to default.
-                if (plugin.settings.workingPatternId === p.id) {
-                    plugin.settings.workingPatternId = DEFAULT_WORKING_PATTERN_ID;
-                }
-                await plugin.saveSettings();
+                // A status that wore the removed pattern goes back to its first look.
+                for (const status of LOOK_STATUSES) if (chosenPatternId(plugin, status) === p.id) choosePattern(plugin, status, null);
                 renderList();
                 onListChanged();
-                plugin.onSettingChanged(IMPACT_FULL);
+                await applyColorChange(plugin);
             });
         }
     };
@@ -231,7 +232,7 @@ function renderCustomPatternsCard(
     const form = card.createDiv({ cls: 'ert-custom-patterns-form' });
     const nameInputWrap = form.createDiv({ cls: 'ert-custom-patterns-field' });
     nameInputWrap.createEl('label', { text: t('ui.colorsSection.nameLabel'), cls: 'ert-custom-patterns-label' });
-    const nameInput = nameInputWrap.createEl('input', { cls: 'ert-input', attr: { type: 'text', placeholder: t('ui.colorsSection.namePlaceholder') } });
+    const nameInput = nameInputWrap.createEl('input', { cls: 'ert-input', attr: { type: 'text', maxlength: String(MAX_STORED_NAME_LENGTH), placeholder: t('ui.colorsSection.namePlaceholder') } });
 
     const svgInputWrap = form.createDiv({ cls: 'ert-custom-patterns-field' });
     svgInputWrap.createEl('label', { text: t('ui.colorsSection.svgMarkupLabel'), cls: 'ert-custom-patterns-label' });
@@ -242,8 +243,7 @@ function renderCustomPatternsCard(
 
     const feedback = form.createDiv({ cls: 'ert-custom-patterns-feedback' });
     const previewWrap = form.createDiv({ cls: 'ert-custom-patterns-preview-wrap' });
-    const previewSvg = previewWrap.createSvg('svg', { attr: { viewBox: '0 0 120 30', width: '120', height: '30', preserveAspectRatio: 'none' } });
-    previewSvg.addClass('ert-working-pattern-preview');
+    const preview = previewWrap.createDiv({ cls: 'ert-status-look-preview' });
 
     let validated: ReturnType<typeof validateSvgPattern> | null = null;
     const buttonRow = form.createDiv({ cls: 'ert-custom-patterns-buttons' });
@@ -263,7 +263,7 @@ function renderCustomPatternsCard(
         validated = result;
         if (!result.ok) {
             saveBtn.setAttribute('disabled', 'true');
-            while (previewSvg.firstChild) previewSvg.removeChild(previewSvg.firstChild);
+            preview.empty();
             setFeedback(result.error, false);
             return;
         }
@@ -275,7 +275,7 @@ function renderCustomPatternsCard(
             name: tentativeName,
             ...result.pattern,
         };
-        renderPatternIntoSvg(previewSvg, tentative, previewStageColor);
+        drawPatternPreview(preview, plugin, tentative);
         saveBtn.removeAttribute('disabled');
         setFeedback(t('ui.colorsSection.validFeedback'), true);
     });
@@ -294,7 +294,7 @@ function renderCustomPatternsCard(
         await plugin.saveSettings();
         nameInput.value = '';
         svgInput.value = '';
-        while (previewSvg.firstChild) previewSvg.removeChild(previewSvg.firstChild);
+        preview.empty();
         validated = null;
         saveBtn.setAttribute('disabled', 'true');
         setFeedback(t('ui.colorsSection.savedFeedback', { name }), true);
@@ -314,114 +314,123 @@ function renderCustomPatternsCard(
 const CUSTOM_EDITOR_SENTINEL_ID = '__hero_custom_editor__';
 
 /**
+ * A row for each status: a preview, its pattern, its color, and a reset.
+ * Returns the step that shows them again after the stage colors change.
+ */
+function renderStatusLooks(containerEl: HTMLElement, plugin: RadialTimelinePlugin): () => void {
+    const section = containerEl.createDiv({ attr: { [ERT_DATA.SECTION]: 'colors-status' } });
+    const heading = new Settings(section)
+        .setName(t('ui.colorsSection.statusHeading'))
+        .setHeading();
+    addHeadingIcon(heading, 'paintbrush-vertical');
+    addWikiLink(heading, 'Settings-Core#status-patterns-and-colors');
+    // Populate descEl BEFORE applyErtHeaderLayout: that helper detaches an empty one.
+    const desc = heading.descEl;
+    desc.addClass('ert-color-section-desc');
+    desc.setText(t('ui.colorsSection.statusDescLead'));
+    const link = desc.createEl('a', { text: 'heropatterns.com', href: 'https://heropatterns.com' });
+    link.setAttr('target', '_blank');
+    link.setAttr('rel', 'noopener');
+    desc.appendText(t('ui.colorsSection.statusDescTail'));
+    applyErtHeaderLayout(heading);
+
+    const names: Record<Status, string> = {
+        Todo: t('ui.colorsSection.statusTodo'),
+        Working: t('ui.colorsSection.statusWorking'),
+        Completed: t('ui.colorsSection.statusComplete'),
+        Due: t('ui.colorsSection.statusOverdue'),
+    };
+    let card: CustomPatternsCardHandle | null = null;
+    const shows: Array<() => void> = [];
+    const showAll = (): void => { shows.forEach(show => show()); };
+
+    for (const status of LOOK_STATUSES) {
+        const name = names[status];
+        const row = new Settings(section).setName(name);
+        if (status === 'Completed') row.setDesc(t('ui.colorsSection.statusCompleteDesc'));
+        row.settingEl.addClass('ert-status-look-row');
+        const preview = row.controlEl.createDiv({ cls: 'ert-status-look-preview' });
+        let menu: DropdownComponent | undefined;
+        let swatch: ColorSwatchHandle | undefined;
+
+        const show = (): void => {
+            const { settings } = plugin;
+            const looks = statusLooks(settings);
+            const { pattern, color } = looks[status];
+            const stages = stageColorList(settings.publishStageColors);
+            // Without a color of its own, Complete wears each stage's, so it shows all four.
+            const byStage = status === 'Completed' && !color;
+            drawStatusPreview(preview, status, looks, byStage ? stages : [settings.publishStageColors.Author]);
+            if (menu) {
+                menu.selectEl.empty();
+                menu.addOption(NO_PATTERN_ID, t('ui.colorsSection.noPattern'));
+                HERO_PATTERNS.forEach(p => { menu?.addOption(p.id, p.name); });
+                (settings.customWorkingPatterns ?? []).forEach(p => { menu?.addOption(p.id, `★ ${p.name}`); });
+                // Opens the card below, and leaves the saved pattern as it is.
+                menu.addOption(CUSTOM_EDITOR_SENTINEL_ID, t('ui.colorsSection.customOption'));
+                menu.setValue(pattern?.id ?? NO_PATTERN_ID);
+            }
+            swatch?.setValue(statusBase(status, settings.publishStageColors.Author, looks, true));
+            if (byStage) {
+                const step = 100 / stages.length;
+                const bands = stages.map((hex, i) => `${hex} ${i * step}% ${(i + 1) * step}%`).join(', ');
+                swatch?.swatchEl.setCssProps({ '--ert-swatch-color': `linear-gradient(90deg, ${bands})` });
+            }
+        };
+        const save = async (): Promise<void> => {
+            show();
+            await applyColorChange(plugin);
+        };
+
+        row.addDropdown(dropdown => {
+            menu = dropdown;
+            setAccessibleLabel(dropdown.selectEl, t('ui.colorsSection.statusPatternAriaLabel', { status: name }));
+            dropdown.onChange(async (value) => {
+                if (value === CUSTOM_EDITOR_SENTINEL_ID) {
+                    card?.show();
+                    show();
+                    return;
+                }
+                card?.hide();
+                choosePattern(plugin, status, value);
+                await save();
+            });
+        });
+        swatch = colorSwatch(row.controlEl.createDiv(), {
+            ariaLabel: t('ui.colorsSection.statusColorAriaLabel', { status: name }),
+            plugin,
+            onChange: (value) => {
+                const hex = completeHexColor(value);
+                if (!hex) return;
+                chooseColor(plugin, status, hex);
+                void save();
+            },
+        });
+        row.addExtraButton(button => {
+            withTooltip(button.setIcon('reset'), t('ui.colorsSection.resetTooltip'))
+                .onClick(async () => {
+                    card?.hide();
+                    choosePattern(plugin, status, null);
+                    chooseColor(plugin, status, null);
+                    await save();
+                });
+        });
+        shows.push(show);
+        show();
+    }
+
+    // Hidden until the author picks "Custom…" from any status's menu.
+    card = renderCustomPatternsCard(section, plugin, showAll);
+    return showAll;
+}
+
+/**
  * Returns the step that draws the subplot ring colors again. They belong to
  * one book; the colors and patterns above them serve every book, and a pattern
  * being pasted there must outlast a book switch.
  */
 export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTimelinePlugin): () => void {
-    // --- Working Patterns (Hero Patterns motif for Working-status scenes) ---
-    const patternSection = containerEl.createDiv({ attr: { [ERT_DATA.SECTION]: 'colors-working-pattern' } });
-    const patternHeading = new Settings(patternSection)
-        .setName(t('ui.colorsSection.workingPatternsHeading'))
-        .setHeading();
-    addHeadingIcon(patternHeading, 'paintbrush-vertical');
-    // Populate descEl BEFORE applyErtHeaderLayout: that helper detaches the
-    // descEl entirely when it's empty at layout time (see applyErtHeaderLayout
-    // in wikiLink.ts), which would drop our pill + link.
-    const patternDesc = patternHeading.descEl;
-    if (patternDesc) {
-        patternDesc.addClass('ert-color-section-desc');
-        patternDesc.setText(t('ui.colorsSection.workingPatternsDescLead'));
-        const pill = patternDesc.createSpan({ cls: 'ert-yaml-pill', text: '"Working"' });
-        setAccessibleLabel(pill, t('ui.colorsSection.workingStatusAriaLabel'));
-        patternDesc.appendText(t('ui.colorsSection.workingPatternsDescMiddle'));
-        const link = patternDesc.createEl('a', { text: 'heropatterns.com', href: 'https://heropatterns.com' });
-        link.setAttr('target', '_blank');
-        link.setAttr('rel', 'noopener');
-        patternDesc.appendText(t('ui.colorsSection.workingPatternsDescTail'));
-    }
-    applyErtHeaderLayout(patternHeading);
-
-    const currentPatternId = plugin.settings.workingPatternId ?? DEFAULT_WORKING_PATTERN_ID;
-    const previewStageColor = plugin.settings.publishStageColors?.Author
-        || DEFAULT_SETTINGS.publishStageColors.Author;
-
-    // Standard Obsidian setting-item row — same look as Toolbar's
-    // "Check backdrop properties" row (background card, name on left,
-    // controls on right). The preview swatch sits inside `controlEl`
-    // alongside the dropdown + reset so they cluster on the right.
-    const innerRow = new Settings(patternSection)
-        .setName(t('ui.colorsSection.workingPatternName'))
-        .setDesc(t('ui.colorsSection.workingPatternDesc'));
-    innerRow.settingEl.addClass('ert-working-pattern-row');
-
-    const previewSvg = innerRow.controlEl.createSvg('svg', { attr: { viewBox: '0 0 120 30', width: '120', height: '30', preserveAspectRatio: 'none' } });
-    previewSvg.addClass('ert-working-pattern-preview');
-    renderWorkingPatternPreview(previewSvg, currentPatternId, previewStageColor, plugin.settings.customWorkingPatterns);
-
-    const getCustoms = (): readonly HeroPattern[] => (plugin.settings.customWorkingPatterns ?? []);
-
-    let dropdownRef: import('obsidian').DropdownComponent | undefined;
-
-    const populateDropdown = (dd: import('obsidian').DropdownComponent, selectedId: string) => {
-        // Clear existing options before repopulating after add/remove.
-        const select = dd.selectEl;
-        while (select.firstChild) select.removeChild(select.firstChild);
-        HERO_PATTERNS.forEach(p => { dd.addOption(p.id, p.name); });
-        const customs = getCustoms();
-        if (customs.length > 0) {
-            customs.forEach(p => { dd.addOption(p.id, `★ ${p.name}`); });
-        }
-        // A special sentinel option opens the custom-pattern editor. Picking it
-        // does not change the saved pattern — it just reveals the
-        // paste/validate card below.
-        dd.addOption(CUSTOM_EDITOR_SENTINEL_ID, t('ui.colorsSection.customOption'));
-        // Falls back to the first option when the saved id no longer exists.
-        const known = HERO_PATTERNS.some(p => p.id === selectedId) || customs.some(p => p.id === selectedId);
-        dd.setValue(known ? selectedId : DEFAULT_WORKING_PATTERN_ID);
-    };
-
-    // Forward declaration — the card handle is created after the dropdown so
-    // its callback can repopulate. The dropdown's onChange uses it to toggle
-    // visibility, so we declare the variable here and assign below.
-    let customCardHandle: CustomPatternsCardHandle | null = null;
-
-    innerRow.addDropdown(dropdown => {
-        dropdownRef = dropdown;
-        populateDropdown(dropdown, currentPatternId);
-        dropdown.onChange(async (value) => {
-            if (value === CUSTOM_EDITOR_SENTINEL_ID) {
-                // Sentinel: open editor, revert dropdown to the actually-applied pattern.
-                customCardHandle?.show();
-                const applied = plugin.settings.workingPatternId ?? DEFAULT_WORKING_PATTERN_ID;
-                dropdown.setValue(applied);
-                return;
-            }
-            customCardHandle?.hide();
-            plugin.settings.workingPatternId = value;
-            await plugin.saveSettings();
-            renderWorkingPatternPreview(previewSvg, value, previewStageColor, getCustoms());
-            plugin.onSettingChanged(IMPACT_FULL);
-        });
-    });
-    innerRow.addExtraButton(button => {
-        withTooltip(button.setIcon('reset'), t('ui.colorsSection.resetTooltip'))
-            .onClick(async () => {
-                plugin.settings.workingPatternId = DEFAULT_WORKING_PATTERN_ID;
-                await plugin.saveSettings();
-                renderWorkingPatternPreview(previewSvg, DEFAULT_WORKING_PATTERN_ID, previewStageColor, getCustoms());
-                dropdownRef?.setValue(DEFAULT_WORKING_PATTERN_ID);
-                customCardHandle?.hide();
-                plugin.onSettingChanged(IMPACT_FULL);
-            });
-    });
-
-    // --- Custom Working Patterns (Pro feature) — hidden until the user picks
-    //     "Custom…" from the dropdown above. Returns null for non-Pro users.
-    customCardHandle = renderCustomPatternsCard(patternSection, plugin, previewStageColor, () => {
-        if (dropdownRef) populateDropdown(dropdownRef, plugin.settings.workingPatternId ?? DEFAULT_WORKING_PATTERN_ID);
-        renderWorkingPatternPreview(previewSvg, plugin.settings.workingPatternId ?? DEFAULT_WORKING_PATTERN_ID, previewStageColor, getCustoms());
-    });
+    const redrawStatusLooks = renderStatusLooks(containerEl, plugin);
 
     // --- Publishing Stage Colors ---
     const pubSection = containerEl.createDiv({ attr: { [ERT_DATA.SECTION]: 'colors-publish' } });
@@ -433,11 +442,25 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
     addWikiLink(pubHeading, 'Settings-Core#progress-stage-colors');
     pubHeading.descEl?.addClass('ert-color-section-desc');
     applyErtHeaderLayout(pubHeading);
+    // Each field below shows a stage's color; a theme fills them all at once.
+    const showStage: Array<(hex: string) => void> = [];
+    const stagesChanged = async (): Promise<void> => {
+        await applyColorChange(plugin);
+        redrawStatusLooks();
+    };
+    const updateStageTheme = renderColorThemeRow(pubSection, plugin, 'stages', () => stageColorList(plugin.settings.publishStageColors), async (colors) => {
+        plugin.settings.publishStageColors = stageColorsFrom(colors);
+        colors.forEach((hex, i) => showStage[i](hex));
+        await stagesChanged();
+    });
     const stageGrid = pubSection.createDiv({ cls: 'ert-color-grid' });
-    const stages = Object.entries(plugin.settings.publishStageColors);
-    stages.forEach(([stage, savedColor]) => {
-        const defaultColor = DEFAULT_SETTINGS.publishStageColors[stage as keyof typeof DEFAULT_SETTINGS.publishStageColors];
-        const color = savedColor || defaultColor;
+    STAGES.forEach(stage => {
+        const color = plugin.settings.publishStageColors[stage];
+        const saveStage = async (hex: string): Promise<void> => {
+            plugin.settings.publishStageColors = { ...plugin.settings.publishStageColors, [stage]: hex };
+            await stagesChanged();
+            updateStageTheme();
+        };
         const cell = stageGrid.createDiv({ cls: 'ert-color-grid-item' });
         const label = cell.createDiv({ cls: 'ert-color-grid-label' });
         label.setText(stage);
@@ -452,13 +475,14 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
             onChange: (value) => { void (async () => {
                 const hex = completeHexColor(value);
                 if (hex) {
-                    (plugin.settings.publishStageColors as Record<string, string>)[stage] = hex;
-                    await plugin.saveSettings();
-                    plugin.setCSSColorVariables();
-                    plugin.onSettingChanged(IMPACT_FULL);
+                    await saveStage(hex);
                     textInputRef?.setValue(hex);
                 }
             })(); }
+        });
+        showStage.push(hex => {
+            textInputRef?.setValue(hex);
+            swatchHandle.setValue(hex);
         });
 
         new Settings(control)
@@ -466,20 +490,13 @@ export function renderColorsSection(containerEl: HTMLElement, plugin: RadialTime
                 textInputRef = textInput;
                 textInput.inputEl.classList.add('ert-hex-input');
                 textInput.setValue(color);
-                bindHexTextInput(textInput, swatchHandle, async (hex) => {
-                    (plugin.settings.publishStageColors as Record<string, string>)[stage] = hex;
-                    await plugin.saveSettings();
-                    plugin.setCSSColorVariables();
-                    plugin.onSettingChanged(IMPACT_FULL);
-                });
+                bindHexTextInput(textInput, swatchHandle, saveStage);
             })
             .addExtraButton(button => {
                 withTooltip(button.setIcon('reset'), t('ui.colorsSection.resetTooltip'))
                     .onClick(async () => {
-                        (plugin.settings.publishStageColors as Record<string, string>)[stage] = defaultColor;
-                        await plugin.saveSettings();
-                        plugin.setCSSColorVariables();
-                        plugin.onSettingChanged(IMPACT_FULL);
+                        const defaultColor = DEFAULT_SETTINGS.publishStageColors[stage];
+                        await saveStage(defaultColor);
                         textInputRef?.setValue(defaultColor);
                         swatchHandle.setValue(defaultColor);
                     });
@@ -509,21 +526,32 @@ function renderSubplotRingColors(subplotSection: HTMLElement, plugin: RadialTime
     // Each book has its own ring colors. The section is drawn again when the active book changes.
     const colorsBook = getActiveBook(plugin.settings);
     const updateColorsBookRow = renderBookSetupRow(subplotSection, plugin, colorsBook, 'colors');
-    const subplotGrid = subplotSection.createDiv({ cls: 'ert-color-grid' });
-    const subplotLabels: HTMLElement[] = [];
+    const ringColors = (): string[] => bookSetup(plugin.settings, colorsBook?.id).subplotColors;
+    const showRing: Array<(hex: string) => void> = [];
     // A palette edit can make the main plot's color match an own color below.
     let markOwnShared: () => Promise<void> = async () => {};
-    const saveRing = async (ring: number, hex: string): Promise<void> => {
-        const next = [...bookSetup(plugin.settings, colorsBook?.id).subplotColors];
-        next[ring] = hex;
-        changeBookSetup(plugin.settings, colorsBook?.id, { subplotColors: next });
-        await applySubplotColorChange(plugin);
+    const saveRings = async (colors: readonly string[]): Promise<void> => {
+        changeBookSetup(plugin.settings, colorsBook?.id, { subplotColors: [...colors] });
+        await applyColorChange(plugin);
         updateColorsBookRow();
         void markOwnShared();
+        // A subplot whose own color is in the new palette takes that slot out of use, and the names below it move.
+        void labelSlots();
     };
+    const updateRingTheme = renderColorThemeRow(subplotSection, plugin, 'rings', ringColors, async (colors) => {
+        const saved = saveRings(colors);
+        colors.forEach((hex, i) => showRing[i](hex));
+        await saved;
+    });
+    const saveRing = async (ring: number, hex: string): Promise<void> => {
+        await saveRings(ringColors().map((color, i) => i === ring ? hex : color));
+        updateRingTheme();
+    };
+    const subplotGrid = subplotSection.createDiv({ cls: 'ert-color-grid' });
+    const subplotLabels: HTMLElement[] = [];
     for (let i = 0; i < 16; i++) {
         const labelText = i === 0 ? t('ui.colorsSection.mainPlotLabel') : t('ui.colorsSection.ringLabel', { number: i + 1 });
-        const current = bookSetup(plugin.settings, colorsBook?.id).subplotColors[i];
+        const current = ringColors()[i];
         const cell = subplotGrid.createDiv({ cls: 'ert-color-grid-item' });
         const label = cell.createDiv({ cls: 'ert-color-grid-label' });
         if (i === 0) {
@@ -547,6 +575,10 @@ function renderSubplotRingColors(subplotSection: HTMLElement, plugin: RadialTime
                     inputRef?.setValue(hex);
                 }
             })(); }
+        });
+        showRing.push(hex => {
+            inputRef?.setValue(hex);
+            swatchHandle.setValue(hex);
         });
 
         new Settings(control)

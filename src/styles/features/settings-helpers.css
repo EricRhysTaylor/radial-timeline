@@ -172,23 +172,27 @@
   font-size: 12px;
 }
 
-/* Keep the description's flex basis horizontal when Obsidian stacks rows. */
-.ert-ui.ert-scope--settings.ert-settings-root .ert-working-pattern-row {
+/* Keep the description's flex basis horizontal when Obsidian stacks rows, and
+   narrow enough that a status and its controls share a line. */
+.ert-ui.ert-scope--settings.ert-settings-root .ert-status-look-row {
+  --ert-setting-info-basis: 120px;
   flex-direction: row;
 }
 
-.ert-ui.ert-scope--settings.ert-settings-root .ert-working-pattern-row .setting-item-control {
+.ert-ui.ert-scope--settings.ert-settings-root .ert-status-look-row .setting-item-control {
   gap: var(--ert-gap-sm);
   align-items: center;
 }
 
-.ert-ui.ert-scope--settings.ert-settings-root .ert-working-pattern-preview {
+.ert-ui.ert-scope--settings.ert-settings-root .ert-status-look-preview {
   border: var(--ert-gap-3xs) solid var(--background-modifier-border);
   border-radius: var(--ert-gap-xs);
   background: var(--background-secondary);
   display: block;
   min-width: 0;
   max-width: 120px;
+  /* The drawing keeps its width where the row is narrow. */
+  overflow: hidden;
   flex: 1 1 0;
   align-self: center;
 }
@@ -305,20 +309,6 @@
 .ert-ui.ert-scope--settings.ert-settings-root .ert-custom-patterns-buttons {
   display: flex;
   gap: var(--ert-gap-sm);
-}
-
-.ert-ui.ert-scope--settings.ert-settings-root .ert-yaml-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: var(--ert-gap-3xs) var(--ert-gap-tight);
-  border-radius: var(--ert-gap-xs);
-  background: var(--background-modifier-hover);
-  border: var(--ert-gap-3xs) solid var(--background-modifier-border);
-  font-family: var(--font-monospace);
-  font-size: 0.92em;
-  color: var(--text-normal);
-  line-height: 1.4;
-  margin: 0 var(--ert-gap-2xs);
 }
 
 .ert-ui.ert-scope--settings.ert-settings-root .ert-color-grid-controls input[type="color"]::-webkit-color-swatch-wrapper {

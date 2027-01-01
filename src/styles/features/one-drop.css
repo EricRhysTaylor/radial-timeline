@@ -96,7 +96,52 @@ body:not(.is-mobile) .workspace-leaf-content[data-type="radial-timeline-one-drop
 .ert-one-drop__wheel.is-drop-target .ert-placeholder-ring-band { fill: var(--rt-placeholder-active-fill); }
 .ert-one-drop__wheel.is-drop-target .ert-placeholder-ring-outline { stroke: var(--interactive-accent); }
 
-.ert-one-drop__play { flex: none; }
+/* Under the wheel: play the book, and the ring colors it wears. */
+.ert-one-drop__under,
+.ert-one-drop__ring-colors,
+.ert-one-drop__strips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+}
+
+.ert-one-drop__under {
+  flex: none;
+  gap: var(--ert-gap-sm) var(--ert-gap-lg);
+}
+
+.ert-one-drop__ring-colors { gap: var(--ert-gap-xs) var(--ert-gap-sm); }
+
+.ert-one-drop button.ert-one-drop__colors {
+  gap: 0;
+  height: auto;
+  padding: var(--ert-gap-xs);
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+}
+
+.ert-one-drop button.ert-one-drop__colors:hover { background: var(--background-modifier-hover); }
+.ert-one-drop button.ert-one-drop__colors[aria-pressed="true"] { border-color: var(--text-muted); }
+
+.ert-one-drop__colors > span {
+  width: 7px;
+  height: 14px;
+  background: var(--ert-one-drop-color);
+}
+
+/* As wide for every name, so the strips stay where they are. */
+.ert-one-drop__colors-name {
+  width: 7em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+}
+
+/* Finger-size on a tablet. */
+.is-mobile .ert-one-drop button.ert-one-drop__colors { min-width: 44px; min-height: 44px; }
 
 /* Sizes inside the hub are in the timeline's own units, so it scales with the wheel. */
 .ert-one-drop-hub {

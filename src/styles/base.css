@@ -1112,12 +1112,38 @@ body.ert-modal-open .radial-timeline-container * {
   fill: var(--ert-scene-title-fill, var(--ert-color-white));
 }
 
-/* Paint the tile color behind each letter so dark Working motifs cannot cross it. */
-:where(.radial-timeline-svg[data-mode="progress"]) path[fill*="#plaidWorking"]:not(.ert-colored-by, [data-timetable-recede]) ~ text[data-scene-id] {
+/* Paint the tile color behind each letter so a dark motif cannot cross it.
+   ThemeService sets each status's color, or none for a status with no pattern. */
+:where(.radial-timeline-svg[data-mode="progress"]) path[fill*="#plaid"]:not(.ert-colored-by, [data-timetable-recede]) ~ text[data-scene-id] {
+  --ert-title-backing: var(--ert-title-backing-Working, var(--rt-color-working));
   paint-order: stroke fill;
-  stroke: var(--rt-color-working);
+  stroke: var(--ert-title-backing);
   stroke-width: 2px;
   stroke-linejoin: round;
+}
+
+.radial-timeline-svg path[fill*="#plaidTodo"] ~ text[data-scene-id] {
+  --ert-title-backing: var(--ert-title-backing-Todo, none);
+}
+
+.radial-timeline-svg path[fill*="#plaidDue"] ~ text[data-scene-id] {
+  --ert-title-backing: var(--ert-title-backing-Due, var(--rt-color-due));
+}
+
+.radial-timeline-svg path[fill*="#plaidCompleted"] ~ text[data-scene-id] {
+  --ert-title-backing: var(--ert-title-backing-Completed, var(--rt-publishStageColors-Zero));
+}
+
+.radial-timeline-svg path[fill*="#plaidCompletedAuthor"] ~ text[data-scene-id] {
+  --ert-title-backing: var(--ert-title-backing-Completed, var(--rt-publishStageColors-Author));
+}
+
+.radial-timeline-svg path[fill*="#plaidCompletedHouse"] ~ text[data-scene-id] {
+  --ert-title-backing: var(--ert-title-backing-Completed, var(--rt-publishStageColors-House));
+}
+
+.radial-timeline-svg path[fill*="#plaidCompletedPress"] ~ text[data-scene-id] {
+  --ert-title-backing: var(--ert-title-backing-Completed, var(--rt-publishStageColors-Press));
 }
 
 /* Keycap rendering used in settings descriptions to show keyboard

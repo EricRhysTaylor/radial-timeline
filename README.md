@@ -31,7 +31,7 @@
 - **[Story Vaults](https://community.radialtimeline.com/go/readme-demo)** — *Pride & Prejudice*, *The Odyssey*, and *Sherlock Holmes*: finished books fully mapped in the timeline with saved AI analysis included. Add one from **Settings → Resources**.
 - **[Newsletter](https://community.radialtimeline.com/go/readme-newsletter)** — release news and notes from the workshop.
 - **[Community](https://community.radialtimeline.com/go/readme-community)** — writers sharing books in progress and answering each other's questions.
-- **[December beta](https://community.radialtimeline.com/go/readme-beta)** — share scenes from your Radial Timeline with select readers or all members. They read and optionally provide line item feedback, general feedback and answers to your questions. Open to every author and reader.
+- **[The next beta](https://community.radialtimeline.com/go/readme-beta)** — five places for authors to test Radial Timeline Community. Apply any time.
 
 ## What It Does
 

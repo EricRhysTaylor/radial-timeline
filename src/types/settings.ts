@@ -609,6 +609,21 @@ export interface NewerSchemaRecord {
     [field: string]: unknown;
 }
 
+/** One of the author's own color sets. */
+export interface ColorSet {
+    id: string;
+    name: string;
+    /** The four stage colors, Zero to Press, or the 16 ring colors, outermost first. */
+    colors: string[];
+}
+
+/** The author's own color sets, those for the stages and those for a book's rings (see utils/colorThemes). */
+export interface SavedColorSetsRecord {
+    schemaVersion: 1;
+    stages: ColorSet[];
+    rings: ColorSet[];
+}
+
 /** The narration defaults migration, done (see migrateVaultNarrationDefault). */
 export interface NarrationDefaultsMigration {
     schemaVersion: 1;
@@ -1467,10 +1482,16 @@ export interface RadialTimelineSettings {
     };
     /** Shared by every book until 9.6, as actCount was. */
     subplotColors: string[];
-    /** Hero Patterns motif id used for Working-status scene fills. */
+    /** The author's own color sets, beside the themes that ship (utils/colorThemes). */
+    savedColorSets?: SavedColorSetsRecord | NewerSchemaRecord;
+    /** Hero Patterns motif id used for Working-status scene fills; 'none' for a plain fill. */
     workingPatternId?: string;
+    /** Motif ids for the other statuses, which have no pattern until the author picks one (renderer/utils/statusLook). */
+    statusPatterns?: Partial<Record<'Todo' | 'Completed' | 'Due', string>>;
+    /** The author's own status colors. A status without one keeps the shipped color, and a completed scene its stage's. */
+    statusColors?: Partial<Record<'Todo' | 'Working' | 'Completed' | 'Due', string>>;
     /**
-     * User-defined custom working patterns (Pro feature). Each entry is the
+     * The author's custom patterns, offered for every status. Each entry is the
      * result of running pasted SVG markup through {@link validateSvgPattern}
      * and is stored as structured shape data — never as raw markup.
      */

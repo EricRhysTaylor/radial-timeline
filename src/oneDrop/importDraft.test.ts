@@ -35,6 +35,8 @@ describe('text left out of the book', () => {
 
     it('starts out only when nothing in it reads as prose', async () => {
         const { model } = await read(false);
+        // No colors until the author picks some, so the book follows the open one until the import.
+        expect(startingEdits(model, { title: 'Book', mapping: {}, startingActs: 3 }).ringColors).toBeUndefined();
         const edits = startingEdits(model, { title: 'Book', mapping: {}, startingActs: 3 }, [doubt('properties', [0], true), doubt('before', [1]), doubt('contents', [2, 3], true), doubt('repeat', [4])]);
         const draft = book(model, edits);
         expect(draft.scenes.map(scene => [scene.number, scene.id])).toEqual([[1, 1], [2, 4], [3, 5]]);

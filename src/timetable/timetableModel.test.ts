@@ -140,6 +140,11 @@ describe('sceneNumberFill', () => {
         expect(sceneNumberFill({ Class: 'Scene', Status: ['Todo'] }, settings, 'tt-')).toBe('url(#tt-plaidTodoZero)');
         expect(sceneNumberFill({ Class: 'Scene', Status: 'Complete', 'Publish Stage': 'Press' }, settings, 'tt-')).toBe(settings.publishStageColors.Press);
     });
+    it('wears the patterns and colors chosen for a status', () => {
+        const chosen = { ...settings, statusPatterns: { Completed: 'signal' }, statusColors: { Due: '#101010' } };
+        expect(sceneNumberFill({ Class: 'Scene', Status: 'Complete', 'Publish Stage': 'Press' }, chosen, 'tt-')).toBe('url(#tt-plaidCompletedPress)');
+        expect(sceneNumberFill({ Class: 'Scene', Status: 'Todo', Due: '2001-01-01' }, chosen, 'tt-')).toBe('#101010');
+    });
 });
 
 describe('displayName', () => {

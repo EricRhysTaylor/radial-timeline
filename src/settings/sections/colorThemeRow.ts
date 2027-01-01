@@ -1,0 +1,153 @@
+import { Notice, Setting as Settings, type DropdownComponent, type ExtraButtonComponent } from 'obsidian';
+import { t } from '../../i18n';
+import type RadialTimelinePlugin from '../../main';
+import { confirmWithErtModal } from '../../modals/ErtConfirmModal';
+import { NamePromptModal } from '../../ui/NamePromptModal';
+import {
+    COLOR_THEMES, colorChoices, colorSetNamed, colorSetsWritable, freeColorSetName, removeColorSet, renameColorSet,
+    sameColors, saveColorSet, savedColorSets, wornColors, type ColorSetKind,
+} from '../../utils/colorThemes';
+import { withTooltip } from '../../utils/domTooltip';
+
+/**
+ * The Theme menu above the stage or ring colors: the themes that ship, then the author's own sets. `read` gives the
+ * colors in use; `apply` puts a set on the timeline, shows it in the fields below and saves settings.
+ *
+ * Colors the author chose by hand are never lost to a pick: they are kept as a set of their own first.
+ *
+ * Returns the step that brings the menu up to date after a color below it changes.
+ */
+export function renderColorThemeRow(
+    container: HTMLElement,
+    plugin: RadialTimelinePlugin,
+    kind: ColorSetKind,
+    read: () => readonly string[],
+    apply: (colors: readonly string[]) => Promise<void>
+): () => void {
+    const row = new Settings(container)
+        .setName(t('ui.colorThemes.name'))
+        .setDesc(t(kind === 'stages' ? 'ui.colorThemes.stagesDesc' : 'ui.colorThemes.ringsDesc'));
+    let menu: DropdownComponent | undefined;
+    const buttons: Partial<Record<'save' | 'rename' | 'remove', ExtraButtonComponent>> = {};
+    let picked: string | undefined;
+    const worn = () => wornColors(plugin.settings, kind, read(), picked);
+    /** Whether a set other than `own` has the name, with a notice that says so. */
+    const nameTaken = (name: string, own?: string): boolean => {
+        const taken = colorSetNamed(plugin.settings, kind, name);
+        if (!taken || taken.id === own) return false;
+        new Notice(t('ui.colorThemes.nameTaken', { name: taken.name }));
+        return true;
+    };
+
+    const update = (): void => {
+        const now = worn();
+        if (menu) {
+            menu.selectEl.empty();
+            const { choices, inUse } = colorChoices(plugin.settings, kind, read(), picked);
+            for (const { key, name } of choices) menu.addOption(key, name);
+            menu.setValue(inUse.key);
+        }
+        const writable = colorSetsWritable(plugin.settings);
+        const isSet = !!now && 'set' in now;
+        buttons.save?.extraSettingsEl.toggleClass('ert-settings-hidden', !writable || !!now);
+        buttons.rename?.extraSettingsEl.toggleClass('ert-settings-hidden', !writable || !isSet);
+        buttons.remove?.extraSettingsEl.toggleClass('ert-settings-hidden', !writable || !isSet);
+    };
+
+    const pick = async (option: string): Promise<void> => {
+        const { choices, inUse } = colorChoices(plugin.settings, kind, read(), picked);
+        const choice = choices.find(other => other.key === option);
+        if (!choice || choice === inUse) return update();
+        if (!worn()) {
+            if (!colorSetsWritable(plugin.settings)) {
+                new Notice(t('ui.colorThemes.newerNotice'));
+                return update();
+            }
+            const kept = saveColorSet(plugin.settings, kind, freeColorSetName(plugin.settings, kind, t('ui.colorThemes.keptName')), read());
+            new Notice(t('ui.colorThemes.keptNotice', { name: kept.name }));
+        }
+        picked = choice.setId;
+        await apply(choice.colors);
+        update();
+    };
+
+    const save = (): void => {
+        const colors = [...read()];
+        new NamePromptModal(plugin.app, {
+            title: t('ui.colorThemes.saveTitle'),
+            initialValue: freeColorSetName(plugin.settings, kind, t('ui.colorThemes.keptName')),
+            actionLabel: t('ui.colorThemes.saveAction'),
+            emptyNotice: t('ui.colorThemes.emptyName'),
+            onSubmit: async (name) => {
+                if (nameTaken(name)) return false;
+                picked = saveColorSet(plugin.settings, kind, name, colors).id;
+                await plugin.saveSettings();
+                update();
+            },
+        }).open();
+    };
+
+    const rename = (): void => {
+        const now = worn();
+        if (!now || !('set' in now)) return;
+        const { id, name: old } = now.set;
+        new NamePromptModal(plugin.app, {
+            title: t('ui.colorThemes.renameTitle'),
+            initialValue: old,
+            actionLabel: t('ui.colorThemes.renameAction'),
+            emptyNotice: t('ui.colorThemes.emptyName'),
+            onSubmit: async (name) => {
+                if (nameTaken(name, id)) return false;
+                // Another computer may have renamed or removed it while this was open.
+                if (savedColorSets(plugin.settings, kind).find(set => set.id === id)?.name !== old) {
+                    new Notice(t('ui.colorThemes.changedNotice'));
+                    return update();
+                }
+                renameColorSet(plugin.settings, kind, id, name);
+                await plugin.saveSettings();
+                update();
+            },
+        }).open();
+    };
+
+    const remove = async (): Promise<void> => {
+        const now = worn();
+        if (!now || !('set' in now)) return;
+        const { id, name } = now.set;
+        const confirmed = await confirmWithErtModal(plugin.app, {
+            title: t('ui.colorThemes.removeTitle', { name }),
+            message: t(kind === 'stages' ? 'ui.colorThemes.removeStagesMessage' : 'ui.colorThemes.removeRingsMessage'),
+            confirmText: t('ui.colorThemes.removeAction'),
+            cancelText: t('common.cancel'),
+        });
+        if (!confirmed) return;
+        // Another computer's settings can arrive while the question is open. A yes counts only for the set it was asked about.
+        const still = worn();
+        if (!still || !('set' in still) || still.set.id !== id || still.set.name !== name || !sameColors(still.set.colors, now.set.colors)) {
+            new Notice(t('ui.colorThemes.changedNotice'));
+            return update();
+        }
+        removeColorSet(plugin.settings, kind, id);
+        await apply(COLOR_THEMES.standard[kind]);
+        update();
+    };
+
+    row.addDropdown(dropdown => {
+        menu = dropdown;
+        dropdown.onChange(option => { void pick(option); });
+    });
+    row.addExtraButton(button => {
+        buttons.save = button;
+        withTooltip(button.setIcon('save'), t('ui.colorThemes.saveTooltip')).onClick(save);
+    });
+    row.addExtraButton(button => {
+        buttons.rename = button;
+        withTooltip(button.setIcon('pencil'), t('ui.colorThemes.renameTooltip')).onClick(rename);
+    });
+    row.addExtraButton(button => {
+        buttons.remove = button;
+        withTooltip(button.setIcon('trash-2'), t('ui.colorThemes.removeTooltip')).onClick(() => { void remove(); });
+    });
+    update();
+    return update;
+}

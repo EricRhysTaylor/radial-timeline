@@ -2,6 +2,8 @@ import type RadialTimelinePlugin from '../main';
 import { getOpenDocuments } from '../utils/documents';
 import { paintPalette } from '../renderer/utils/subplotColors';
 import { timelineSetup } from '../utils/bookSetup';
+import { LOOK_STATUSES, statusLooks } from '../renderer/utils/statusLook';
+import { STATUS_COLORS } from '../utils/constants';
 
 export class ThemeService {
     constructor(private plugin: RadialTimelinePlugin) { }
@@ -34,6 +36,14 @@ export class ThemeService {
                 root.style.setProperty(`--rt-publishStageColors-${stage}-rgb`, rgbValues);
             }
         });
+
+        // Scene titles over a pattern stand on the color under it (base.css). A completed scene's is its stage's, set above.
+        const looks = statusLooks(this.plugin.settings);
+        for (const status of LOOK_STATUSES) {
+            const { pattern, color } = looks[status];
+            const backing = !pattern ? 'none' : color ?? (status === 'Completed' ? null : STATUS_COLORS[status]);
+            root.style.setProperty(`--ert-title-backing-${status}`, backing); // null removes it
+        }
 
         // The timeline's book. A view that can show another book wears that book's palette itself.
         paintPalette(root, timelineSetup(this.plugin.settings).subplotColors);

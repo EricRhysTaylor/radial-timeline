@@ -2,15 +2,19 @@ import { formatRuntimeValue } from '../../utils/runtimeEstimator';
 import { t } from '../../i18n';
 import { escapeXml } from '../../utils/svg';
 import type { ProgressStageState } from '../../progress/progressSnapshot';
+import { statusFill, type StatusLooks } from '../utils/statusLook';
+import { createSceneTitleInk } from '../utils/sceneTitleInk';
+import type { Status } from '../../utils/constants';
 
 export function renderCenterGrid(params: {
-  statusesForGrid: string[];
+  statusesForGrid: Status[];
   stagesForGrid: string[];
   gridCounts: Record<string, Record<string, number>>;
   gridSceneNames: Record<string, Record<string, string[]>>;
   gridStageStates: Record<string, ProgressStageState>;
   isBookComplete: boolean;
   PUBLISH_STAGE_COLORS: Record<string, string>;
+  looks: StatusLooks;
   currentYearLabel: string;
   estimatedTotalScenes: number;
   totalRuntimeSeconds: number;
@@ -33,6 +37,7 @@ export function renderCenterGrid(params: {
     gridStageStates,
     isBookComplete,
     PUBLISH_STAGE_COLORS,
+    looks,
     currentYearLabel,
     estimatedTotalScenes,
     totalRuntimeSeconds,
@@ -48,20 +53,9 @@ export function renderCenterGrid(params: {
   const gridWidth = statusesForGrid.length * cellWidth + (statusesForGrid.length - 1) * cellGapX;
   const gridHeight = stagesForGrid.length * cellHeight + (stagesForGrid.length - 1) * cellGapY;
 
-  const renderGridCell = (stage: string, status: string, x: number, y: number, count: number, sceneNames: string[]): string => {
-    let fillAttr = '';
-    if (status === 'Completed') {
-      const solid = (PUBLISH_STAGE_COLORS[stage] || '#888888');
-      fillAttr = `fill="${solid}"`;
-    } else if (status === 'Working') {
-      fillAttr = `fill="url(#plaidWorking${stage})"`;
-    } else if (status === 'Todo') {
-      fillAttr = `fill="url(#plaidTodo${stage})"`;
-    } else if (status === 'Due') {
-      fillAttr = `fill="var(--rt-color-due)"`;
-    } else {
-      fillAttr = `fill="#888888"`;
-    }
+  const countInk = createSceneTitleInk(undefined, undefined, { looks, stageColors: PUBLISH_STAGE_COLORS });
+  const renderGridCell = (stage: string, status: Status, x: number, y: number, count: number, sceneNames: string[]): string => {
+    const fill = statusFill(status, stage, PUBLISH_STAGE_COLORS[stage] || '#888888', looks);
     const cellOpacity = count <= 0 ? 0.10 : 1;
     
     // Build tooltip: show scene names for non-Completed statuses
@@ -80,8 +74,8 @@ export function renderCenterGrid(params: {
     
     return `
       <g transform="translate(${x}, ${y})" ${tooltipText ? `class="rt-tooltip-target rt-grid-cell" data-tooltip="${tooltipText}" data-tooltip-placement="bottom"` : ''}>
-        <rect x="0" y="0" width="${cellWidth}" height="${cellHeight}" ${fillAttr} fill-opacity="${cellOpacity}" pointer-events="all" />
-        ${count > 0 ? `<text x="${cellWidth - 2}" y="${cellHeight - 3}" text-anchor="end" dominant-baseline="alphabetic" class="grid-cell-count">${count}</text>` : ''}
+        <rect x="0" y="0" width="${cellWidth}" height="${cellHeight}" fill="${fill}" fill-opacity="${cellOpacity}" pointer-events="all" />
+        ${count > 0 ? `<text x="${cellWidth - 2}" y="${cellHeight - 3}" text-anchor="end" dominant-baseline="alphabetic" class="grid-cell-count" color="${countInk(fill)}">${count}</text>` : ''}
       </g>
     `;
   };

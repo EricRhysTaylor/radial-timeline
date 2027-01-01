@@ -429,9 +429,17 @@
 .ert-timetable .ert-timetable__chip-drag:hover { background: rgb(0 0 0 / 12%); }
 .ert-timetable .ert-timetable__row.is-sketch .ert-timetable__chip-drag { color: var(--ert-iconBtn-color); }
 
-/* On a status fill or a white beat cell, the number is black, as on the wheel. */
+/* A white beat cell has a black number. A scene's takes the ink chosen for its status color. */
 .ert-timetable__row:is(.is-scene, .is-beat) .ert-timetable__chip-text {
-  fill: var(--rt-legacy-black);
+  fill: var(--ert-chip-ink, var(--rt-legacy-black));
+}
+
+/* The status color behind the digits, so its pattern does not cross them. */
+.ert-timetable__chip .has-pattern .ert-timetable__chip-text {
+  paint-order: stroke fill;
+  stroke: var(--ert-chip-backing);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 
 /* Rings column: one square per subplot ring, in the wheel's ring order. */

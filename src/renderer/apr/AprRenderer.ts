@@ -11,6 +11,7 @@ import { computeAprLayout } from './aprLayout';
 import { getAprPreset, type AprSize, type AprPreset } from './aprPresets';
 import { renderDefs } from '../components/Defs';
 import { getFillForScene } from '../utils/SceneFill';
+import { SHIPPED_STATUS_LOOKS, type StatusLooks } from '../utils/statusLook';
 import { DEFAULT_SETTINGS } from '../../settings/defaults';
 import { DEFAULT_BOOK_TITLE } from '../../utils/books';
 import { renderAprBadges, renderAprBranding, renderAprCenterPercent } from './AprBranding';
@@ -67,8 +68,7 @@ export interface AprRenderOptions {
     teaserRevealEnabled?: boolean;
     debugLabel?: string;
     portableSvg?: boolean;  // When true, output standalone SVG without CSS vars (Figma/Illustrator safe)
-    workingPatternId?: string; // Hero Patterns motif id for Working-status fills
-    customWorkingPatterns?: readonly import('../components/HeroPatterns').HeroPattern[];
+    looks?: StatusLooks; // Each status's pattern and color
 }
 
 export interface AprRenderResult {
@@ -152,7 +152,8 @@ export function createAprSVG(scenes: TimelineItem[], opts: AprRenderOptions): Ap
         theme = 'dark',
         spokeColor,
         debugLabel,
-        portableSvg = false
+        portableSvg = false,
+        looks = SHIPPED_STATUS_LOOKS
     } = opts;
 
     // Create bound color/opacity resolvers for portable vs CSS-var mode
@@ -308,7 +309,7 @@ export function createAprSVG(scenes: TimelineItem[], opts: AprRenderOptions): Ap
             <feColorMatrix type="saturate" values="0" />
         </filter>
     ` : '';
-    svg += `<defs>${renderDefs(stageColorMap, patternScale, portableSvg, opts.workingPatternId, opts.customWorkingPatterns, aprIdPrefix)}${grayscaleFilter}</defs>`;
+    svg += `<defs>${renderDefs(stageColorMap, patternScale, portableSvg, looks, aprIdPrefix)}${grayscaleFilter}</defs>`;
 
     // ─────────────────────────────────────────────────────────────────────────
     // RING-ONLY MODE (Teaser): Solid progress ring, no scene details
@@ -321,7 +322,7 @@ export function createAprSVG(scenes: TimelineItem[], opts: AprRenderOptions): Ap
         const ringFilter = grayscaleScenes ? ' filter="url(#aprGrayscale)"' : '';
         svg += `<g class="apr-rings"${ringFilter}>`;
         ringsToRender.forEach(ring => {
-            svg += renderRing(ring, safeScenes, borderWidth, showStatusColors, showStageColors, grayCompletedScenes, stageColorMap, numActs, structural, color, opacity, portableSvg, aprIdPrefix);
+            svg += renderRing(ring, safeScenes, borderWidth, showStatusColors, showStageColors, grayCompletedScenes, stageColorMap, numActs, structural, color, opacity, portableSvg, aprIdPrefix, looks);
         });
         svg += `</g>`;
 
@@ -391,6 +392,8 @@ export function createAprSVG(scenes: TimelineItem[], opts: AprRenderOptions): Ap
     }
 
     svg += `</svg>`;
+    // The picture is published, so it carries only the tiles it shows.
+    svg = svg.replace(/<pattern id="([^"]+)"[^]*?<\/pattern>/g, (tile, id: string) => svg.includes(`url(#${id})`) ? tile : '');
 
     return { svgString: svg, width: svgSize, height: svgSize };
 }
@@ -414,7 +417,8 @@ function renderRing(
     color: (name: string, fallback: string) => string,
     opacity: (varExpr: string, fallback: string) => string,
     portableSvg: boolean,
-    aprIdPrefix: string
+    aprIdPrefix: string,
+    looks: StatusLooks
 ): string {
     const ringScenes = ring.scenes;
     const actScenes: TimelineItem[][] = [];
@@ -453,7 +457,7 @@ function renderRing(
             const pos = positions.get(idx);
             if (!pos) return;
             used += pos.endAngle - pos.startAngle;
-            const rawSceneColor = resolveSceneColor(scene, showStatusColors, showStageColors, grayCompletedScenes, stageColors, portableSvg);
+            const rawSceneColor = resolveSceneColor(scene, showStatusColors, showStageColors, grayCompletedScenes, stageColors, portableSvg, looks);
             // Rewrite plaid url refs to use this render's unique id prefix so the fills point at
             // the APR's <defs>, not the timeline view's identically-named patterns elsewhere in the DOM.
             const sceneColor = rawSceneColor.replace(/url\(#plaid/g, `url(#${aprIdPrefix}plaid`);
@@ -521,7 +525,8 @@ function resolveSceneColor(
     showStageColors: boolean,
     grayCompletedScenes: boolean,
     stageColors: Record<string, string>,
-    portableSvg: boolean
+    portableSvg: boolean,
+    looks: StatusLooks
 ): string {
     const color = resolveColor(portableSvg);
 
@@ -546,11 +551,11 @@ function resolveSceneColor(
         if (isCompleted) return color('--apr-scene-neutral', APR_COLORS.sceneNeutral);
         // For active work, use getFillForScene which respects status
         // Pass portableSvg to get direct hex colors instead of CSS vars
-        return getFillForScene(scene, stageColors, undefined, undefined, undefined, portableSvg);
+        return getFillForScene(scene, stageColors, undefined, undefined, undefined, portableSvg, undefined, looks);
     }
 
     // Full colors: use getFillForScene for everything
-    return getFillForScene(scene, stageColors, undefined, undefined, undefined, portableSvg);
+    return getFillForScene(scene, stageColors, undefined, undefined, undefined, portableSvg, undefined, looks);
 }
 
 function resolveStageLabel(stageLabel?: string): { label: string; key: string } {

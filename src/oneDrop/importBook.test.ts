@@ -6,8 +6,9 @@ import { flattenScenes } from '../onboarding/adapters/manuscriptModel';
 import type RadialTimelinePlugin from '../main';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { getConfiguredActCount } from '../utils/acts';
-import { changeBookSetup, syncBookSetups } from '../utils/bookSetup';
-import type { BookProfile } from '../types/settings';
+import { bookSetup, changeBookSetup, syncBookSetups } from '../utils/bookSetup';
+import { COLOR_THEMES } from '../utils/colorThemes';
+import type { BookProfile, RadialTimelineSettings } from '../types/settings';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { draftBook, startingEdits } from './importDraft';
 import { countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type PlannedImport } from './importBook';
@@ -580,6 +581,42 @@ describe('importing a book', () => {
             const book = { ...plan(), actCount };
             await obsidianImportDeps(plugin).register(book);
             expect([getConfiguredActCount(settings, book.bookId), getConfiguredActCount(settings, 'open')]).toEqual([actCount, 4]);
+        }
+    });
+
+    it('gives a book the ring colors picked for it, and leaves the open book its own', async () => {
+        const settings = { ...DEFAULT_SETTINGS, books: [bookOn('Harbor', 'open')], activeBookId: 'open' };
+        syncBookSetups(settings, 'open');
+        const plugin = { settings, ...elsewhere, readPersistedSettings: async () => ({ kind: 'loaded', data: { books: settings.books } }), persistBookSettings: async () => {}, showNewBook: async () => {} } as unknown as RadialTimelinePlugin; // SAFE: register reads these alone
+        const made = planImport({ title: 'Salt', folder: FOLDER, actCount: 3, subplotColors: COLOR_THEMES.jazzAge.rings, proposals: [proposal('Dawn', 'She left.')] }, settings, 'desk');
+        // As it comes back from the plugin's folder when the import is finished later.
+        const saved = JSON.parse(JSON.stringify(made)) as PlannedImport; // SAFE: the plan just made
+        await obsidianImportDeps(plugin).register(saved);
+        expect(bookSetup(settings, made.bookId).subplotColors).toEqual(COLOR_THEMES.jazzAge.rings);
+        expect(bookSetup(settings, 'open').subplotColors).toEqual(DEFAULT_SETTINGS.subplotColors);
+    });
+
+    it('can finish an import saved before a book had colors of its own', async () => {
+        const { deps, state, book } = await stoppedAfter(2);
+        expect(book.subplotColors).toBeUndefined();
+        expect((await unfinishedImport(deps))?.bookId).toBe(book.bookId);
+        state.saved.set(book.bookId, JSON.stringify({ ...book, subplotColors: ['#111111', 4] }));
+        expect(await unfinishedImport(deps)).toBeNull();
+    });
+
+    it('leaves nothing of a book that could not be saved for the next book to start with', async () => {
+        for (const chosen of [false, true]) for (const books of [[], [bookOn('Harbor', 'open')]]) {
+            const book = { ...plan(), actCount: 4, subplotColors: COLOR_THEMES.jazzAge.rings };
+            const settings: RadialTimelineSettings = { ...DEFAULT_SETTINGS, books: [...books], activeBookId: 'open', actCount: chosen ? 3 : 5 };
+            if (chosen) changeBookSetup(settings, undefined, { actCount: 5 });
+            const failing = async (): Promise<void> => { syncBookSetups(settings, 'open'); throw new Error('disk full'); };
+            const plugin = { settings, ...elsewhere, readPersistedSettings: async () => ({ kind: 'loaded', data: { books } }), persistBookSettings: failing, showNewBook: async () => {} } as unknown as RadialTimelinePlugin; // SAFE: register reads these alone
+            await expect(obsidianImportDeps(plugin).register(book)).rejects.toThrow('disk full');
+            syncBookSetups(settings, 'open');
+            expect(JSON.stringify(settings.bookSetups ?? null)).not.toContain(book.bookId);
+            settings.books = [...settings.books, bookOn('Next', 'next')];
+            syncBookSetups(settings, 'open');
+            expect([getConfiguredActCount(settings, 'next'), bookSetup(settings, 'next').subplotColors], JSON.stringify([chosen, books.length])).toEqual([5, DEFAULT_SETTINGS.subplotColors]);
         }
     });
 

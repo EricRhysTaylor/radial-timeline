@@ -17,13 +17,14 @@ import { thisComputerZoneName } from '../utils/timeZones';
  * folder, a folder that is already a Radial Timeline book, or a book made from
  * Community joins Book Manager. A caller that has already told Community the
  * book's id passes that `id`; every other book gets a new one. `actCount` is the
- * new book's own; without it the book starts with the active book's, as its act
- * labels and ring colors do.
+ * new book's own, and `subplotColors` its ring colors; without them the book
+ * starts with the active book's, as its act labels do.
  */
 export async function addBookToManager(
     plugin: RadialTimelinePlugin,
     fields: Pick<BookProfile, 'title' | 'sourceFolder'> & Partial<Pick<BookProfile, 'id' | 'homeTimeZone'>>,
-    actCount?: number
+    actCount?: number,
+    subplotColors?: readonly string[]
 ): Promise<BookProfile> {
     const inside = getOverlappingBook(plugin.settings.books, fields.sourceFolder);
     if (inside) throw new Error(t('ui.onboardingModal.containsRegisteredBook', { title: inside.title }));
@@ -34,9 +35,9 @@ export async function addBookToManager(
     const newBook = normalizeBookProfile({ ...fields, markerFolder: DEFAULT_MARKER_FOLDER, id: fields.id ?? createBookId(), homeTimeZone }); // SAFE: only a book Community already knows by id brings its own
     const activeBefore = getActiveBook(plugin.settings)?.id;
     plugin.settings.books = [...(plugin.settings.books ?? []), newBook]; // SAFE: the first book seeds an empty list
-    if (actCount !== undefined) {
+    if (actCount !== undefined || subplotColors) {
         syncBookSetups(plugin.settings, activeBefore);
-        changeBookSetup(plugin.settings, newBook.id, { actCount });
+        changeBookSetup(plugin.settings, newBook.id, { ...(actCount !== undefined && { actCount }), ...(subplotColors && { subplotColors: [...subplotColors] }) });
     }
     await plugin.persistBookSettings();
     await plugin.showNewBook(newBook.id);

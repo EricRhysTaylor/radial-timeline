@@ -287,6 +287,18 @@ function connectionSecretId(): string {
     return CONNECTION_SECRET_ID;
 }
 
+/** What Community shows of this vault's report, as its history tells it. */
+export function latestReportState(settings: CommunityShareSettings): 'live' | 'revoked' | 'deleted' | 'none' {
+    for (let index = settings.publishHistory.length - 1; index >= 0; index -= 1) {
+        const entry = settings.publishHistory[index];
+        if (entry.status !== 'success') continue;
+        if (entry.action === 'publish' || entry.action === 'sync') return 'live';
+        if (entry.action === 'revoke') return 'revoked';
+        if (entry.action === 'delete') return 'deleted';
+    }
+    return 'none';
+}
+
 function latestPublishId(settings: CommunityShareSettings): string | null {
     for (let index = settings.publishHistory.length - 1; index >= 0; index--) {
         const entry = settings.publishHistory[index];
@@ -644,6 +656,8 @@ export async function confirmCommunityShareActivation(
         vaultId,
         enabled: true,
         sharingPaused: false,
+        // Automatic sharing was agreed for the account it began on, not for another one.
+        scheduledPublishEnabled: current.scheduledPublishEnabled && current.connection.profileId === parsed.profile_id,
         // A notice owed to the old connection is not this one's to tell.
         sharingNoticeOwed: undefined,
         timelineShares,
@@ -768,7 +782,47 @@ export async function publishCommunityShareReport(
         lastError: undefined
     }));
     await plugin.saveSettings();
+    await takeOfflineIfPrivate(plugin, current);
     return parsed;
+}
+
+const takingOffline = new WeakMap<RadialTimelinePlugin, Promise<void>>();
+
+/**
+ * Private means no report on Community. A report can finish sending after the
+ * author chose Private, so both ends look: the send once it is recorded, and
+ * the level menu once Private is saved. Whichever is second sees the two and
+ * takes the report offline. If that fails, the level goes back to the one
+ * `sentAt` holds, so the vault never says Private over a public report, and
+ * the error says so.
+ */
+export async function takeOfflineIfPrivate(plugin: RadialTimelinePlugin, sentAt: CommunityShareSettings): Promise<void> {
+    const running = takingOffline.get(plugin);
+    if (running) return running;
+    const live = normalizeCommunityShareSettings(plugin.settings.communityShare);
+    if (deriveCommunityShareMode(live) !== 'private' || latestReportState(live) !== 'live'
+        || !isSameConnection(live.connection, sentAt.connection)) return;
+    const work = (async () => {
+        try {
+            await revokeCommunityShareReport(plugin);
+        } catch (error) {
+            commitCommunityShare(plugin, now => (deriveCommunityShareMode(now) !== 'private' || !isSameConnection(now.connection, sentAt.connection) ? now : {
+                ...now,
+                enabled: sentAt.enabled,
+                audience: sentAt.audience,
+                tier: sentAt.tier,
+                sceneTextLevel: sentAt.sceneTextLevel,
+                fieldPolicy: sentAt.fieldPolicy,
+                manualPublishEnabled: sentAt.manualPublishEnabled,
+                scheduledPublishEnabled: false
+            }));
+            await plugin.saveSettings();
+            console.warn('The report could not be taken offline after Private was chosen:', error instanceof Error ? error.message : error);
+            throw new CommunityShareError('take_offline_failed', t('ui.communityShareSection.takeOfflineFailed'));
+        }
+    })();
+    takingOffline.set(plugin, work);
+    try { await work; } finally { takingOffline.delete(plugin); }
 }
 
 interface AprUploadSuccess {
@@ -1698,9 +1752,10 @@ export async function beginCommunitySharing(plugin: RadialTimelinePlugin): Promi
         sharingPaused: false
     });
     await plugin.saveSettings();
-    // Another account can have finished connecting during that save, and would have taken over the schedule.
+    // During that save another account can have finished connecting, or the author can have chosen another level. The
+    // schedule was agreed for neither.
     const saved = normalizeCommunityShareSettings(plugin.settings.communityShare);
-    if (!isSameConnection(saved.connection, begun.connection)) {
+    if (!isSameConnection(saved.connection, begun.connection) || agreed(saved) !== agreed(begun)) {
         commitCommunityShare(plugin, live => ({ ...live, scheduledPublishEnabled: false }));
         await plugin.saveSettings();
         return result;
@@ -3090,7 +3145,8 @@ export async function revokeCommunityShareReport(plugin: RadialTimelinePlugin): 
     const publishId = latestPublishId(current);
     if (!publishId) throw new CommunityShareError('publish_required', t('ui.communityShareClient.publishBeforeRevoke'));
     const secret = await getConnectedSecret(plugin, current);
-    assertStillSendable(plugin, current.connection, true);
+    // At Private too: a report that finished sending after the author chose it (takeOfflineIfPrivate).
+    assertStillSendable(plugin, current.connection, true, true);
     const result = await callReportAction(plugin, 'community-share-revoke', {
         publish_id: publishId,
         current_secret: secret

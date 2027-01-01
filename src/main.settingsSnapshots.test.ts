@@ -602,20 +602,24 @@ it('repairs a stale project copy after a local-only save in an existing vault', 
     expect(bookTitle(files.get(current))).toBe('Newer');
 });
 
-it('saves without a warning, every time, when a newer version wrote current.json', async () => {
+it('leaves a newer version’s current.json alone, and warns once a setting here is not in it', async () => {
     const current = SETTINGS_SNAPSHOT_FOLDER + '/current.json';
-    const newer = JSON.stringify({ rtSettingsSnapshot: 1, books: [{ id: 'book-1', title: 'Newer' }], brandNewSetting: true }, null, 2) + '\n';
-    const files = new Map([[DATA, settingsFile('Original')], [current, newer]]);
+    const files = new Map([[DATA, settingsFile('Original')]]);
     const plugin = makePlugin(files, new Set(['Radial Timeline', SETTINGS_SNAPSHOT_FOLDER]));
     await plugin.loadSettings();
+    await plugin.saveSettings();
+    const newer = JSON.stringify({ ...JSON.parse(files.get(current)!), zBrandNewSetting: true }, null, 2) + '\n';
+    files.set(current, newer);
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    for (const title of ['One', 'Two']) {
-        plugin.settings.books![0].title = title;
-        await plugin.saveSettings();
-        expect(bookTitle(files.get(DATA))).toBe(title);
-    }
+    const warnings = () => warned.mock.calls.filter(([message]) => String(message).includes('recovery copy')).length;
+    plugin.settings.currentMode = 'narrative'; // A view choice: no copy holds it.
+    await plugin.saveSettings();
+    expect(warnings()).toBe(0);
+    plugin.settings.books![0].title = 'Renamed';
+    await plugin.saveSettings();
+    expect(bookTitle(files.get(DATA))).toBe('Renamed');
+    expect(warnings()).toBe(1);
     expect(files.get(current)).toBe(newer);
-    expect(warned.mock.calls.filter(([message]) => String(message).includes('recovery copy'))).toEqual([]);
     warned.mockRestore();
 });
 

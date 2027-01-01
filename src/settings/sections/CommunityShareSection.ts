@@ -18,6 +18,8 @@ import {
 import {
     CommunityShareError,
     beginCommunitySharing,
+    latestReportState,
+    takeOfflineIfPrivate,
     commitCommunityShare,
     isThisComputersKeyProblem,
     syncCommunityProjectsIfConnected,
@@ -197,17 +199,6 @@ function getActiveBook(plugin: RadialTimelinePlugin) {
 
 function hasReadyPreview(settings: CommunityShareSettings): boolean {
     return settings.preview.status === 'ready' && Boolean(settings.preview.previewHash && settings.preview.payloadHash);
-}
-
-function latestReportState(settings: CommunityShareSettings): 'live' | 'revoked' | 'deleted' | 'none' {
-    for (let index = settings.publishHistory.length - 1; index >= 0; index -= 1) {
-        const entry = settings.publishHistory[index];
-        if (entry.status !== 'success') continue;
-        if (entry.action === 'publish' || entry.action === 'sync') return 'live';
-        if (entry.action === 'revoke') return 'revoked';
-        if (entry.action === 'delete') return 'deleted';
-    }
-    return 'none';
 }
 
 function getSelectedFieldLabels(settings: CommunityShareSettings): string[] {
@@ -913,7 +904,7 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
                     fitSelectToSelectedLabel(dropdown.selectEl, { minPx: 112, maxPx: 460, extraPx: 18 });
                     return;
                 }
-                if (nextMode === 'private' && hasLiveReport) {
+                if (nextMode === 'private' && latestReportState(getCommunitySettings(plugin)) === 'live') {
                     const confirmed = await confirmWithErtModal(plugin.app, {
                         title: t('ui.communityShareSection.makePrivateTitle'),
                         message: t('ui.communityShareSection.makePrivateMessage'),
@@ -941,13 +932,22 @@ export function renderCommunityShareSection({ app, plugin, containerEl, openCore
                 // the two changes nothing the report sends.
                 const reportChanges = update.tier !== settings.tier
                     || JSON.stringify(update.fieldPolicy) !== JSON.stringify(settings.fieldPolicy);
-                if (settings.scheduledPublishEnabled && nextMode !== mode && reportChanges) {
+                // Read now: sharing can have begun, or a report arrived, since this page was drawn.
+                const before = getCommunitySettings(plugin);
+                if (before.scheduledPublishEnabled && nextMode !== mode && reportChanges) {
                     update.scheduledPublishEnabled = false;
                     new Notice(nextMode === 'private'
                         ? t('ui.communityShareSection.privateOfflineNotice')
                         : t('ui.communityShareSection.levelChangedNotice'));
                 }
                 await save(update);
+                if (nextMode !== 'private') return;
+                try {
+                    await takeOfflineIfPrivate(plugin, before);
+                } catch (error) {
+                    new Notice(error instanceof CommunityShareError ? error.message : t('ui.communityShareSection.takeOfflineFailed'));
+                    redraw();
+                }
             });
             fitSelectToSelectedLabel(dropdown.selectEl, { minPx: 112, maxPx: 460, extraPx: 18 });
         });

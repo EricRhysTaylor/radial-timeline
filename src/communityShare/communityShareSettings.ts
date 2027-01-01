@@ -15,6 +15,9 @@ import type {
 } from '../types/settings';
 import { isTextInAnyLanguage } from '../i18n';
 
+/** How 9.6.0 and earlier said in English that the key is missing. */
+const OLD_SECRET_MISSING = 'The private connection secret is missing. Reconnect Community Share.';
+
 export const COMMUNITY_SHARE_SCHEMA_VERSION = 1;
 
 export const COMMUNITY_SHARE_FIELD_KEYS: CommunityShareFieldKey[] = [
@@ -557,7 +560,7 @@ export function normalizeCommunityShareSettings(raw?: Partial<CommunityShareSett
         },
         publishHistory,
         // Up to 9.6.0 a missing key was saved here, though the key is one computer's own and this travels to the others.
-        lastError: input?.lastError && isTextInAnyLanguage(input.lastError, 'ui.communityShareClient.secretMissing') ? undefined : input?.lastError,
+        lastError: input?.lastError && (input.lastError === OLD_SECRET_MISSING || isTextInAnyLanguage(input.lastError, 'ui.communityShareClient.secretMissing')) ? undefined : input?.lastError,
         dailyBackfill: normalizeDailyBackfill(input?.dailyBackfill),
         deskLamps: normalizeDeskLamps(input?.deskLamps),
         timelineShares: normalizeTimelineShares(input?.timelineShares),

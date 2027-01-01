@@ -25,7 +25,7 @@ import { bookDetailsVault } from '../../tests/helpers/bookDetailsVault';
 import { computerWithFolders, openFrom } from '../../tests/helpers/vaultFolders';
 import { learnReportBook } from '../../tests/helpers/reportBookCard';
 import { checkCommunityConnectionHere, warnIfCommunityNotConnectedHere } from './connectionHere';
-import { buildDefaultCommunityShareSettings, normalizeCommunityShareSettings } from './communityShareSettings';
+import { buildCommunityShareModeUpdate, buildDefaultCommunityShareSettings, normalizeCommunityShareSettings } from './communityShareSettings';
 import { COMMUNITY_DAILY_BACKFILL_VERSION, buildCommunitySharePreview } from './communitySharePreview';
 import type { CommunityDailyBackfillRecord } from '../types/settings';
 import {
@@ -33,6 +33,8 @@ import {
     loadBookCards,
     answeredRevision,
     beginCommunitySharing,
+    latestReportState,
+    takeOfflineIfPrivate,
     canPostSessionsToFeed,
     connectedVaultConnectionId,
     connectionKeysStoredHere,
@@ -458,6 +460,22 @@ describe('Community Share activation client', () => {
         expect(plugin.settings.communityShare.connection.projectId).toBe('project-1');
         expect(plugin.settings.communityShare.preview.status).toBe('stale');
         expect(plugin.saveSettings).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([['the same account', 'profile-1', true], ['another account', 'profile-2', false]])('a new connection to %s: automatic sharing stays on only for the account it began on', async (_what, profile_id, stays) => {
+        const { plugin } = createPluginHarness();
+        plugin.settings.communityShare = normalizeCommunityShareSettings({
+            ...plugin.settings.communityShare,
+            scheduledPublishEnabled: true,
+            connection: { status: 'connected', connectionId: 'conn-1', profileId: 'profile-1', projectId: 'project-1', secretId: 'rt.community-share.connection-secret' },
+        });
+        vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({
+            status: 201,
+            text: JSON.stringify({ connection_id: 'conn-2', connection_secret: 'rtcs_new-secret', secret_expires_at: null, profile_id, project_id: 'project-1', profile_display: 'Eric', project_title: 'Book 1' })
+        } as never);
+        await confirmCommunityShareActivation(plugin as never, 'activation-token-from-website');
+        expect(plugin.settings.communityShare.connection.connectionId).toBe('conn-2');
+        expect(plugin.settings.communityShare.scheduledPublishEnabled).toBe(stays);
     });
 
     it('a new connection clears each book\'s timeline error from the old one, keeping the rest of its record', async () => {
@@ -2078,6 +2096,81 @@ describe('standing-share exits: begin, pause, resume, session post', () => {
         });
         await beginCommunitySharing(plugin as never);
         expect(plugin.settings.communityShare).toMatchObject({ scheduledPublishEnabled: false, connection: { connectionId: 'conn-other' } });
+        expect(request).toHaveBeenCalledOnce();
+    });
+
+    // Private means nothing of this report is public, however the two cross.
+    const choosePrivate = (plugin: ReturnType<typeof createPluginHarness>['plugin']) => {
+        Object.assign(plugin.settings.communityShare, buildCommunityShareModeUpdate('private'), { scheduledPublishEnabled: false });
+    };
+    const sentTo = (request: { mock: { calls: unknown[][] } }) => request.mock.calls
+        .map(([sent]) => (sent as { url: string }).url.split('/').pop());
+
+    it('takes the first report offline when Private was chosen while it was on its way', async () => {
+        const harness = createPluginHarness();
+        await armReadyToPublish(harness);
+        const { plugin } = harness;
+        const request = vi.spyOn(obsidian, 'requestUrl').mockImplementation((async ({ url }: { url: string }) => {
+            if (url.endsWith('community-share-publish')) choosePrivate(plugin);
+            return { status: 200, text: JSON.stringify(url.endsWith('community-share-revoke') ? { ok: true, status: 'revoked', revoked_at: '2026-06-27T19:00:05.000Z' } : publishedBody) };
+        }) as never);
+        request.mockClear();
+
+        await beginCommunitySharing(plugin as never);
+
+        expect(sentTo(request)).toEqual(['community-share-publish', 'community-share-revoke']);
+        const share = plugin.settings.communityShare as never;
+        expect(latestReportState(share)).toBe('revoked');
+        expect(share).toMatchObject({ enabled: false, tier: 0, scheduledPublishEnabled: false });
+    });
+
+    it('goes back to the level the report has, and says so, when it cannot be taken offline', async () => {
+        const harness = createPluginHarness();
+        await armReadyToPublish(harness);
+        const { plugin } = harness;
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        vi.spyOn(obsidian, 'requestUrl').mockImplementation((async ({ url }: { url: string }) => {
+            if (url.endsWith('community-share-revoke')) throw new Error('offline');
+            choosePrivate(plugin);
+            return { status: 200, text: JSON.stringify(publishedBody) };
+        }) as never);
+
+        await expect(beginCommunitySharing(plugin as never)).rejects.toMatchObject({ code: 'take_offline_failed' });
+
+        const share = plugin.settings.communityShare as never;
+        expect(latestReportState(share)).toBe('live');
+        expect(share).toMatchObject({ enabled: true, tier: 3, audience: 'public', scheduledPublishEnabled: false });
+    });
+
+    it('takes a report offline once when the level menu and the send both find it', async () => {
+        const harness = createPluginHarness();
+        await armReadyToPublish(harness);
+        const { plugin } = harness;
+        const before = normalizeCommunityShareSettings(plugin.settings.communityShare as never);
+        const request = vi.spyOn(obsidian, 'requestUrl').mockImplementation((async ({ url }: { url: string }) => (
+            { status: 200, text: JSON.stringify(url.endsWith('community-share-revoke') ? { ok: true, status: 'revoked' } : publishedBody) })) as never);
+        await publishCommunityShareReport(plugin as never);
+        request.mockClear();
+        choosePrivate(plugin);
+
+        await Promise.all([takeOfflineIfPrivate(plugin as never, before), takeOfflineIfPrivate(plugin as never, before)]);
+        await takeOfflineIfPrivate(plugin as never, before);
+
+        expect(sentTo(request)).toEqual(['community-share-revoke']);
+    });
+
+    it('beginCommunitySharing leaves the schedule off when another level is chosen during the last save', async () => {
+        const harness = createPluginHarness();
+        await armReadyToPublish(harness);
+        const { plugin } = harness;
+        const request = vi.spyOn(obsidian, 'requestUrl').mockResolvedValue({ status: 200, text: JSON.stringify(publishedBody) } as never);
+        request.mockClear();
+        plugin.saveSettings.mockImplementation(async () => {
+            const share = plugin.settings.communityShare;
+            if (share.scheduledPublishEnabled) share.tier = 4;
+        });
+        await beginCommunitySharing(plugin as never);
+        expect(plugin.settings.communityShare).toMatchObject({ scheduledPublishEnabled: false, tier: 4 });
         expect(request).toHaveBeenCalledOnce();
     });
 

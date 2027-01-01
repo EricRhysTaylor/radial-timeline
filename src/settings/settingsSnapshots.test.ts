@@ -398,14 +398,27 @@ describe('the portable recovery copy', () => {
 
     const copyText = (data: Record<string, unknown>) => JSON.stringify(data, null, 2) + '\n';
     const NEWER_SETTING = { rtSettingsSnapshot: 1, books: [{ id: 'b1', title: 'Newer' }], brandNewSetting: { a: 1 } };
+    const newerHere = () => ({ books: [{ title: 'Newer', id: 'b1' }] });
 
     it.each([
         ['a setting this version does not know', copyText(NEWER_SETTING)],
         ['the same, after Git converts line endings', copyText(NEWER_SETTING).replace(/\n/g, '\r\n')],
-        ['a later format', '{"rtSettingsSnapshot":2,"library":{"books":[]}}'],
-    ])('leaves a copy from a newer version alone, with no error: %s', async (_what, body) => {
+        ['a book with more in it', copyText({ ...NEWER_SETTING, books: [{ brandNewField: 1, id: 'b1', title: 'Newer' }] })],
+    ])('leaves a copy from a newer version alone, with no error, while it holds the settings here: %s', async (_what, body) => {
         const { api, files } = fakeFiles({ [CURRENT_SETTINGS]: body });
-        for (const title of ['First', 'Second']) await refreshCurrentSettings(api, settings(title), JSON.stringify(settings('Before')));
+        for (const before of ['Newer', 'Before']) await refreshCurrentSettings(api, newerHere(), JSON.stringify(settings(before)));
+        expect([...files]).toEqual([[CURRENT_SETTINGS, body]]);
+    });
+
+    it.each([
+        ['a book was renamed here', copyText(NEWER_SETTING), { books: [{ id: 'b1', title: 'Renamed' }] }],
+        ['a book was added here', copyText(NEWER_SETTING), { books: [{ id: 'b1', title: 'Newer' }, { id: 'b2', title: 'Second' }] }],
+        ['a setting was added here', copyText(NEWER_SETTING), { actCount: 4 }],
+        ['a setting was removed here', copyText({ actCount: 4, ...NEWER_SETTING }).replace('{\n  "actCount": 4,\n  "rtSettingsSnapshot": 1,', '{\n  "rtSettingsSnapshot": 1,\n  "actCount": 4,'), {}],
+        ['it can’t be compared, in a later format', '{"rtSettingsSnapshot":2,"library":{"books":[]}}', {}],
+    ])('reports a copy from a newer version, and leaves it alone, when %s', async (_what, body, here) => {
+        const { api, files } = fakeFiles({ [CURRENT_SETTINGS]: body });
+        await expect(refreshCurrentSettings(api, { ...newerHere(), ...here }, null)).rejects.toThrow();
         expect([...files]).toEqual([[CURRENT_SETTINGS, body]]);
     });
 

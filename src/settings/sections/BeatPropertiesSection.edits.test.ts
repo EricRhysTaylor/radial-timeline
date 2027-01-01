@@ -227,6 +227,21 @@ describe('Story beats Design tab', () => {
         expect(view.container.find('ert-custom-beat-add-row')[0].find('ert-beat-name-input')[0].value).toBe('');
     });
 
+    it('keeps it while all of Settings is drawn again, as when another computer\'s settings arrive', async () => {
+        const first = mount();
+        await settle();
+        const name = first.container.find('ert-custom-beat-add-row')[0].find('ert-beat-name-input')[0];
+        name.value = 'The Second Cipher';
+        name.dispatch('input');
+        const again = mount(first.settings);
+        await settle();
+        const row = again.container.find('ert-custom-beat-add-row')[0];
+        expect(row.find('ert-beat-name-input')[0].value).toBe('The Second Cipher');
+        row.find('ert-beat-name-input')[0].dispatch('keydown', { key: 'Enter' });
+        await settle();
+        expect(mount(first.settings).container.find('ert-custom-beat-add-row')[0].find('ert-beat-name-input')[0].value).toBe('');
+    });
+
     it('starts another beat set with an empty row, whatever was typed for this one', async () => {
         const view = mount();
         await settle();

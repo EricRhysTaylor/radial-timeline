@@ -92,6 +92,22 @@ export function isNewerRecovery(text: string): boolean {
     catch { return false; } // SAFE: its books are damaged, so refreshCurrentSettings reads it again and reports it
 }
 
+/** Everything `mine` says, `theirs` says too. It may say more: a newer version adds settings. */
+function holds(theirs: unknown, mine: unknown): boolean {
+    if (Array.isArray(mine)) return Array.isArray(theirs) && theirs.length === mine.length && mine.every((item, index) => holds(theirs[index], item));
+    if (!mine || typeof mine !== 'object') return theirs === mine;
+    return theirs !== null && typeof theirs === 'object' && !Array.isArray(theirs)
+        && Object.entries(mine).every(([key, item]) => holds((theirs as Data)[key], item));
+}
+
+/** Whether a newer version's current.json (isNewerRecovery) has every project setting in `data` as it is here. */
+export function newerRecoveryHolds(text: string, data: Data): boolean {
+    const theirs = JSON.parse(text) as Data; // SAFE: isNewerRecovery read it
+    const mine = JSON.parse(JSON.stringify(recoveryData(data))) as Data;
+    const known: readonly string[] = portable;
+    return holds(theirs, mine) && Object.keys(theirs).every(key => key in mine || !known.includes(key));
+}
+
 export function parseRecovery(text: string, requireVersion = false): Data {
     let data: Data;
     try {

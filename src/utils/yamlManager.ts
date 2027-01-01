@@ -19,7 +19,7 @@ import {
     type FrontmatterSafetyResult,
     scanFrontmatterSafety,
 } from './yamlSafety';
-import { rewriteNamesIn, findCanonicalAliasConflicts, mayRespell, frontmatterValueToText } from './frontmatter';
+import { rewriteNamesIn, findCanonicalAliasConflicts, isOnlyNamedLikeAField, mayRespell, frontmatterValueToText } from './frontmatter';
 import { compact } from './pulseUpdate';
 import { formatAliasConflictMessage } from './frontmatterWriteSafety';
 import {
@@ -324,15 +324,17 @@ function planReorder(
 ): ReorderPlan {
     const names = rewriteNamesIn(values, mappings);
     const builtInNames = rewriteNamesIn(values);
+    /** Named like a field but not one: it stays by its neighbor, and the property that is the field takes the field's place. */
+    const onlyNamed = new Set(noteKeys.filter(key => isOnlyNamedLikeAField(key, names, mappings)));
     /** The note may have the canonical name already, in another case or spacing: then this property keeps its own. */
-    const taken = (key: string, canonical: string) => noteKeys.some(other => other !== key && compact(other) === compact(canonical));
+    const taken = (key: string, canonical: string) => noteKeys.some(other => other !== key && !onlyNamed.has(other) && compact(other) === compact(canonical));
     const nameOf = (key: string, known: Map<string, string>) => {
         const canonical = known.get(key) ?? key;
         return taken(key, canonical) ? key : canonical;
     };
     const noteKeyFor = new Map<string, string>();
     for (const key of noteKeys) {
-        const name = nameOf(key, names);
+        const name = onlyNamed.has(key) ? `\0${key}` : nameOf(key, names);
         // Two spellings of one mapped name: the second is ordered under its own.
         noteKeyFor.set(noteKeyFor.has(name) ? key : name, key);
     }
@@ -341,7 +343,7 @@ function planReorder(
     const canonicalSet = new Set(canonicalOrder);
     const renames = new Map<string, string>();
     for (const key of noteKeys) {
-        const canonical = nameOf(key, builtInNames);
+        const canonical = onlyNamed.has(key) ? key : nameOf(key, builtInNames);
         if (canonical !== key && canonicalSet.has(canonical) && mayRespell(key, canonical, mappings)) renames.set(key, canonical);
     }
     return { keys, renames, changed: renames.size > 0 || !arraysEqual(noteKeys, keys) };

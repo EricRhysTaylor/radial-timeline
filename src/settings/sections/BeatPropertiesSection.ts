@@ -61,6 +61,9 @@ function isMeaningfulFrontmatterValue(value: unknown): boolean {
 
 let _currentInnerStage: InnerStage = 'preview';
 
+/** The beat typed in the last row and not added yet, with the beat set it was typed for: it stays while Settings is drawn again. */
+let _newBeat: { set: string; name: string; range: string; act: string } | null = null;
+
 /** The fields a beat's row has: how a redrawn list finds the author's field again. */
 const BEAT_FIELDS = ['.ert-beat-name-input', '.ert-beat-range-input', '.ert-beat-act-select'];
 const isBeatLibraryMode = (): boolean => _currentInnerStage === 'library';
@@ -1081,9 +1084,6 @@ export function renderBeatPropertiesSection(params: {
             else renderList();
         };
 
-        /** The beat typed in the last row and not added yet: it stays while this list is drawn again. */
-        let newBeat: { name: string; range: string; act: string } | null = null;
-
         /** The rows on screen, top to bottom, each with its beat's place in the saved list. */
         let rows: { el: HTMLElement; saved: number }[] = [];
         let addRowEl: HTMLElement | null = null;
@@ -1112,8 +1112,9 @@ export function renderBeatPropertiesSection(params: {
         };
 
         const renderList = () => {
-            if (listedSet !== listSet()) newBeat = null;
             listedSet = listSet();
+            if (_newBeat?.set !== listedSet) _newBeat = null;
+            const beatSet = listedSet;
             listedActs = getActCount();
             rows = [];
             listContainer.empty();
@@ -1449,14 +1450,14 @@ export function renderBeatPropertiesSection(params: {
                 const opt = addActSelect.createEl('option', { value: n.toString(), text: compactActLabels[n - 1] });
                 if (defaultAct === n) opt.selected = true;
             });
-            if (newBeat) {
-                addNameInput.value = newBeat.name;
-                addRangeInput.value = newBeat.range;
-                if (Number(newBeat.act) <= maxActs) addActSelect.value = newBeat.act;
+            if (_newBeat) {
+                addNameInput.value = _newBeat.name;
+                addRangeInput.value = _newBeat.range;
+                if (Number(_newBeat.act) <= maxActs) addActSelect.value = _newBeat.act;
             }
             const keepNewBeat = () => {
                 const typed = Boolean(addNameInput.value.trim() || addRangeInput.value.trim());
-                newBeat = typed ? { name: addNameInput.value, range: addRangeInput.value, act: addActSelect.value } : null;
+                _newBeat = typed ? { set: beatSet, name: addNameInput.value, range: addRangeInput.value, act: addActSelect.value } : null;
             };
             plugin.registerDomEvent(addNameInput, 'input', keepNewBeat);
             plugin.registerDomEvent(addRangeInput, 'input', keepNewBeat);
@@ -1483,7 +1484,7 @@ export function renderBeatPropertiesSection(params: {
                     id,
                     range: rangeVal,
                 }];
-                newBeat = null;
+                _newBeat = null;
                 void saveBeats(updated);
                 renderList();
             };

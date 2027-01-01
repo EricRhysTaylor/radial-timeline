@@ -298,6 +298,29 @@ describe('backfill keeps the author\'s YAML', () => {
         expect(parse(reordered.split('---')[1])).toEqual({ Class: 'Scene', [name]: 'Redo by Friday', 'Pulse Update': 'Todo', Act: null });
     });
 
+    // The timeline and Community read these fields too, so the author's own words must not stand in for them.
+    it.each(['Chapter', 'Runtime', 'Status', 'Due'])('reads %s from the property mapped to it, never from the one with its name that holds the author\'s words', field => {
+        const mappings = { [field]: 'Pulse Update', 'Pulse Update': field };
+        expect(normalizeFrontmatterKeys({ Class: 'Scene', [field]: 'Redo by Friday', 'Pulse Update': 'Prologue' }, mappings)).toEqual({ Class: 'Scene', [field]: 'Prologue' });
+        expect(normalizeFrontmatterKeys({ Class: 'Scene', [field]: 'Redo by Friday' }, mappings)).toEqual({ Class: 'Scene' });
+    });
+
+    it.each(['Scene', 'BookMeta'])('keeps a note\'s Class %s when Class is mapped and nothing else says what the note is', Class => {
+        const mappings = { Class: 'Pulse Update', Kind: 'Class' };
+        expect(normalizeFrontmatterKeys({ Class, Title: 'A' }, mappings)).toEqual({ Class, Title: 'A' });
+        expect(normalizeFrontmatterKeys({ Class: 'Redo', Kind: Class }, mappings)).toEqual({ Class });
+    });
+
+    it('orders two properties named after each other by the field each one is, once', () => {
+        const mappings = { 'Pulse Update': 'Status', Status: 'Pulse Update' };
+        const order = ['Class', 'Act', 'Status', 'Due', 'Pulse Update'];
+        const note = '---\nClass: Scene\nStatus: Redo by Friday\nDue: 2026-12-31\nPulse Update: Todo\nAct: 1\n---\nBody';
+        const reordered = reorderFrontmatterContent(note, order, () => false, mappings);
+        const names = Object.keys(normalizeFrontmatterKeys(parse(reordered.split('---')[1]) as Record<string, unknown>, mappings));
+        expect(names).toEqual(['Class', 'Act', 'Status', 'Due']);
+        expect(reorderFrontmatterContent(reordered, order, () => false, mappings)).toBe(reordered);
+    });
+
     it('still reads a property mapped to Pulse Update whose own field has no other name', () => {
         const Book = { title: 'Original', author: 'A' };
         expect(normalizeFrontmatterKeys({ Class: 'BookMeta', Book }, { Book: 'Pulse Update', Class: 'Pulse Update' })).toEqual({ Class: 'BookMeta', Book });

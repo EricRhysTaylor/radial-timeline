@@ -30,4 +30,9 @@ Drop in your manuscript and see the whole book on the timeline. Each book now ha
 - **Patterns in Progress mode.** The **Working** pattern is now about equally easy to see at every stage. It looks slightly stronger than before.
 - **Writing days.** Radial Timeline Community counts a day once when the same vault is connected more than once.
 
-Thanks to TruffleDev for asking for acts and ring colors by book, and to Seth (SCBionicle) for the local server suggestion.
+## Acknowledgments
+
+Radial Timeline gratefully acknowledges the authors whose suggestions shaped this release:
+
+- **TruffleDev**, who proposed acts and ring colors for each book.
+- **Seth (SCBionicle)**, who proposed the change to local models.

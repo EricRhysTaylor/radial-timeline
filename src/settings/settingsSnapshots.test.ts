@@ -389,11 +389,35 @@ describe('the portable recovery copy', () => {
         expect(files.get(legacy)).toBe(JSON.stringify(settings('Old')));
     });
 
-    it.each(['', 'not json', '{"books":[]}', '{"rtSettingsSnapshot":2,"books":[]}', '{"rtSettingsSnapshot":1,"books":[null]}'])('leaves invalid or unknown current copies alone (%s)', async body => {
+    it.each(['', 'not json', '{"books":[]}', '{"rtSettingsSnapshot":0,"books":[]}', '{"rtSettingsSnapshot":"2","books":[]}', '{"rtSettingsSnapshot":1,"books":[null]}'])('leaves invalid or unknown current copies alone (%s)', async body => {
         const { api, files } = fakeFiles({ [CURRENT_SETTINGS]: body });
         await expect(refreshCurrentSettings(api, settings('New'), null)).rejects.toThrow();
         expect(files.get(CURRENT_SETTINGS)).toBe(body);
         await expect(readSnapshot(api, CURRENT_SETTINGS)).rejects.toThrow();
+    });
+
+    const copyText = (data: Record<string, unknown>) => JSON.stringify(data, null, 2) + '\n';
+    const NEWER_SETTING = { rtSettingsSnapshot: 1, books: [{ id: 'b1', title: 'Newer' }], brandNewSetting: { a: 1 } };
+
+    it.each([
+        ['a setting this version does not know', copyText(NEWER_SETTING)],
+        ['the same, after Git converts line endings', copyText(NEWER_SETTING).replace(/\n/g, '\r\n')],
+        ['a later format', '{"rtSettingsSnapshot":2,"library":{"books":[]}}'],
+    ])('leaves a copy from a newer version alone, with no error: %s', async (_what, body) => {
+        const { api, files } = fakeFiles({ [CURRENT_SETTINGS]: body });
+        for (const title of ['First', 'Second']) await refreshCurrentSettings(api, settings(title), JSON.stringify(settings('Before')));
+        expect([...files]).toEqual([[CURRENT_SETTINGS, body]]);
+    });
+
+    it.each([
+        ['a merge conflict', '<<<<<<< HEAD\n' + copyText(NEWER_SETTING)],
+        ['an edit by hand', JSON.stringify(NEWER_SETTING)],
+        ['damaged books', copyText({ ...NEWER_SETTING, books: [null] })],
+        ['a cut-off file', copyText(NEWER_SETTING).slice(0, -20)],
+    ])('still reports a copy with a setting it does not know and %s', async (_what, body) => {
+        const { api, files } = fakeFiles({ [CURRENT_SETTINGS]: body });
+        await expect(refreshCurrentSettings(api, settings('New'), null)).rejects.toThrow();
+        expect([...files]).toEqual([[CURRENT_SETTINGS, body]]);
     });
 
     it('does not leave an empty file on failed creation or write unreadable data', async () => {

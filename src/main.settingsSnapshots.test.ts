@@ -602,6 +602,23 @@ it('repairs a stale project copy after a local-only save in an existing vault', 
     expect(bookTitle(files.get(current))).toBe('Newer');
 });
 
+it('saves without a warning, every time, when a newer version wrote current.json', async () => {
+    const current = SETTINGS_SNAPSHOT_FOLDER + '/current.json';
+    const newer = JSON.stringify({ rtSettingsSnapshot: 1, books: [{ id: 'book-1', title: 'Newer' }], brandNewSetting: true }, null, 2) + '\n';
+    const files = new Map([[DATA, settingsFile('Original')], [current, newer]]);
+    const plugin = makePlugin(files, new Set(['Radial Timeline', SETTINGS_SNAPSHOT_FOLDER]));
+    await plugin.loadSettings();
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    for (const title of ['One', 'Two']) {
+        plugin.settings.books![0].title = title;
+        await plugin.saveSettings();
+        expect(bookTitle(files.get(DATA))).toBe(title);
+    }
+    expect(files.get(current)).toBe(newer);
+    expect(warned.mock.calls.filter(([message]) => String(message).includes('recovery copy'))).toEqual([]);
+    warned.mockRestore();
+});
+
 it('updates the portable copy only after a real save and checks the exact restore preview', async () => {
     const files = new Map([[DATA, settingsFile('Original')]]);
     const plugin = makePlugin(files, new Set());

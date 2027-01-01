@@ -27,6 +27,7 @@ import {
     type BookTransferState,
     type TransferDraftWritten,
 } from './bookTransferDocument';
+import { getActiveBook } from '../utils/books';
 import { isPathInFolderScope } from '../utils/pathScope';
 import { getConfiguredActCount } from '../utils/acts';
 import {
@@ -311,7 +312,7 @@ function appendHistory(
     settings: CommunityShareSettings,
     entry: CommunitySharePublishHistoryEntry
 ): CommunitySharePublishHistoryEntry[] {
-    return [...settings.publishHistory, entry].slice(-25);
+    return [...settings.publishHistory, entry]; // SAFE: normalizeCommunityShareSettings keeps the recent ones
 }
 
 /**
@@ -728,7 +729,9 @@ export async function publishCommunityShareReport(
             payload: preview.payload,
             schema_version: COMMUNITY_SHARE_REPORT_SCHEMA_VERSION,
             preview_hash: preview.previewHash,
-            report_period: preview.reportPeriod
+            report_period: preview.reportPeriod,
+            // Outside the hashes: Community refuses the report when its book is another one by now.
+            ...(preview.bookId ? { plugin_book_key: communityBookKeys(plugin).send(preview.bookId) } : {})
         },
         isPublishSuccess,
         { code: 'publish_failed', message: t('ui.communityShareClient.publishFailed') },
@@ -1401,6 +1404,38 @@ export async function loadBookCards(plugin: RadialTimelinePlugin, books: BookPro
         else communityBooks.delete(bookId);
     }
     return answers;
+}
+
+/**
+ * The book in this vault that the report is about: the one Community saves it
+ * under, whichever book is active. The last book-list sync knows it; before
+ * one has answered, Community is asked. With no connection, or no book on it
+ * yet, no report can go, and the preview is of the active book.
+ */
+export async function reportBook(plugin: RadialTimelinePlugin, settings: CommunityShareSettings): Promise<BookProfile | undefined> {
+    const { connectionId, projectId } = settings.connection;
+    if (!projectId || !hasActiveCommunityConnection(settings)) return getActiveBook(plugin.settings) ?? undefined;
+    const synced = plugin.settings.books.find(book => {
+        const card = communityBooks.get(book.id);
+        return card?.connectionId === connectionId && card?.projectId === projectId;
+    });
+    if (synced) return synced;
+    const before = new Map(communityBooks);
+    const { projects } = await fetchCommunityShareContext(plugin);
+    const project = projects.find(candidate => candidate.id === projectId);
+    const book = project && plugin.settings.books.find(candidate => candidate.id === project.plugin_book_key);
+    if (!book) throw new CommunityShareError('report_book_missing', t('ui.communityShareClient.reportBookMissing'));
+    // Another request answered meanwhile: it may be newer.
+    if (plugin.settings.communityShare?.connection.connectionId === connectionId && communityBooks.get(book.id) === before.get(book.id)) {
+        communityBooks.set(book.id, { connectionId, projectId, title: project.title, visibility: project.visibility });
+    }
+    return book;
+}
+
+/** Whether Community last said this book is not public. A report can be read by anyone, so it never names such a book. */
+export function isHiddenOnCommunity(bookId: string): boolean {
+    const card = communityBooks.get(bookId);
+    return card !== undefined && card.visibility !== 'public';
 }
 
 /** A book's card as Community answered it. */

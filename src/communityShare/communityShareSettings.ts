@@ -3,6 +3,7 @@ import type {
     CommunityDailyBackfillRecord,
     CommunityDeskLampsRecord,
     CommunityShareAudience,
+    CommunitySharePublishHistoryEntry,
     CommunityServerDisconnect,
     CommunityShareConnectionSettings,
     CommunityShareFieldKey,
@@ -461,6 +462,20 @@ export function deskLampChoices(settings: CommunityShareSettings): { audience: s
     return { audience: record.audience, activeSessionId: record.activeSessionId };
 }
 
+/**
+ * The last 25 entries, and always the newest one that says whether a report is
+ * live. Failed updates can fill the list; without that entry, choosing Private
+ * would leave the report online.
+ */
+function recentHistory(history: CommunitySharePublishHistoryEntry[]): CommunitySharePublishHistoryEntry[] {
+    const recent = history.slice(-25);
+    const saysReportState = (entry: CommunitySharePublishHistoryEntry) => entry?.status === 'success'
+        && (entry.action === 'publish' || entry.action === 'sync' || entry.action === 'revoke' || entry.action === 'delete');
+    if (recent.some(saysReportState)) return recent;
+    const newest = history.filter(saysReportState).pop();
+    return newest ? [newest, ...recent.slice(1)] : recent;
+}
+
 export function normalizeCommunityShareSettings(raw?: Partial<CommunityShareSettings>): CommunityShareSettings {
     // Legacy `dailyBackfillVersion` (unreleased, PR #44) was one scalar per
     // vault: it cannot say which profile/connection received the backfill or
@@ -491,7 +506,7 @@ export function normalizeCommunityShareSettings(raw?: Partial<CommunityShareSett
     const connection = input?.connection ?? defaults.connection;
     const preview = input?.preview ?? defaults.preview;
     const publishHistory = Array.isArray(input?.publishHistory)
-        ? input.publishHistory.slice(-25)
+        ? recentHistory(input.publishHistory)
         : [];
 
     return {

@@ -125,6 +125,16 @@ export function findActiveBookProject(context: CommunityShareContext | undefined
     return context.projects.find(project => project.plugin_book_key === activeBookId) ?? null;
 }
 
+/**
+ * The book the report is saved under on Community, when it isn't the active
+ * one: the report's name and scene counts are that book's.
+ */
+function findOtherReportedProject(input: SharingDetailsInput): CommunityShareContextProject | null {
+    const context = input.website?.context;
+    const reported = context?.projects.find(project => project.id === context.connected_project_id);
+    return reported && reported.plugin_book_key !== input.activeBookId ? reported : null;
+}
+
 function websiteZone(input: SharingDetailsInput): SharingDetailsZone {
     const zone: SharingDetailsZone = {
         title: t('ui.communityShareSection.fromWebsiteKicker'),
@@ -195,6 +205,8 @@ function vaultZones(input: SharingDetailsInput): SharingDetailsZone[] {
         const scenes = group('scenes');
         if (writing.length) activity.rows.push({ label: t('ui.communityShareSection.detailsWriting'), value: list(writing) });
         if (scenes.length) activity.rows.push({ label: t('ui.communityShareSection.detailsScenes'), value: list(scenes) });
+        const reported = scenes.length ? findOtherReportedProject(input) : null;
+        if (reported) activity.rows.push({ label: t('ui.communityShareSection.detailsSceneCountsFrom'), value: reported.title });
         if (input.sendsDailyActivity) {
             activity.rows.push({ label: t('ui.communityShareSection.detailsPerDay'), value: t('ui.communityShareSection.detailsPerDayValue') });
             if (input.wordsShared) {
@@ -228,6 +240,8 @@ export function describeSharingDetails(input: SharingDetailsInput): SharingDetai
         }
         return [head];
     }
+    const reported = findOtherReportedProject(input);
+    if (reported) head.rows.push({ label: t('ui.communityShareSection.detailsPostsGoTo'), value: reported.title });
 
     const stays: SharingDetailsZone = {
         title: t('ui.communityShareSection.staysKicker'),

@@ -6,6 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as obsidian from 'obsidian';
 import { bookDetailsVault } from '../../tests/helpers/bookDetailsVault';
+import { learnReportBook } from '../../tests/helpers/reportBookCard';
 import { publicNameLine, publishTitleSaved } from '../settings/sections/publish/publicName';
 import { hasTitleChange, pluginBookTitle, requestBooksRename, requestTitleChange } from './bookTitle';
 import { sendPublicTitle } from './bookRecognition';
@@ -101,6 +102,7 @@ describe('a book without an old Public label is as it was before the rule for ol
             }
             // The report and the shared timeline.
             const { plugin, book, sent } = setup(name, title, vault, 'On Community');
+            await learnReportBook(plugin);
             const report = (await buildCommunitySharePreview(plugin)).payload['project.title'];
             const timeline = buildTimelineSharePayload({ items: [], bookMeta: title === undefined ? null : { title } as never, book, actCount: 3, pluginVersion: '9.4.0', exportId: 'e', now: new Date(0) }).bookMeta.title;
             lines.push(`${at}: report ${JSON.stringify(report)}; timeline ${JSON.stringify(timeline)}; asked ${sent.length}`);

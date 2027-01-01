@@ -99,6 +99,10 @@ describe('Review sharing details', () => {
         expect(value(book2, 'Scene counts from')?.value).toBe('Shail + Trisan');
         expect(value(book2, 'Progress posts go to')?.value).toBe('Shail + Trisan');
         expect(value(base, 'Scene counts from')).toBeUndefined();
+        // The daily counts are the active book's. Only Level 4 sends them.
+        expect(value(book2, 'Scenes per day from')?.value).toBe('Other');
+        expect(value(base, 'Scenes per day from')).toBeUndefined();
+        expect(value({ ...book2, sendsDailyActivity: false }, 'Scenes per day from')).toBeUndefined();
         expect(value(base, 'Progress posts go to')).toBeUndefined();
         // Level 2 sends no scene counts, but the report can name the book.
         expect(value({ ...book2, activityKeys: [] }, 'Progress posts go to')?.value).toBe('Shail + Trisan');

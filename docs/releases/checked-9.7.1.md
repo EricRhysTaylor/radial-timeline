@@ -1,8 +1,8 @@
 # Radial Timeline 9.7.1
 
-Reviewed by: TO FILL
+Reviewed by: a fresh Claude review of everything from 9.7.0 to 1e71c83: nothing worse than 9.7.0, 2 small findings, 1 fixed here and 1 listed for the next round. Each of the three changes (#381, #384, #385) also had its own fresh Claude and Codex reviews.
 
-One-way doors: TO FILL
+One-way doors: author files. The plugin writes, renames and deletes notes in the same cases as 9.7.0. Two of them changed: removing a beat set's notes, which go to the trash as before, now counts a note as moved only when Obsidian says it moved it; and saving Scene time leaves your own property alone when you mapped the name Time zone to something else. File actions opens Obsidian's own menu, where you can rename or move the scene's note. Tested on copies of demo vaults, among them Pride & Prejudice (61 scenes, 3 acts).
 
 - **Edit scene time from When.** Demo Vaults/Testing Vaults/2026-12-31 Obsidian menus/Screenshots/96 Edit scene time on When.png — compared with what Eric asked for on December 31 ("Build both"), and with Obsidian 1.15.1, where the item does not show — wiki: Scene-Time
 - **File actions on a scene.** Demo Vaults/Testing Vaults/2026-12-31 Obsidian menus/Screenshots/95 File actions on a scene.png — compared with what Eric asked for on December 31 ("Build both"), and with Obsidian's own file menu for the same note, without Delete — wiki: Narrative-Mode

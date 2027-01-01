@@ -1,4 +1,5 @@
-import { Notice, type ItemView, type Menu, type MenuItem } from 'obsidian';
+import { Notice, type ItemView, type Menu } from 'obsidian';
+import { submenuOf } from '../utils/nativeMenus';
 import type RadialTimelinePlugin from '../main';
 import type { BookProfile, CanvasSubplotChoice, RadialTimelineSettings } from '../types/settings';
 import type { TimetableRow } from './timetableModel';
@@ -148,12 +149,6 @@ function swatchTitle(doc: Document, entry: DirectoryEntry): DocumentFragment {
     row.createSpan({ text: entry.name });
     if (entry.pending) row.createSpan({ cls: 'ert-canvas-subplot-menu__note', text: t('ui.canvasSketch.pendingNote') });
     return fragment;
-}
-
-/** Obsidian's submenu, an undocumented MenuItem method. */
-function submenuOf(item: MenuItem): Menu | null {
-    const withSubmenu = item as unknown as { setSubmenu?: () => Menu };
-    return typeof withSubmenu.setSubmenu === 'function' ? withSubmenu.setSubmenu() : null;
 }
 
 /** Add Radial Timeline: Color by subplot to a Canvas menu for these nodes (one card, or a selection). */

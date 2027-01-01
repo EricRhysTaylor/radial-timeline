@@ -8323,6 +8323,7 @@ export const en = {
             flaggedTripletPulse: 'Flagged {{name}} for triplet pulse.',
             pulseUpdateHoldsWords: 'Pulse Update in this scene holds your own words, so the scene wasn’t flagged.',
             pulseUpdateIsMapped: 'Pulse Update is mapped to another property, so the scene wasn’t flagged.',
+            fileActions: 'File actions',
             removeFromTimeline: 'Remove from timeline',
             removedFromTimeline: 'Removed {{name}} from the timeline. The note stays in its folder and in the Timetable; Promote to scene puts it back.',
         },

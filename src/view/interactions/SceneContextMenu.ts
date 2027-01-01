@@ -1,7 +1,7 @@
 import { resolveSubplotColorFromGroup } from './dragGeometry';
 import { followSceneHolds, openMenuAfterHold, type SceneHoldScope } from './sceneHold';
 import { membershipOfRing } from './subplotRings';
-import { getFrontMatterInfo, parseYaml, Menu, Notice, TFile, type App } from 'obsidian';
+import { getFrontMatterInfo, parseYaml, Menu, Notice, requireApiVersion, TFile, type App } from 'obsidian';
 import { normalizeStatus } from '../../utils/text';
 import { applySceneInsertionPlan, planSceneInsertion } from '../../services/SceneInsertService';
 import { resolveSelectedBeatModelFromSettings } from '../../utils/beatSystemState';
@@ -33,6 +33,7 @@ import { SubplotPickerModal } from '../../modals/SubplotPickerModal';
 import { formatLocalDateKey } from '../../utils/date';
 import { t } from '../../i18n';
 import { getMainPlotName } from '../../utils/mainPlot';
+import { submenuOf } from '../../utils/nativeMenus';
 import { worldsToLinkThroughFile } from '../../services/worldLinkScenes';
 import { worldName } from '../../settings/sections/WorldLinkEditor';
 import type RadialTimelinePlugin from '../../main';
@@ -777,6 +778,24 @@ export function addPlanetLinkMenuItems(menu: Menu, view: SceneMenuHost, file: TF
     }
 }
 
+/**
+ * File actions: Obsidian's own Open in new tab, Open to the right, Rename and
+ * Move file for the scene's note, in a submenu (Eric, 2026-12-31). Obsidian
+ * fills a file menu itself since 1.16.1, so older versions don't get the item.
+ * The link source is the one Obsidian gives no Delete: Remove from timeline is
+ * the scene menu's way to take a scene off.
+ */
+export function addFileActionsMenuItem(menu: Menu, view: SceneMenuHost, file: TFile): void {
+    if (!requireApiVersion('1.16.1')) return;
+    menu.addItem(item => {
+        item.setIcon('file');
+        item.setTitle(t('ui.sceneContextMenu.fileActions'));
+        const submenu = submenuOf(item);
+        if (submenu) view.plugin.app.workspace.trigger('file-menu', submenu, file, 'link-context-menu');
+        else item.setDisabled(true);
+    });
+}
+
 /** Read the menu target from a clicked scene group on the wheel. */
 function targetFromGroup(view: SceneMenuHost, group: Element): SceneMenuTarget | null {
     const file = getSceneFile(view, group);
@@ -791,7 +810,7 @@ function targetFromGroup(view: SceneMenuHost, group: Element): SceneMenuTarget |
     };
 }
 
-/** The scene menu: Add scene, chapter and part, subplot moves, Status, Publish Stage, Pulse, Remove from timeline. */
+/** The scene menu: Add scene, chapter and part, subplot moves, Status, Publish Stage, Pulse, File actions, Remove from timeline. */
 export function showSceneContextMenu(view: SceneMenuHost, target: SceneMenuTarget, event: MouseEvent): void {
     const { file } = target;
     const cache = view.plugin.app.metadataCache.getFileCache(file);
@@ -870,6 +889,7 @@ export function showSceneContextMenu(view: SceneMenuHost, target: SceneMenuTarge
 
     if (target.itemType === 'Scene') {
         menu.addSeparator();
+        addFileActionsMenuItem(menu, view, file);
         menu.addItem(item => {
             item.setIcon('book-x');
             item.setTitle(t('ui.sceneContextMenu.removeFromTimeline'));

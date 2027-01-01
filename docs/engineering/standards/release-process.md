@@ -34,7 +34,7 @@ Before every release, patches included:
 4. Record what the page shows, one `--finding` for each warning or error:
 
    ```bash
-   npm run release:scan -- --commit <full commit ID> --warnings 1 --finding "License: the repository does not have a recognized license"
+   npm run release:scan -- --commit <full commit ID> --warnings 1 --finding "The repository does not have a recognized license."
    ```
 
    This puts an `obsidian-scan` status on the commit at GitHub.

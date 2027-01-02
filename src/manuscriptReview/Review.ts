@@ -249,9 +249,10 @@ class Review extends Component {
             () => { this.scroll = 0; this.render(); });
         if (this.cast.tab === 'details' || this.cast.tab === 'ai') {
             renderTools(this.panel, this.plugin, this.events, this.cast, rows.map(r => ({ ...r, id: r.path, flagged: needsReview(r) })),
-                () => !this.dirty && !failures.length && this.matchesBook() &&
-                    rows.every(r => !r.editing && r.file.stat.mtime === r.revision && !editing(this.plugin, r.file, r.content) &&
-                        contextOf(this.plugin, r.file, r.frontmatter) === r.context),
+                id => (id !== undefined || (!this.dirty && !failures.length)) && this.matchesBook() &&
+                    rows.every(r => (id !== undefined && r.path !== id) || (!r.editing &&
+                        this.plugin.app.vault.getFileByPath(r.path) === r.file && r.file.stat.mtime === r.revision &&
+                        !editing(this.plugin, r.file, r.content) && contextOf(this.plugin, r.file, r.frontmatter) === r.context)),
                 (id, edit) => {
                     if (edit) { void this.plugin.app.workspace.openLinkText(id, '', 'tab'); return; }
                     this.cast.tab = 'time';

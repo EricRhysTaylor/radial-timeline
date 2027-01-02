@@ -22,13 +22,13 @@ import { setAccessibleLabel } from '../utils/domTooltip';
 import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { clockImpact, reviewText } from '../manuscriptReview/clockImpact';
 import { renderTools } from '../manuscriptReview/reviewTools';
-import { timeRows } from './timeReview';
+import { placeZoneNotes } from '../utils/sceneTiming';
 import { Sections, inventory, renderCast, sectionPicker, words } from '../manuscriptReview/castPanel';
 import { draftCast, withCast } from './draftCast';
 import { draftBook, editScene, EditHistory, startingEdits, startingMapping, type DraftBook } from './importDraft';
 import { TimelineMode } from '../modes/ModeDefinition';
 import { draftMatches, draftTimings } from './draftTiming';
-import { coverage, renderChronology, timeButton, type TimeReview } from './timeReview';
+import { coverage, renderChronology, timeRows, timeButton, type TimeReview } from './timeReview';
 import { resumeTiming, saveTiming, timingKey } from './timingCheckpoint';
 import { getOverlappingBook } from '../utils/books';
 import { countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type Allowed, type PlannedImport } from './importBook';
@@ -490,8 +490,12 @@ export class OneDropView extends ItemView {
                 if (cast.tab === 'details' || cast.tab === 'ai') {
                     const flags = timeRows(book, times, time);
                     const origin = history.current;
-                    renderTools(panel, this.plugin, host.scope, cast, rows.map((row, i) => ({ ...row, flagged: flags[i].attention })),
-                        () => origin === history.current && !!withCast(this.app, book, origin, mapping, destination(), true),
+                    const context = (row: typeof rows[number]) => JSON.stringify([row.path, row.edits,
+                        placeZoneNotes(this.app, this.plugin.settings, row, row.frontmatter)]);
+                    const inputs = rows.map((row, i) => ({ ...row, flagged: flags[i].attention, context: context(row) }));
+                    renderTools(panel, this.plugin, host.scope, cast, inputs,
+                        id => origin === history.current && inputs.every(row => (id !== undefined && row.id !== id) ||
+                            context(row) === row.context) && (id !== undefined || !!withCast(this.app, book, origin, mapping, destination(), true)),
                         (id, edit) => {
                             cast.tab = 'time';
                             if (edit) time.active = false;

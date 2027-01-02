@@ -4,6 +4,7 @@ import { getBookIdForPath } from '../utils/books';
 import type { RadialTimelineSettings } from '../types';
 import { t, tCount } from '../i18n';
 import { timeButton } from '../oneDrop/timeReview';
+import type { Completed } from './assistance';
 import { reviewText, type Impact } from './clockImpact';
 import type { Mapping } from './duration';
 import { directory, excerpt, linkFor, parts, revise, validName, verifiedCast, type CastEdit, type CastField } from './cast';
@@ -23,6 +24,7 @@ export class Sections {
     cast = new CastState();
     places = new CastState();
     focus?: string;
+    readonly completed = new Map<string, Completed>();
 }
 
 export interface CastScene {

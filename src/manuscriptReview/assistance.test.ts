@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type RadialTimelinePlugin from '../main';
 import type { AIRunRequest } from '../ai/types';
-import { checkPassages, passages, suggestion } from './assistance';
+import { checkPassages, remember, retainResults, type Completed, passages, suggestion } from './assistance';
 
 const fake = vi.hoisted(() => ({ prepareRunEstimate: vi.fn(), run: vi.fn() }));
 vi.mock('../ai/runtime/aiClient', () => ({ getAIClient: () => fake }));
@@ -57,6 +57,20 @@ describe('Optional assistance', () => {
         fake.run.mockResolvedValue({ aiStatus: 'success', content: '{}' });
         await expect(checkPassages(plugin, inputs, false, model, () => true, vi.fn())).rejects.toThrow();
         expect(fake.run).toHaveBeenCalledOnce();
+    });
+    it('keeps completed cards across navigation and retry, discarding only changed scenes', () => {
+        const history = new Map<string, Completed>();
+        const save = () => inputs.forEach(input => remember(history, input, {
+            id: input.id, fingerprint: input.id, summary: true, answer: { quote: input.text, text: 'A visit.' }
+        }));
+        save();
+        expect(retainResults(history, id => id)).toBe(false);
+        save();
+        expect(history.size).toBe(2);
+        expect(retainResults(history, id => id === '0' ? 'new draft' : id)).toBe(true);
+        expect([...history.values()].map(r => r.id)).toEqual(['2']);
+        retainResults(history, () => undefined);
+        expect(history.size).toBe(0);
     });
     it('uses an independent local summary request with evidence', async () => {
         fake.prepareRunEstimate.mockResolvedValue({ ok: true, estimate: { provider: 'ollama', model: { id: 'test' },

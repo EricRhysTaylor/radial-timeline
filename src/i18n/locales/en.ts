@@ -6522,6 +6522,7 @@ export const en = {
             failed: 'Couldn’t verify the response or complete the check. Review the passage or try again.',
             stale: 'The book, settings or estimate changed. Reopen this section to check again.',
             noEvidence: 'No supported suggestion. Check the scene yourself.',
+            completed: 'Checked in this review',
             preview: 'Suggestion only · Check against the passage',
             recheck: 'Review the selected scenes again before sending.',
         },

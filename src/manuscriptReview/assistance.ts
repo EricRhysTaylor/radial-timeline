@@ -5,6 +5,7 @@ import { featureRequiredCapabilities } from '../ai/runtime/featureCapabilities';
 import type { AIRunRequest } from '../ai/types';
 import { cleanEvidenceBody } from '../inquiry/utils/evidenceCleaning';
 import { timeEvidence } from '../oneDrop/draftTiming';
+import { sha256Hex } from '../utils/sha256';
 import { validName } from './cast';
 import { validDate } from './duration';
 
@@ -58,6 +59,29 @@ export function suggestion(content: string, body: string, summary: boolean) {
         (place && (!validName(place) || !quote.includes(place)))) throw new Error('Unsupported suggestion');
     const text = [date, duration, place].filter(Boolean).join(' · ');
     return text ? { quote, text, place } : null;
+}
+
+/** Session-only display history. Never use a prior answer to authorize a request or an edit. */
+export interface Completed {
+    id: string;
+    fingerprint: string;
+    summary: boolean;
+    answer: ReturnType<typeof suggestion>;
+}
+
+export function retainResults(history: Map<string, Completed>, current: (id: string) => string | undefined): boolean {
+    let changed = false;
+    for (const [key, item] of history) {
+        if (current(item.id) === item.fingerprint) continue;
+        history.delete(key);
+        changed = true;
+    }
+    return changed;
+}
+
+export function remember(history: Map<string, Completed>, input: Input, item: Completed): void {
+    const key = sha256Hex(JSON.stringify([input.id, item.summary, input.text]));
+    history.set(key, item);
 }
 
 /** Nothing is scheduled until confirmation. Guard the queue, transport and result independently. */

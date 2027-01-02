@@ -9,12 +9,13 @@ import { frontmatterValueToText, readSceneNarration } from '../utils/frontmatter
 import { timeButton } from '../oneDrop/timeReview';
 import type { Sections } from './castPanel';
 import { reviewText as copy } from './clockImpact';
-import { checkPassages, passages, price, type Passage, type ScopeChoice } from './assistance';
+import { sha256Hex } from '../utils/sha256';
+import { checkPassages, remember, retainResults, passages, price, type Passage, type ScopeChoice } from './assistance';
 
-type Scene = Passage & { frontmatter: Record<string, unknown> };
+type Scene = Passage & { context?: string; frontmatter: Record<string, unknown> };
 
 export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, scope: Component, state: Sections,
-    rows: Scene[], current: () => boolean, open: (id: string, edit: boolean) => void): void {
+    rows: Scene[], current: (id?: string) => boolean, open: (id: string, edit: boolean) => void): void {
     if (!rows.length) { panel.createDiv({ text: t('ui.savedReview.noScenes') }); return; }
     const host = panel.createDiv({ cls: 'ert-cast-form' });
     const ai = state.tab === 'ai';
@@ -23,6 +24,7 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
     for (const row of rows) picker.createEl('option', { text: row.title, value: row.id });
     picker.value = rows.find(r => r.id === state.focus)?.id ?? rows[0].id;
     const content = host.createDiv({ cls: 'ert-cast-results' });
+    const results = host.createDiv({ cls: 'ert-cast-results' });
     let generation = 0;
     let choice: ScopeChoice = 'single';
     let summary = false;
@@ -32,6 +34,33 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
         plugin.settings.enableAiSceneAnalysis, plugin.getActiveBook()?.homeTimeZone]);
     const initial = settings();
     const available = () => hasDesktopFeatures() && plugin.settings.enableAiSceneAnalysis === true;
+    const fingerprints = new Map<string, string>();
+    if (ai) for (const row of rows) {
+        fingerprints.set(row.id, sha256Hex(JSON.stringify([row.id, row.title, row.frontmatter, row.body, row.context, initial])));
+    }
+    const displayResults = () => {
+        results.empty();
+        if (!state.completed.size) return;
+        results.createEl('strong', { text: copy('completed') });
+        for (const item of state.completed.values()) {
+            const scene = rows.find(r => r.id === item.id);
+            if (!scene) continue;
+            const card = results.createDiv({ cls: 'ert-review-time__item ert-cast-card' });
+            card.createEl('strong', { text: scene.title });
+            if (item.answer) {
+                card.createDiv({ cls: 'ert-one-drop__muted', text: copy('preview') });
+                card.createEl('blockquote', { text: item.answer.quote });
+                card.createDiv({ text: item.answer.text });
+            } else card.createDiv({ text: copy('noEvidence') });
+            timeButton(card, copy('review'), () => open(item.id, item.summary));
+        }
+    };
+    const refreshResults = (force = false) => {
+        const sameSettings = available() && initial === settings();
+        const changed = retainResults(state.completed, id => sameSettings && fingerprints.has(id) && current(id)
+            ? fingerprints.get(id) : undefined);
+        if (force || changed) displayResults();
+    };
     let invalidate: (() => void) | undefined;
     scope.register(() => { generation++; invalidate = undefined; });
     const draw = () => {
@@ -125,7 +154,6 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
         if (!plan) return;
         const buttons = content.createDiv({ cls: 'ert-review-time__tools' });
         const status = content.createDiv({ cls: 'ert-one-drop__muted', attr: { role: 'status' } });
-        const results = content.createDiv({ cls: 'ert-cast-results' });
         let stopped = false;
         const active = () => generation === version && !stopped;
         const valid = () => active() && panel.isShown() && panel.doc.visibilityState === 'visible' && available() && initial === settings() && current() &&
@@ -134,7 +162,7 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
             if (!active()) return;
             stopped = true;
             buttons.empty();
-            results.empty();
+            refreshResults();
             status.setText(copy('stale'));
         };
         const start = async () => {
@@ -146,7 +174,6 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
             progress();
             timeButton(buttons, copy('stop'), () => {
                 stopped = true;
-                results.empty();
                 status.setText(copy('stopped'));
                 buttons.empty();
                 timeButton(buttons, copy('retry'), () => { completed.forEach(id => excluded.add(id)); draw(); });
@@ -155,18 +182,15 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
                 await checkPassages(plugin, selected, summary, plan, valid, (input, answer) => {
                     completed.add(input.id);
                     progress();
-                    const card = results.createDiv({ cls: 'ert-review-time__item ert-cast-card' });
-                    card.createEl('strong', { text: rows.find(r => r.id === input.id)?.title });
-                    if (answer) {
-                        card.createDiv({ cls: 'ert-one-drop__muted', text: copy('preview') });
-                        card.createEl('blockquote', { text: answer.quote });
-                        card.createDiv({ text: answer.text });
-                    } else card.createDiv({ text: copy('noEvidence') });
-                    timeButton(card, copy('review'), () => open(input.id, summary));
+                    const fingerprint = fingerprints.get(input.id);
+                    if (!fingerprint) return;
+                    remember(state.completed, input, { id: input.id, fingerprint, answer, summary });
+                    displayResults();
                 });
                 if (!active()) return;
                 if (!valid()) { invalidate?.(); return; }
                 buttons.empty();
+                invalidate = undefined;
             } catch {
                 if (!active()) return;
                 if (!valid()) { invalidate?.(); return; }
@@ -183,8 +207,13 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
         excluded.clear();
         draw();
     });
-    if (ai) scope.registerInterval(panel.win.setInterval(() => {
-        if (invalidate && (!panel.isShown() || settings() !== initial || !current())) invalidate();
-    }, 1200));
+    if (ai) {
+        refreshResults(true);
+        scope.registerInterval(panel.win.setInterval(() => {
+            const changed = settings() !== initial || !current();
+            if (changed) refreshResults();
+            if (invalidate && (changed || !panel.isShown())) invalidate();
+        }, 1200));
+    }
     draw();
 }

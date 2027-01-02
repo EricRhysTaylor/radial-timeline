@@ -183,7 +183,12 @@ describe('Named aliases in the import draft', () => {
         } as unknown as App; // SAFE: local draft fixture
         const proof = directory(app, mapping).proof('Lizzy', 'Elizabeth Bennet', first.field!, first.path)!;
         const cast = [{ name: 'Lizzy', target: 'Elizabeth Bennet', proof, mode: 'alias' as const }];
-        history.commit(editScene(edits, 0, { cast }));
+        const setting = draftCast(book, edits, mapping, 'Novel RT', 'Place')[0];
+        expect(setting.field).not.toBeNull();
+        const placeProof = directory(app, mapping, 'Place').proof('estate', 'Netherfield', setting.field!, setting.path)!;
+        expect(placeProof).toBeTruthy();
+        const places = [{ name: 'estate', target: 'Netherfield', place: true as const, proof: placeProof, mode: 'alias' as const }];
+        history.commit(editScene(edits, 0, { cast, places }));
         history.undo();
         expect(history.current.scenes[0]).toBeUndefined();
         history.redo();
@@ -192,12 +197,14 @@ describe('Named aliases in the import draft', () => {
         const resumed = resumeTiming(app, 'fixture', edits, draftTimings(plugin, book, 'Novel RT'))!;
         expect(resumed.scenes[0].cast).toEqual(cast);
         const proposals = withCast(app, book, resumed, mapping, 'Novel RT')!;
+        expect(proposals[0].frontmatter?.Place).toEqual(['[[Netherfield|estate]]']);
         expect(proposals[0].frontmatter?.Players).toEqual(['[[Elizabeth Bennet|Lizzy]]']);
         expect(proposals[0].frontmatter?.Character).toBeUndefined();
         expect(proposals[1]).toBe(book.proposals[1]);
         expect(withCast(app, book, resumed, undefined, 'Novel RT')).toBeNull();
         const plan = planImport({ ...book, proposals, title: 'Novel', folder: 'Novel RT' },
             { ...plugin.settings, enableCustomMetadataMapping: true, frontmatterMappings: mapping }, 'test');
+        expect(plan.notes[0].content).toContain('[[Netherfield|estate]]');
         expect(plan.notes[0].content).toContain('[[Elizabeth Bennet|Lizzy]]');
         expect(plan.notes[0].content).not.toContain('Character:');
         expect(plan.notes[1].content).not.toContain('Lizzy');

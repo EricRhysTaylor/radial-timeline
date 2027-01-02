@@ -23,6 +23,7 @@ export function saveTiming(app: App, key: string | undefined, edits?: ImportEdit
         const decisions: Decision[] = [];
         const cast: NonNullable<Checkpoint['cast']> = [];
         if (edits) for (const [id, scene] of Object.entries(edits.scenes)) {
+            if (scene.places?.length) cast.push({ id: Number(id), edits: scene.places });
             if (scene.cast?.length) cast.push({ id: Number(id), edits: scene.cast });
             for (const name of ['When', 'Duration'] as const) {
                 const choice = scene[name];
@@ -52,7 +53,8 @@ export function resumeTiming(app: App, key: string, edits: ImportEdits, times: D
     }
     if (Array.isArray(record.cast)) for (const row of record.cast) {
         if (row && included.includes(row.id) && Array.isArray(row.edits) && row.edits.length && row.edits.every(validCast)) {
-            next = editScene(next, row.id, { cast: row.edits });
+            if (row.edits.every(edit => edit.place)) next = editScene(next, row.id, { places: row.edits });
+            else if (row.edits.every(edit => !edit.place)) next = editScene(next, row.id, { cast: row.edits });
         }
     }
     return next === edits ? null : next;

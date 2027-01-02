@@ -3,7 +3,9 @@ import type RadialTimelinePlugin from '../main';
 import { sha256Hex } from '../utils/sha256';
 import { castField, directory, validCast, verifiedCast } from './cast';
 import { readFrontmatterText, frontmatterValues } from '../utils/frontmatterText';
-import { checkedEdit, planProperty, validSpan, type Change, type Selection } from './duration';
+import { normalizeFrontmatterKeys } from '../utils/frontmatter';
+import { clockImpact, type Impact } from './clockImpact';
+import { checkedEdit, validDate, planProperty, validSpan, type Change, type Selection } from './duration';
 import { contextOf, editing, inspect, matches, sameBook, scopedFiles, type Inspection, type Row, type Scope } from './inspect';
 
 interface SavedEdit extends Change { writtenAt?: number }
@@ -28,7 +30,7 @@ export class ReviewStore {
         if (raw != null && (raw.schemaVersion !== 1 || raw.book?.folder !== book.folder || raw.book?.id !== book.id ||
             !Array.isArray(raw.pending) || !Array.isArray(raw.history) ||
             ![...raw.history, ...raw.pending].every(item => item && typeof item.path === 'string' &&
-                typeof item.value === 'string' && (item.cast ? Array.isArray(item.cast) && item.cast.length && item.cast.every(validCast) : validSpan(item.value)) && typeof item.before === 'string' && typeof item.context === 'string') ||
+                typeof item.value === 'string' && (item.cast ? Array.isArray(item.cast) && item.cast.length && item.cast.every(validCast) : item.when === true ? validDate(item.value) : validSpan(item.value)) && typeof item.before === 'string' && typeof item.context === 'string') ||
             !raw.history.every(item => typeof item.original === 'string' && typeof item.replacement === 'string' &&
                 typeof item.after === 'string' && Number.isInteger(item.offset)))) throw new Error('Invalid review history');
         this.data = raw ?? { schemaVersion: 1, book, pending: [], history: [] };
@@ -64,16 +66,32 @@ export class ReviewStore {
     }
 }
 
-export interface Target { change: SavedEdit; undo: boolean; revision: number }
+export interface Target { change: SavedEdit; undo: boolean; revision: number; impact?: Impact }
+
+function timingTarget(row: Row, change: Change, book: Inspection, undo: boolean): Target | null {
+    const target = { change, undo, revision: row.revision };
+    if (!change.when && !change.cast?.[0].place) return target;
+    if (!undo && change.when && (row.readsOn?.world || row.timeZoneProblem)) return null;
+    const content = checkedEdit(row.content, change, book.mapping, undo);
+    const text = content && readFrontmatterText(content);
+    if (!text) return null;
+    const fields = normalizeFrontmatterKeys(frontmatterValues(text), book.mapping);
+    const impact = clockImpact(book.plugin, book.scope.folder, book.rows, book.rows.indexOf(row), fields);
+    if (!undo) {
+        if (change.impact !== impact.stamp) return null;
+        change.afterContext = contextOf(book.plugin, row.file, fields);
+    } else if (contextOf(book.plugin, row.file, fields) !== change.context) return null;
+    return { ...target, impact };
+}
 export function preview(row: Row | undefined, pick: Selection, book: Inspection): Target | null {
     if (book.failures.length || !matches(row, pick, false, !!pick.cast)) return null;
     const change = planProperty(row.content, pick, book.mapping);
-    return change ? { change, undo: false, revision: row.revision } : null;
+    return change ? timingTarget(row, change, book, false) : null;
 }
 
 export function restoreTarget(row: Row | undefined, item: SavedEdit, book: Inspection): Target | null {
     if (book.failures.length || !matches(row, item, true, !!item.cast) || (item.writtenAt !== undefined && item.writtenAt !== row.revision)) return null;
-    return checkedEdit(row.content, item, book.mapping, true) ? { change: item, undo: true, revision: row.revision } : null;
+    return checkedEdit(row.content, item, book.mapping, true) ? timingTarget(row, item, book, true) : null;
 }
 
 export interface Outcome { applied: string[]; skipped: string[]; failed: string[]; pending: string[] }
@@ -91,22 +109,25 @@ export async function commitReview(plugin: RadialTimelinePlugin, scope: Scope, s
     const result: Outcome = { applied: [], skipped: [], failed: [], pending: [] };
     const { vault } = plugin.app;
     const fresh = await inspect(plugin, scope);
-    for (const { change, undo, revision } of targets) {
+    for (const { change, undo, revision, impact } of targets) {
         const path = change.path;
         const row = fresh.rows.find(scene => scene.path === path);
         const safeLinks = () => {
             if (!change.cast || undo || !row) return true;
             const text = readFrontmatterText(row.content);
-            const field = text && castField(frontmatterValues(text), fresh.mapping);
-            return field && verifiedCast(directory(plugin.app, fresh.mapping), field, path, change.cast);
+            const kind = change.cast[0].place ? 'Place' : 'Character';
+            const field = text && castField(frontmatterValues(text), fresh.mapping, false, kind);
+            return field && verifiedCast(directory(plugin.app, fresh.mapping, kind), field, path, change.cast);
         };
         const guard = () => alive() && stable(plugin, scope, fresh) && store.current() &&
             row && vault.getFileByPath(path) === row.file && row.file.stat.mtime === revision &&
-            contextOf(plugin, row.file, row.frontmatter) === change.context && !editing(plugin, row.file, row.content) && safeLinks();
+            contextOf(plugin, row.file, row.frontmatter) === (undo ? change.afterContext ?? change.context : change.context) &&
+            (!(change.when || change.cast?.[0].place) || (!!impact && timingTarget(row, { ...change }, fresh, undo)?.impact?.stamp === impact.stamp)) &&
+            !editing(plugin, row.file, row.content) && safeLinks();
         try {
             const tracked = undo ? store.history.includes(change) :
                 store.pending.some(p => p.path === path && p.value === change.value && p.before === change.before &&
-                    JSON.stringify(p.cast) === JSON.stringify(change.cast));
+                    p.when === change.when && p.impact === change.impact && JSON.stringify(p.cast) === JSON.stringify(change.cast));
             if (!tracked || !matches(row, change, undo, !!change.cast) || !guard() ||
                 !checkedEdit(row.content, change, fresh.mapping, undo)) {
                 result.skipped.push(path);
@@ -135,6 +156,8 @@ export async function commitReview(plugin: RadialTimelinePlugin, scope: Scope, s
                 continue;
             }
             const { mtime, size } = row.file.stat;
+            const updated = readFrontmatterText(written);
+            if (updated) row.frontmatter = normalizeFrontmatterKeys(frontmatterValues(updated), fresh.mapping);
             fresh.versions.set(path, mtime + '/' + size);
             if (undo) {
                 const history = store.history.filter(item => item !== change);

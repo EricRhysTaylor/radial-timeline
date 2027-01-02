@@ -24,6 +24,7 @@ import { spreadActs, SPREADS, type Spread } from './spreadActs';
 /** What the author changed on one scene; an absent property is as the files had it. */
 interface SceneEdit {
     cast?: CastEdit[];
+    places?: CastEdit[];
     title?: string;
     synopsis?: string;
     subplots?: string[];

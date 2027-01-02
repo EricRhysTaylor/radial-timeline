@@ -28,11 +28,21 @@ export function draftMatches(model: ManuscriptModel, edits: ImportEdits, book: D
 
 export function draftTimings(plugin: RadialTimelinePlugin, book: DraftBook, destination: string): DraftTiming[] {
     const mappings = getActiveFrontmatterMappings(plugin.settings);
+    const home = draftHome(plugin, destination);
+    return readTimings(plugin, book, destination, home, mappings);
+}
+
+export function draftHome(plugin: RadialTimelinePlugin, destination: string) {
     const home = homeClockForFolder({
         planetaryProfiles: plugin.settings.planetaryProfiles,
         books: [{ id: 'import', sourceFolder: destination, title: '', homeTimeZone: thisComputerZoneName() }]
     }, destination);
     home.draft = true;
+    return home;
+}
+
+function readTimings(plugin: RadialTimelinePlugin, book: DraftBook, destination: string, home: ReturnType<typeof draftHome>,
+    mappings: ReturnType<typeof getActiveFrontmatterMappings>): DraftTiming[] {
     let prior: { moment: number; title: string } | undefined;
     return book.proposals.map((scene, index) => {
         const fields = scene.frontmatter ?? {}; // SAFE: a scene with no metadata is undated

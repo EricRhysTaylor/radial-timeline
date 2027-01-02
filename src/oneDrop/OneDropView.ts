@@ -19,8 +19,11 @@ import { getConfiguredActCount, parseActLabels, resolveActLabel } from '../utils
 import { paintPalette } from '../renderer/utils/subplotColors';
 import { timelineSetup } from '../utils/bookSetup';
 import { setAccessibleLabel } from '../utils/domTooltip';
-import { getActiveFrontmatterMappings } from '../utils/frontmatter';
-import { CastState, inventory, renderCast, sectionPicker, words } from '../manuscriptReview/castPanel';
+import { getActiveFrontmatterMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
+import { clockImpact, reviewText } from '../manuscriptReview/clockImpact';
+import { renderTools } from '../manuscriptReview/reviewTools';
+import { timeRows } from './timeReview';
+import { Sections, inventory, renderCast, sectionPicker, words } from '../manuscriptReview/castPanel';
 import { draftCast, withCast } from './draftCast';
 import { draftBook, editScene, EditHistory, startingEdits, startingMapping, type DraftBook } from './importDraft';
 import { TimelineMode } from '../modes/ModeDefinition';
@@ -46,7 +49,7 @@ interface Review {
     reading: Extract<ManuscriptReading, { kind: 'read' }>;
     history: EditHistory;
     time: TimeReview;
-    cast: CastState;
+    cast: Sections;
     checkpoint?: string;
     confirmed?: boolean;
     resumePending?: boolean;
@@ -318,7 +321,7 @@ export class OneDropView extends ItemView {
         const checkpoint = await timingKey(reading.model, edits.mapping);
         if (screen !== this.screen) return;
         const time: TimeReview = { active: false, clock: false, hideWheel: false, flagged: false, evidence: new Map() };
-        keptReview = { source, reading, onImported, checkpoint, time, cast: new CastState(), history: new EditHistory(edits), folds: { columns: false, addingSubplot: false, acts: new Set() }, openScene: null };
+        keptReview = { source, reading, onImported, checkpoint, time, cast: new Sections(), history: new EditHistory(edits), folds: { columns: false, addingSubplot: false, acts: new Set() }, openScene: null };
         this.showReview(keptReview);
     }
 
@@ -331,7 +334,12 @@ export class OneDropView extends ItemView {
         const actLabel = (act: number): string => resolveActLabel(act - 1, parseActLabels(importWheelSettings(this.plugin.settings, '', book.actCount), undefined));
         let book = makeBook();
         const destination = () => this.service.destinationFor({ id: 'import', title: history.current.title.trim(), sourceFolder: source.vaultFolder });
-        let times = draftTimings(this.plugin, book, destination());
+        const project = () => {
+            const proposals = withCast(this.app, book, history.current, getActiveFrontmatterMappings(this.plugin.settings), destination(), true);
+            return proposals ? { ...book, proposals } : book;
+        };
+        const readTimes = () => draftTimings(this.plugin, project(), destination());
+        let times = readTimes();
         if (review.checkpoint && review.resumePending === undefined) {
             try { review.resumePending = !!resumeTiming(this.app, review.checkpoint, history.current, times); }
             catch { review.checkpoint = undefined; }
@@ -467,22 +475,43 @@ export class OneDropView extends ItemView {
                 });
                 const mapping = getActiveFrontmatterMappings(this.plugin.settings);
                 const scenes = draftCast(book, history.current, mapping, destination());
-                if (cast.active) {
-                    panel.empty();
-                    sectionPicker(panel, cast, inventory(scenes, this.app).length, drawPanel);
-                    panel.createDiv({ cls: 'ert-one-drop__heading', text: history.current.title });
-                    renderCast(panel, { app: this.app, state: cast, settings: this.plugin.settings, mapping, scenes, scope: host.scope, draft: true,
-                        redraw: drawPanel, show: id => open(Number(id)),
-                        choose: (id, edits) => {
-                            review.openScene = Number(id);
-                            host.commit(editScene(history.current, Number(id), { cast: edits }));
-                        } });
-                } else {
-                    renderChronology(host, panel, times, time);
-                    const section = panel.createDiv();
-                    panel.prepend(section);
-                    sectionPicker(section, cast, inventory(scenes, this.app).length, drawPanel);
+                const places = draftCast(book, history.current, mapping, destination(), 'Place');
+                if (cast.tab === 'time') renderChronology(host, panel, times, time);
+                else panel.empty();
+                const section = panel.createDiv();
+                panel.prepend(section);
+                sectionPicker(section, cast, inventory(scenes, this.app).length, inventory(places, this.app).length, drawPanel);
+                if (cast.tab === 'time') return;
+                panel.createDiv({ cls: 'ert-one-drop__heading', text: history.current.title });
+                const complete = withCast(this.app, book, history.current, mapping, destination());
+                const projected = complete ? { ...book, proposals: complete } : project();
+                const rows = places.map((scene, i) => ({ ...scene, frontmatter:
+                    normalizeFrontmatterKeys(projected.proposals[i].frontmatter ?? {}, mapping) }));
+                if (cast.tab === 'details' || cast.tab === 'ai') {
+                    const flags = timeRows(book, times, time);
+                    const origin = history.current;
+                    renderTools(panel, this.plugin, host.scope, cast, rows.map((row, i) => ({ ...row, flagged: flags[i].attention })),
+                        () => origin === history.current && !!withCast(this.app, book, origin, mapping, destination(), true),
+                        (id, edit) => {
+                            cast.tab = 'time';
+                            if (edit) time.active = false;
+                            open(Number(id), true);
+                            drawFoot();
+                        });
+                    return;
                 }
+                const place = cast.tab === 'places';
+                renderCast(panel, { app: this.app, state: cast[cast.tab], settings: this.plugin.settings, mapping,
+                    scenes: place ? places : scenes, scope: host.scope, draft: true,
+                    impact: place ? (scene, entries) => {
+                        const index = places.indexOf(scene);
+                        return clockImpact(this.plugin, destination(), rows, index, { ...rows[index].frontmatter, Place: entries }, true);
+                    } : undefined,
+                    redraw: drawPanel, show: id => open(Number(id)),
+                    choose: (id, edits) => {
+                        review.openScene = Number(id);
+                        host.commit(editScene(history.current, Number(id), place ? { places: edits } : { cast: edits }));
+                    } });
                 return;
             }
             renderReviewPanel(host, panel);
@@ -529,6 +558,8 @@ export class OneDropView extends ItemView {
                     panel.querySelector<HTMLElement>('[data-time=all]')?.focus();
                     panel.querySelector<HTMLElement>('.ert-review-time__item.is-open')?.scrollIntoView({ block: 'nearest' });
                 }).addClass('ert-review-time__enter');
+                const placeCount = book.scenes.filter(scene => history.current.scenes[scene.id]?.places?.length).length;
+                if (placeCount) line.createSpan({ cls: 'ert-one-drop__muted', text: reviewText('changed', { scenes: tCount('scene', placeCount) }) });
                 const castCount = book.scenes.filter(scene => history.current.scenes[scene.id]?.cast?.length).length;
                 if (castCount) line.createSpan({ cls: 'ert-one-drop__muted', text: words('changed', { scenes: tCount('scene', castCount) }) });
                 if (times.some(row => row.When || row.Duration)) line.createSpan({ cls: 'ert-one-drop__muted', text: coverage(times) });
@@ -540,7 +571,7 @@ export class OneDropView extends ItemView {
             if (this.wheelTimer !== null) { window.clearTimeout(this.wheelTimer); this.wheelTimer = null; }
             this.stopPlaying();
             book = makeBook();
-            times = draftTimings(this.plugin, book, destination());
+            times = readTimes();
             if (savedEdits !== history.current && !review.resumePending) {
                 local = saveTiming(this.app, review.checkpoint, history.current);
                 savedEdits = history.current;
@@ -577,7 +608,7 @@ export class OneDropView extends ItemView {
                 history.commit(next, typingIn);
                 if (!typingIn) { redraw(); return; }
                 book = makeBook();
-                if (typingIn === 'title' || time.clock) times = draftTimings(this.plugin, book, destination());
+                if (typingIn === 'title' || time.clock) times = readTimes();
                 refreshSceneTitles(panel, book);
                 drawFoot();
                 drawHistory();

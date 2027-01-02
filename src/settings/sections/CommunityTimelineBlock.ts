@@ -15,6 +15,7 @@
 import { Notice, Setting, setIcon } from 'obsidian';
 import type RadialTimelinePlugin from '../../main';
 import {
+    CommunityShareError,
     communityShareErrorText,
     fetchTimelineShareStatus,
     setTimelineShareDetails,
@@ -29,6 +30,7 @@ import { pluginBookTitle } from '../../communityShare/bookTitle';
 import { openBookNameSettings } from '../../services/BookNameLinkService';
 import { COMMUNITY_SITE_URL } from '../../communityShare/communityMailbox';
 import {
+    canShareSceneText,
     canShareTimelineToCommunity,
     normalizeCommunityShareSettings,
     timelineShareFor,
@@ -358,7 +360,15 @@ function drawCommunityTimelineBlock({ plugin, book, rerender, openCoreBooks, rel
                         ? t('ui.communityShareSection.timelineUpdatedNotice')
                         : t('ui.communityShareSection.timelineSentNotice'));
                 } catch (error) {
-                    new Notice(communityShareErrorText(error, t('ui.communityShareSection.timelineSendFailed')));
+                    if (error instanceof CommunityShareError && error.code === 'update_held') {
+                        // The first send did not start updates. Re-read the
+                        // standing warning immediately, even with the switch off.
+                        statusCache = null;
+                        statusEpoch++;
+                        new Notice(t('ui.communityShareSection.reviewBeforeSync'), 12000);
+                    } else {
+                        new Notice(communityShareErrorText(error, t('ui.communityShareSection.timelineSendFailed')));
+                    }
                 }
                 rerender();
             });
@@ -373,6 +383,32 @@ function drawCommunityTimelineBlock({ plugin, book, rerender, openCoreBooks, rel
     const held = record?.enabled && !paused ? timelineHeldNote(plugin, book) : null;
     if (held) addNote(shareRow, held, 'warning');
     // A refused send says what the standing note says, so each shows once.
+    if (answer?.sharing?.updateHeld) {
+        const resolve = new Setting(block).setName(t('ui.communityShareSection.reviewTimeline'))
+            .setDesc(t('ui.communityShareSection.reviewBeforeSync'));
+        resolve.controlEl.createEl('a', {
+            text: t('ui.communityShareSection.reviewTimeline'),
+            href: `${COMMUNITY_SITE_URL}/me/share/${encodeURIComponent(answer.project_id)}`,
+            attr: { target: '_blank', rel: 'noopener' },
+        });
+    }
+    if (answer?.shared && share && canShareSceneText(settings)) {
+        new Setting(block).setName(t('ui.communityShareSection.manuscriptTitle'))
+            .setDesc(t('ui.communityShareSection.manuscriptDesc'))
+            .addButton(button => button.setButtonText(t('ui.communityShareSection.manuscriptReview')).setDisabled(paused)
+                .onClick(async () => {
+                    button.setDisabled(true);
+                    try {
+                        const { sendPrivateManuscript } = await import('../../communityShare/privateManuscript');
+                        const count = await sendPrivateManuscript(plugin, book, answer.project_id);
+                        if (count !== null) new Notice(t('ui.communityShareSection.manuscriptDone', { count }));
+                    } catch (error) {
+                        new Notice(communityShareErrorText(error, t('ui.communityShareSection.manuscriptMismatch')), 12000);
+                    } finally {
+                        button.setDisabled(paused);
+                    }
+                }));
+    }
     const standing = standingBookNotes(answer?.sharing);
     for (const note of standing) addNote(shareRow, note, 'warning');
     if (record?.lastError && !standing.includes(record.lastError)) addNote(shareRow, record.lastError, 'warning');

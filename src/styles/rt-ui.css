@@ -585,6 +585,20 @@
   align-self: center;
 }
 
+.ert-ui .ert-header.ert-header--has-video,
+.ert-ui .ert-header2.ert-header2--full {
+  width: 100%;
+}
+
+.ert-ui .ert-header > .ert-wiki-link.ert-video-link {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.ert-ui.ert-scope--settings.ert-settings-root .setting-item.setting-item-heading.ert-setting-heading--has-video > .setting-item-control:empty {
+  display: none;
+}
+
 .ert-ui.ert-scope--settings .ert-header .ert-wiki-link {
   position: static;
   top: auto;

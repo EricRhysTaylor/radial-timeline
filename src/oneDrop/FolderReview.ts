@@ -1,3 +1,4 @@
+import { importNotice } from './importNotice';
 import { previewPrice, previewRun } from '../ai/cost/runPreview';
 import { getLocalLlmSettings } from '../ai/localLlm/settings';
 import { validateAiSettings } from '../ai/settings/validateAiSettings';
@@ -513,7 +514,7 @@ export class FolderReview {
           }
         } else {
           const added = await this.service.addBook({ title: basename(folder), sourceFolder: folder });
-          new Notice(t('ui.onboardingModal.bookAddedNotice', { title: added.title }));
+          importNotice(this.plugin, added.sourceFolder, t('ui.onboardingModal.bookAddedNotice', { title: added.title }));
         }
         this.options.onBookShown();
         await this.plugin.getTimelineService().activateView();
@@ -610,7 +611,7 @@ export class FolderReview {
     }
     activeSession = null;
     this.options.onBookShown();
-    new Notice(t('ui.onboardingModal.importedNotice', { count: report.notesCreated, folder: report.bookFolder }));
+    importNotice(this.plugin, report.bookFolder, t('ui.onboardingModal.importedNotice', { count: report.notesCreated, folder: report.bookFolder }));
     await this.plugin.getTimelineService().activateView();
   }
 
@@ -1697,11 +1698,13 @@ export class FolderReview {
       panel.createDiv({ cls: 'ert-section-desc ert-section-desc--alert', text: err });
     }
 
-    new Notice(t('ui.onboardingModal.onboardedNotice', { count: report.notesCreated, folder: report.bookFolder }));
+    const message = t('ui.onboardingModal.onboardedNotice', { count: report.notesCreated, folder: report.bookFolder });
+    if (this.closed || !report.notesCreated) new Notice(message);
     const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
     new ButtonComponent(actions).setButtonText(t('ui.onboardingModal.done')).setCta().onClick(() => {
       if (report.notesCreated === 0) { this.close(); return; }
       this.options.onBookShown();
+      importNotice(this.plugin, report.bookFolder, message);
       void this.plugin.getTimelineService().activateView();
     });
   }

@@ -5,7 +5,7 @@ import type RadialTimelinePlugin from '../main';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { clockImpact } from './clockImpact';
 import { validDate, validSpan, checkedEdit } from './duration';
-import { inspect, selection, currentBook } from './inspect';
+import { inspect, selection, currentBook, reviewFindings } from './inspect';
 import { commitReview, preview, restoreTarget, ReviewStore, type Target } from './journal';
 
 const scope = { id: 'novel', folder: 'Novel' };
@@ -58,6 +58,30 @@ function fixture(notes = [makeNote('Duration:\n')]) {
 }
 
 describe('Saved manuscript review', () => {
+    it('separates timing, unresolved links and note issues without counting a scene twice', async () => {
+        const { rows } = await fixture().read();
+        const cue = rows[0];
+        const clean = { ...cue, span: '2 h' };
+        const linked = { ...clean, references: ['Place', 'Character'] };
+        const editing = { ...clean, editing: true };
+        expect(reviewFindings([cue, clean, linked, editing])).toEqual({
+            flagged: [cue, linked, editing], timing: 1, links: 1, notes: 1, overlap: false
+        });
+        const combined = { ...cue, references: ['Place'], duplicate: true };
+        expect(reviewFindings([combined])).toEqual({
+            flagged: [combined], timing: 1, links: 1, notes: 1, overlap: true
+        });
+        expect(reviewFindings([clean]).flagged).toEqual([]);
+    });
+
+    it('explains the change from two timing questions to 29 saved scenes', async () => {
+        const { rows } = await fixture().read();
+        const links = Array.from({ length: 27 }, (_, i) => ({ ...rows[0], path: i + '.md', span: '2 h', references: ['Place'] }));
+        const findings = reviewFindings([...rows, { ...rows[0], span: '2 h', earlier: 'Opening' }, ...links]);
+        expect(findings.flagged).toHaveLength(29);
+        expect(findings).toMatchObject({ timing: 2, links: 27, notes: 0, overlap: false });
+    });
+
     it('checks a mapped date against neighbours and restores exactly with a quoted comment', async () => {
         const original = makeNote('').replace('When:', 'Date:');
         const f = fixture([original, makeNote('', 'second')]);

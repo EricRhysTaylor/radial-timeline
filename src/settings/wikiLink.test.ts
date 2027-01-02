@@ -151,9 +151,23 @@ describe('applyErtHeaderLayout workflow video placement', () => {
 
         expect(cascade(header2, ['width']).won.width).toBe('100%');
         expect(cascade(header, ['width']).won.width).toBe('100%');
-        expect(cascade(videoLink, ['margin-left', 'flex']).won).toEqual({
+        expect(cascade(videoLink, ['margin-left', 'flex', 'color', 'opacity']).won).toEqual({
             'margin-left': 'auto',
             flex: '0 0 auto',
+            color: 'var(--text-normal)',
+            opacity: '0.8',
+        });
+
+        const modalBadgeVideo = [
+            cascadeNode('html'),
+            cascadeNode('body', 'theme-dark'),
+            cascadeNode('div', 'modal', 'ert-ui', 'ert-scope--modal'),
+            cascadeNode('span', 'ert-modal-badge'),
+            cascadeNode('a', 'ert-modal-badge__wikiLink', 'ert-video-link'),
+        ];
+        expect(cascade(modalBadgeVideo, ['color', 'opacity']).won).toEqual({
+            color: 'var(--text-normal)',
+            opacity: '0.8',
         });
     });
 });

@@ -26,9 +26,6 @@
   --ert-community-account-blue: #58B9FF;
   --ert-community-alert-red: #FF6B6B;
   --ert-community-badge-ink: #050505;
-  /* YouTube's brand red, for the play button on workflow video links (YouTube allows its play button only in red,
-     black or white). */
-  --ert-youtube-red: #FF0000;
   --ert-color-white: #ffffff;
   --ert-color-near-black: #111;
   --ert-color-amber: #ff9900;

@@ -19,17 +19,17 @@
   opacity: 1;
 }
 
-/* Workflow video link: YouTube's red play button, larger than the wiki link so it is noticed
-   (Eric, 2026-11-13). On settings headings, applyErtHeaderLayout pushes it to the far right margin. */
+/* Workflow video link: monochrome YouTube play button (YouTube allows red, black, or white).
+   On settings headings, applyErtHeaderLayout pushes it to the far right margin. */
 .ert-wiki-link.ert-video-link {
-  color: var(--ert-youtube-red);
-  opacity: 1;
+  color: var(--text-normal);
+  opacity: 0.8;
   transform: none;
   top: 0;
 }
 
 .ert-wiki-link.ert-video-link:hover {
-  opacity: 0.8;
+  opacity: 1;
 }
 
 .ert-wiki-link.ert-video-link .svg-icon {
@@ -39,11 +39,12 @@
 
 /* Size the PDF export video link to its modal badge. */
 .ert-ui .ert-modal-badge__wikiLink.ert-video-link {
-  color: var(--ert-youtube-red);
+  color: var(--text-normal);
+  opacity: 0.8;
 }
 
-.ert-video-link .ert-video-play__triangle {
-  fill: var(--ert-color-white);
+.ert-ui .ert-modal-badge__wikiLink.ert-video-link:hover {
+  opacity: 1;
 }
 
 .ert-ui .ert-modal-badge__wikiLink.ert-video-link svg {

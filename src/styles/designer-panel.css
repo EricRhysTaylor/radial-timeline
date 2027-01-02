@@ -127,7 +127,8 @@
     white-space: nowrap;
     color: var(--text-normal);
 }
-.ert-designer-ring { width: clamp(48px, 7cqw, 88px); aspect-ratio:1; background:var(--ert-designer-ring,var(--background-modifier-border)); border-radius:50%; display:grid; place-items:center; }
+/* With many books a column is narrower than the ring's own size; the ring stays inside its padding. */
+.ert-designer-ring { width: clamp(48px, 7cqw, 88px); max-width: 100%; aspect-ratio:1; background:var(--ert-designer-ring,var(--background-modifier-border)); border-radius:50%; display:grid; place-items:center; }
 .ert-designer-ring.ert-designer-locating {
     --ert-locator-edge: color-mix(in srgb, var(--background-primary) calc(var(--ert-locator-opacity) * 100%), transparent);
     --ert-locator-ink: color-mix(in srgb, var(--text-normal) calc(var(--ert-locator-opacity) * 100%), transparent);
@@ -343,8 +344,8 @@
 .ert-designer .ert-designer-begin {
     display: flex;
     align-items: center;
-    gap: var(--ert-gap-sm);
+    gap: var(--size-4-2);
     flex-wrap: wrap;
-    padding: var(--ert-pad-sm);
+    padding: var(--size-4-3);
 }
 .ert-designer-begin button { color: var(--text-accent); }

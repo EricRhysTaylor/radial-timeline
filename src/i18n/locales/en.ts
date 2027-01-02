@@ -6728,6 +6728,7 @@ export const en = {
             durationHint: 'Use a span such as 2 hours',
             use: 'Accept',
             locked: 'This date depends on the scene’s time zone or world. Change it in the scene note after importing.',
+            unmapped: 'Radial Timeline can’t tell which property to use. Set it in the scene note after importing.',
             remove: 'Clear',
             suggestion: 'Use {{value}}',
             durationNote: 'Duration is the time the whole scene covers. Leave it blank if unsure.',

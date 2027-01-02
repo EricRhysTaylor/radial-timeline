@@ -94,7 +94,7 @@ export function renderChronology(host: ReviewHost, panel: HTMLElement, times: Dr
             const locked = !key || (name === 'When' && !!(timing.readsOn?.world || timing.problem));
             box.disabled = locked;
             if (locked) {
-                section.createDiv({ text: t('ui.dropTime.locked') });
+                section.createDiv({ text: t(key ? 'ui.dropTime.locked' : 'ui.dropTime.unmapped') });
                 return;
             }
             const accept = (value: string) => {

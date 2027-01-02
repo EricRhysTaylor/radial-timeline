@@ -533,8 +533,9 @@ class Review extends Component {
             if (c.cast && !c.cast[0].place && !undo && !castField(rows.get(path)?.rawFields ?? {}, book.mapping)?.entries.length) {
                 card.createDiv({ cls: 'ert-one-drop__muted', text: words('first') });
             }
-            if (target.impact?.text) {
-                card.createDiv({ cls: target.impact.warning ? 'ert-onb-warn' : 'ert-one-drop__muted', text: target.impact.text });
+            if (target.impact) {
+                const { text, warning } = target.impact;
+                if (text) card.createDiv({ cls: warning ? 'ert-onb-warn' : 'ert-one-drop__muted', text });
                 return;
             }
             const date = rows.get(path)?.rawWhen;

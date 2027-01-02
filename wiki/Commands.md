@@ -25,24 +25,25 @@ To browse alphabetically, leave the search box empty and scroll to **Radial Time
 14. **[Inquiry ask all questions](#inquiry-ask-all-questions)**
 15. **Inquiry open**: opens the [Inquiry View](Inquiry).
 16. **[Manuscript import](#onboard-manuscript)**
-17. **[Marker add](Manuscript-Markers)**: adds a marker to the scene you're editing.
-18. **[Markers open](Manuscript-Markers)**: opens the Markers sidebar.
-19. **[Note create](#create-note)**
-20. **[Planetary time calculator](#planetary-time-calculator)**
-21. **[Runtime estimator](#runtime-estimator)**
-22. **[Scene promote note](#scene-promote-note)**
-23. **[Scene pulse analysis (manuscript order)](#scene-pulse-analysis-manuscript-order)**
-24. **[Scene pulse analysis (subplot order)](#scene-pulse-analysis-subplot-order)**
-25. **[Scene time assignment](Scene-Time)** ← standalone guide
-26. **[Subplot manager](#manage-subplots)**
-27. **[Summary scene refresh](#summary-refresh)**
-28. **Timeline open**: opens the [Radial Timeline View](Radial-Timeline-View).
-29. **[Timeline search](#search-timeline)**
-30. **[Timetable open](#timetable-open)**
-31. **[Timetable reset columns to recommended](#timetable-reset-columns-to-recommended)**
-32. **[Timetable restore a Radial Timetable view](#timetable-restore-a-radial-timetable-view)**
-33. **[Welcome screen](#welcome-screen)**
-34. **[Writing Studio open](Writing-Studio)** ← standalone guide
+17. **[Manuscript Review](Manuscript-Review)**: checks the dates, durations, names and places in the book on the timeline.
+18. **[Marker add](Manuscript-Markers)**: adds a marker to the scene you're editing.
+19. **[Markers open](Manuscript-Markers)**: opens the Markers sidebar.
+20. **[Note create](#create-note)**
+21. **[Planetary time calculator](#planetary-time-calculator)**
+22. **[Runtime estimator](#runtime-estimator)**
+23. **[Scene promote note](#scene-promote-note)**
+24. **[Scene pulse analysis (manuscript order)](#scene-pulse-analysis-manuscript-order)**
+25. **[Scene pulse analysis (subplot order)](#scene-pulse-analysis-subplot-order)**
+26. **[Scene time assignment](Scene-Time)** ← standalone guide
+27. **[Subplot manager](#manage-subplots)**
+28. **[Summary scene refresh](#summary-refresh)**
+29. **Timeline open**: opens the [Radial Timeline View](Radial-Timeline-View).
+30. **[Timeline search](#search-timeline)**
+31. **[Timetable open](#timetable-open)**
+32. **[Timetable reset columns to recommended](#timetable-reset-columns-to-recommended)**
+33. **[Timetable restore a Radial Timetable view](#timetable-restore-a-radial-timetable-view)**
+34. **[Welcome screen](#welcome-screen)**
+35. **[Writing Studio open](Writing-Studio)** ← standalone guide
 
 ## Conditional Visibility
 
@@ -86,11 +87,7 @@ See [Import a manuscript](Onboard-Existing-Manuscript).
 <a name="onboard-manuscript"></a>
 ## Manuscript import
 
-Opens the older import window. Use it to change where scenes split, get help from AI, review the cast, or make character and place notes. To bring in a book without those, use [Import a manuscript](#import-a-manuscript). **Structure only — no AI** is the default; AI assistance is an explicit choice.
-
-Choose the source, check export readiness and narrative order, confirm scene boundaries and metadata mappings, then review before applying. Imports create a separate book folder and preserve the original source.
-
-See [Import a manuscript](Onboard-Existing-Manuscript) for Scrivener export instructions and one-time metadata mapping.
+Opens the same screen as [Import a manuscript](#import-a-manuscript). To make character and place notes, or to have AI fill in scene details, choose [Advanced folder review](Onboard-Existing-Manuscript#advanced-folder-review) there.
 
 ---
 

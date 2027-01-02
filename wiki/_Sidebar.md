@@ -1,6 +1,7 @@
 *   [Home](Home)
 *   [Getting Started](Getting-Started)
     *   [Import a manuscript](Onboard-Existing-Manuscript)
+    *   [Manuscript Review](Manuscript-Review)
     *   [Story Vault: Pride & Prejudice](Sample-Vault)
     *   [Story Vault: The Odyssey](Odyssey-Demo-Vault)
     *   [Writing on several computers](Writing-On-Several-Computers)

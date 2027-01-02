@@ -31,20 +31,9 @@ export function renderChronology(host: ReviewHost, panel: HTMLElement, times: Dr
     const active = panel.ownerDocument.activeElement;
     const keep = active?.instanceOf(HTMLElement) && panel.contains(active) ? active.dataset.time : null;
     panel.empty();
-    const rows = host.book.scenes.map((scene, i) => {
-        const timing = times[i];
-        let evidence = state.evidence.get(scene.id);
-        if (!evidence) {
-            evidence = timeEvidence(host.book.proposals[i].body);
-            state.evidence.set(scene.id, evidence);
-        }
-        const day = timing.clock && !timing.clock.worldWhen ? formatWhenDate(timing.clock.local) : '';
-        const date = !timing.When && !timing.clock?.worldWhen && !timing.readsOn?.world && evidence.date !== day ? evidence.date : undefined;
-        const duration = !timing.Duration ? evidence.duration : undefined;
-        const attention = !!(timing.invalid || timing.earlierThan || date || duration || (day && evidence.date && evidence.date !== day));
-        return { scene, timing, evidence, date, duration, attention };
-    });
+    const rows = timeRows(host.book, times, state);
     const flagged = rows.filter(row => row.attention);
+
     const header = panel.createDiv({ cls: 'ert-review-time__head' });
     header.createDiv({ cls: 'ert-one-drop__heading', text: t('ui.dropTime.title') + ' · ' + host.edits.title });
     header.createDiv({ text: coverage(times) });
@@ -131,4 +120,20 @@ export function renderChronology(host: ReviewHost, panel: HTMLElement, times: Dr
 
     panel.scrollTop = scroll;
     if (keep) panel.querySelector<HTMLElement>('[data-time="' + CSS.escape(keep) + '"]')?.focus({ preventScroll: true });
+}
+
+export function timeRows(book: ReviewHost['book'], times: DraftTiming[], state: TimeReview) {
+    return book.scenes.map((scene, i) => {
+        const timing = times[i];
+        let evidence = state.evidence.get(scene.id);
+        if (!evidence) {
+            evidence = timeEvidence(book.proposals[i].body);
+            state.evidence.set(scene.id, evidence);
+        }
+        const day = timing.clock && !timing.clock.worldWhen ? formatWhenDate(timing.clock.local) : '';
+        const date = !timing.When && !timing.clock?.worldWhen && !timing.readsOn?.world && evidence.date !== day ? evidence.date : undefined;
+        const duration = !timing.Duration ? evidence.duration : undefined;
+        const attention = !!(timing.invalid || timing.earlierThan || date || duration || (day && evidence.date && evidence.date !== day));
+        return { scene, timing, evidence, date, duration, attention };
+    });
 }

@@ -4,17 +4,27 @@ import { getBookIdForPath } from '../utils/books';
 import type { RadialTimelineSettings } from '../types';
 import { t, tCount } from '../i18n';
 import { timeButton } from '../oneDrop/timeReview';
+import type { Completed } from './assistance';
+import { reviewText, type Impact } from './clockImpact';
 import type { Mapping } from './duration';
 import { directory, excerpt, linkFor, parts, revise, validName, verifiedCast, type CastEdit, type CastField } from './cast';
 
 export const words = (key: string, vars?: Record<string, string | number>) => t('ui.castLinks.' + key, vars);
 
 export class CastState {
-    active = false;
+
     name = '';
     target = '';
     mode: CastEdit['mode'] = 'alias';
     view: 'list' | 'matches' | 'selected' = 'list';
+}
+
+export class Sections {
+    tab: 'time' | 'cast' | 'places' | 'details' | 'ai' = 'time';
+    cast = new CastState();
+    places = new CastState();
+    focus?: string;
+    readonly completed = new Map<string, Completed>();
 }
 
 export interface CastScene {
@@ -27,6 +37,7 @@ export interface CastScene {
     locked?: boolean;
 }
 interface Options {
+    impact?: (scene: CastScene, entries: string[]) => Impact;
     state: CastState;
     scenes: CastScene[];
     app: App;
@@ -39,19 +50,21 @@ interface Options {
     choose: (id: string, edits: CastEdit[]) => void;
 }
 
-export function sectionPicker(host: HTMLElement, state: CastState, count: number, draw: () => void): void {
+export function sectionPicker(host: HTMLElement, state: Sections, count: number, places: number, draw: () => void): void {
     const line = host.createDiv({ cls: 'ert-review-time__tools ert-cast-sections' });
-    for (const cast of [false, true]) {
-        timeButton(line, cast ? words('cast', { count }) : t('ui.dropTime.title'), () => {
-            if (cast === state.active) return;
-            state.active = cast;
+    const titles = { time: t('ui.dropTime.title'), cast: words('cast', { count }), places: reviewText('places', { count: places }),
+        details: reviewText('details'), ai: reviewText('ai') };
+    for (const tab of ['time', 'cast', 'places', 'details', 'ai'] as const) {
+        timeButton(line, titles[tab], () => {
+            if (tab === state.tab) return;
+            state.tab = tab;
             const panel = host.closest('.ert-one-drop__panel');
             draw();
             if (panel) {
                 panel.scrollTop = 0;
                 panel.querySelector<HTMLElement>('.ert-cast-sections [aria-pressed=true]')?.focus();
             }
-        }, state.active === cast);
+        }, state.tab === tab);
     }
 }
 
@@ -87,23 +100,28 @@ function cues(scenes: CastScene[]) {
 
 export function renderCast(panel: HTMLElement, options: Options): void {
     const { state, scenes, app, scope, mapping, draft, redraw, show, choose } = options;
-    const index = directory(app, mapping);
+    const place = !!options.impact;
+    const index = directory(app, mapping, place ? 'Place' : 'Character');
+    const copy = (key: string, vars?: Record<string, string | number>) =>
+        place && ['guide', 'nameExample', 'target', 'targetExample', 'known', 'people', 'possible', 'searchHint', 'display',
+            'canonical', 'needTarget', 'propertyOnly', 'first', 'conflict'].includes(key)
+            ? reviewText(key, vars) : words(key, vars);
     const cast = inventory(scenes, app);
     const selected = scenes.filter(s => s.edits.length);
     if (state.view === 'selected' && !selected.length) state.view = 'list';
     const top = panel.createDiv({ cls: 'ert-cast-form' });
-    top.createDiv({ cls: 'ert-one-drop__muted', text: words('guide') });
+    top.createDiv({ cls: 'ert-one-drop__muted', text: copy('guide') });
     const fields = top.createDiv({ cls: 'ert-cast-fields' });
     const input = (key: 'name' | 'target') => {
         const label = fields.createEl('label', { cls: 'ert-review-time__field' });
-        label.createSpan({ text: words(key) });
-        const el = label.createEl('input', { type: 'text', placeholder: words(key + 'Example') });
+        label.createSpan({ text: copy(key) });
+        const el = label.createEl('input', { type: 'text', placeholder: copy(key + 'Example') });
         el.value = state[key];
         el.maxLength = key === 'name' ? 120 : 260;
         scope.registerDomEvent(el, 'input', () => {
             state[key] = el.value;
             results.empty();
-            results.createDiv({ cls: 'ert-one-drop__muted', text: words('searchHint') });
+            results.createDiv({ cls: 'ert-one-drop__muted', text: copy('searchHint') });
         });
         scope.registerDomEvent(el, 'keydown', event => {
             if ('key' in event && event.key === 'Enter') { event.preventDefault(); find(); }
@@ -119,8 +137,8 @@ export function renderCast(panel: HTMLElement, options: Options): void {
     const known = new Set([...cast.map(c => c.target), ...profiles.map(p => p.target)]);
     if (known.size) {
         const picker = top.createEl('select', { cls: 'dropdown ert-cast-picker' });
-        setAccessibleLabel(picker, words('known'));
-        picker.createEl('option', { text: words('known'), value: '' });
+        setAccessibleLabel(picker, copy('known'));
+        picker.createEl('option', { text: copy('known'), value: '' });
         for (const target of known) picker.createEl('option', { text: target, value: target });
         scope.registerDomEvent(picker, 'change', () => {
             if (picker.value) { state.target = picker.value; targetInput.value = state.target; find(); }
@@ -130,7 +148,7 @@ export function renderCast(panel: HTMLElement, options: Options): void {
     const find = () => {
         if (!validName(state.name.trim())) {
             results.empty();
-            results.createDiv({ cls: 'ert-onb-warn', text: words('invalid') });
+            results.createDiv({ cls: 'ert-onb-warn', text: copy('invalid') });
             nameInput.focus();
             return;
         }
@@ -140,18 +158,18 @@ export function renderCast(panel: HTMLElement, options: Options): void {
         redraw();
     };
     for (const mode of ['alias', 'merge'] as const) {
-        timeButton(controls, words(mode), () => { state.mode = mode; if (state.name.trim()) find(); else redraw(); }, state.mode === mode);
+        timeButton(controls, copy(mode), () => { state.mode = mode; if (state.name.trim()) find(); else redraw(); }, state.mode === mode);
     }
-    new ButtonComponent(controls).setButtonText(words('find')).setCta().onClick(find);
+    new ButtonComponent(controls).setButtonText(copy('find')).setCta().onClick(find);
     const results = panel.createDiv({ cls: 'ert-cast-results' });
     const tabs = results.createDiv({ cls: 'ert-review-time__tools' });
-    timeButton(tabs, words('people', { count: cast.length }), () => { state.view = 'list'; redraw(); }, state.view === 'list');
-    if (selected.length) timeButton(tabs, words(draft ? 'inDraft' : 'selected', { count: selected.length }),
+    timeButton(tabs, copy('people', { count: cast.length }), () => { state.view = 'list'; redraw(); }, state.view === 'list');
+    if (selected.length) timeButton(tabs, copy(draft ? 'inDraft' : 'selected', { count: selected.length }),
         () => { state.view = 'selected'; redraw(); }, state.view === 'selected');
     if (state.view === 'list') {
         const names = cues(scenes);
         if (names.length) {
-            results.createDiv({ cls: 'ert-one-drop__muted', text: words('possible') });
+            results.createDiv({ cls: 'ert-one-drop__muted', text: copy('possible') });
             const hints = results.createDiv({ cls: 'ert-review-time__tools ert-cast-hints' });
             for (const [name] of names) timeButton(hints, name, () => {
                 state.name = name; state.target = ''; find();
@@ -178,13 +196,13 @@ export function renderCast(panel: HTMLElement, options: Options): void {
             return [p.target, p.display].some(n => n.toLowerCase() === state.name.toLowerCase());
         }));
     tabs.createSpan({ cls: 'ert-one-drop__muted', text: tCount('scene', matches.length) });
-    const proposal = { name: state.name, target: state.target, mode: state.mode, proof: '' };
+    const proposal = { ...(place && { place: true as const }), name: state.name, target: state.target, mode: state.mode, proof: '' };
     if (state.view === 'matches') {
         const line = results.createDiv({ cls: 'ert-cast-proposal' });
         if (state.target) {
             line.createEl('code', { text: linkFor(proposal) });
-            line.createSpan({ text: words(state.mode === 'merge' ? 'canonical' : 'display') });
-        } else line.createSpan({ text: words('needTarget') });
+            line.createSpan({ text: copy(state.mode === 'merge' ? 'canonical' : 'display') });
+        } else line.createSpan({ text: copy('needTarget') });
     }
     const chooseRow = (scene: CastScene, edits: CastEdit[]) => {
         const scroll = panel.scrollTop;
@@ -207,28 +225,35 @@ export function renderCast(panel: HTMLElement, options: Options): void {
         const evidence = state.view === 'selected' ? edits.map(e => e.name) : [state.name];
         for (const name of evidence) {
             const quote = excerpt(scene.body, name);
-            card.createEl('blockquote', { text: quote ?? words('propertyOnly') });
+            card.createEl('blockquote', { text: quote ?? copy('propertyOnly') });
         }
-        if (field) card.createDiv({ cls: 'ert-one-drop__muted', text: field.key + ' · ' + (field.entries.join(', ') || words('empty')) });
-        if (stale) card.createDiv({ cls: 'ert-onb-warn', text: words('locked') });
+        if (field) card.createDiv({ cls: 'ert-one-drop__muted', text: field.key + ' · ' + (field.entries.join(', ') || copy('empty')) });
+        const explain = (entries: string[]) => {
+            const impact = options.impact?.(scene, entries);
+            if (impact) card.createDiv({ cls: impact.warning ? 'ert-onb-warn' : 'ert-cast-proposal', text: impact.text });
+        };
+        if (current && edits.length) explain(current);
+        if (stale) card.createDiv({ cls: 'ert-onb-warn', text: copy('locked') });
         for (const edit of edits) {
             const accepted = card.createDiv({ cls: 'ert-review-time__tools' });
             accepted.createEl('code', { text: linkFor(edit) });
             if (!stale || edits.length === 1) {
-                timeButton(accepted, words('remove'), () => chooseRow(scene, edits.filter(e => e !== edit)));
+                timeButton(accepted, copy('remove'), () => chooseRow(scene, edits.filter(e => e !== edit)));
             }
         }
-        if (stale && edits.length > 1) timeButton(card, words('removeAll'), () => chooseRow(scene, []));
+        if (stale && edits.length > 1) timeButton(card, copy('removeAll'), () => chooseRow(scene, []));
         if (state.view !== 'matches' || stale || pending || !field || !state.target) continue;
         const proof = index.proof(state.name, state.target, field, scene.path);
         const edit = { ...proposal, proof: proof ?? '' };
-        if (!proof || !revise(field.entries, [...edits, edit])) {
-            card.createDiv({ cls: 'ert-onb-warn', text: current.includes(linkFor(edit)) ? words('already') : words('conflict') });
+        const next = revise(field.entries, [...edits, edit]);
+        if (!proof || !next) {
+            card.createDiv({ cls: 'ert-onb-warn', text: current.includes(linkFor(edit)) ? copy('already') : copy('conflict') });
             continue;
         }
-        if (!field.entries.length && !edits.length) card.createDiv({ cls: 'ert-one-drop__muted', text: words('first') });
+        explain(next);
+        if (!place && !field.entries.length && !edits.length) card.createDiv({ cls: 'ert-one-drop__muted', text: copy('first') });
         const actions = card.createDiv({ cls: 'ert-review-time__tools' });
-        timeButton(actions, words(draft ? 'include' : 'select'), () => chooseRow(scene, [...edits, edit])).addClass('ert-saved-review__select');
-        actions.createSpan({ cls: 'ert-one-drop__muted', text: words('unchanged') });
+        timeButton(actions, copy(draft ? 'include' : 'select'), () => chooseRow(scene, [...edits, edit])).addClass('ert-saved-review__select');
+        actions.createSpan({ cls: 'ert-one-drop__muted', text: copy('unchanged') });
     }
 }

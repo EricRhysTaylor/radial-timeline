@@ -4,7 +4,7 @@ import { canonicalizeFrontmatterKey, authorKeyFromMappings, normalizeFrontmatter
 import { readFrontmatterText, frontmatterValues, applyFrontmatterEdits, type FrontmatterText } from '../utils/frontmatterText';
 import { getBaseKeys } from '../utils/yamlTemplateNormalize';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
-import { parseDuration } from '../utils/date';
+import { parseDuration, parseWhenClock } from '../utils/date';
 import { readSceneId } from '../utils/sceneIds';
 import { sha256Hex } from '../utils/sha256';
 
@@ -16,18 +16,18 @@ export function validSpan(value: string): boolean {
 }
 
 /** Only unambiguous, top-level scalar fields can be edited. Preserve source spelling. */
-export function durationKey(text: FrontmatterText, mapping: Mapping): string | null {
+export function durationKey(text: FrontmatterText, mapping: Mapping, kind: 'Duration' | 'When' = 'Duration'): string | null {
     const matches = (name: string) => text.fields.filter(field => canonicalizeFrontmatterKey(field.key, mapping) === name);
-    const fields = matches('Duration');
+    const fields = matches(kind);
     const field = fields[0];
-    const key = field?.key ?? authorKeyFromMappings('Duration', mapping);
+    const key = field?.key ?? authorKeyFromMappings(kind, mapping);
     if (fields.length > 1 || matches('When').length > 1 || matches('Class').length !== 1 ||
         text.fields.filter(f => /^(?:id|scene[ _-]?id)$/i.test(f.key) || canonicalizeFrontmatterKey(f.key, mapping) === 'ID').length > 1 ||
-        Object.values(mapping ?? {}).filter(name => name === 'Duration').length > 1 ||
-        canonicalizeFrontmatterKey(key, mapping) !== 'Duration' || /[\r\n]/.test(key)) return null;
+        Object.values(mapping ?? {}).filter(name => name === kind).length > 1 ||
+        canonicalizeFrontmatterKey(key, mapping) !== kind || /[\r\n]/.test(key)) return null;
     // A remapped key cannot take over an existing When, ID or another canonical field.
     const canonical = canonicalizeFrontmatterKey(key);
-    if (canonical !== 'Duration' && (canonical !== key || getBaseKeys('Scene', DEFAULT_SETTINGS).includes(key))) return null;
+    if (canonical !== kind && (canonical !== key || getBaseKeys('Scene', DEFAULT_SETTINGS).includes(key))) return null;
     if (field) {
         const raw = text.raw.slice(field.colonEnd, field.valueEnd);
         if (field.anchored || /[\r\n]|^\s*[!&*|>]/.test(raw) ||
@@ -44,6 +44,9 @@ export interface Selection {
     context: string;
     value: string;
     cast?: CastEdit[];
+    when?: true;
+    /** Timing evidence reviewed before a change to Place or When. */
+    impact?: string;
 }
 
 /** A reversible edit. No scene body or copy of the note is persisted. */
@@ -54,6 +57,7 @@ export interface Change extends Selection {
     replacement: string;
     after: string;
     absent: boolean;
+    afterContext?: string;
 }
 
 export function planProperty(content: string, choice: Selection, mapping: Mapping): Change | null {
@@ -62,11 +66,15 @@ export function planProperty(content: string, choice: Selection, mapping: Mappin
     catch { return null; } // SAFE: unsupported YAML must never produce an edit
 }
 
+export function validDate(value: string): boolean {
+    return /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?$/.test(value) && !!parseWhenClock(value, true);
+}
+
 export function planDuration(content: string, choice: Selection, mapping: Mapping): Change | null {
-    if (!validSpan(choice.value) || sha256Hex(content) !== choice.before) return null;
+    if (!(choice.when ? validDate(choice.value) : validSpan(choice.value)) || sha256Hex(content) !== choice.before) return null;
     const text = readFrontmatterText(content);
     if (!text) return null;
-    const key = durationKey(text, mapping);
+    const key = durationKey(text, mapping, choice.when ? 'When' : 'Duration');
     if (!key) return null;
     const fm = normalizeFrontmatterKeys(frontmatterValues(text), mapping);
     if ((readSceneId(fm) ?? null) !== choice.id || String(fm.Class).toLowerCase() !== 'scene') return null;
@@ -74,12 +82,12 @@ export function planDuration(content: string, choice: Selection, mapping: Mappin
     let start = text.raw.length;
     let end = start;
     const name = /^[\p{L}][\p{L}\d _-]*$/u.test(key) ? key : JSON.stringify(key);
-    let replacement = name + ': ' + choice.value + text.newline;
+    let replacement = name + ': ' + (choice.when ? JSON.stringify(choice.value) : choice.value) + text.newline;
     if (field) {
         start = field.valueStart;
         end = field.valueEnd;
         const previous = text.raw.slice(start, end);
-        const quote = /^["']/.test(previous) ? previous[0] : '';
+        const quote = /^["']/.test(previous) ? previous[0] : choice.when ? '"' : '';
         if (start === end) start = end = field.colonEnd;
         replacement = (start === field.colonEnd ? ' ' : '') + quote + choice.value + quote;
     }

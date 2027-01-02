@@ -5,7 +5,9 @@ import { DEFAULT_SETTINGS } from '../settings/defaults';
 import { sha256Hex } from '../utils/sha256';
 import type { Mapping } from './duration';
 
+export type LinkKind = 'Character' | 'Place';
 export interface CastEdit {
+    place?: true;
     name: string;
     target: string;
     mode: 'alias' | 'merge';
@@ -22,7 +24,7 @@ export function validName(s: string): boolean {
 }
 export function validCast(edit: CastEdit): boolean {
     return !!edit && validName(edit.name) && typeof edit.target === 'string' && edit.target.split('/').every(validName) &&
-        (edit.mode === 'alias' || edit.mode === 'merge') && typeof edit.proof === 'string';
+        (edit.mode === 'alias' || edit.mode === 'merge') && typeof edit.proof === 'string' && (edit.place === undefined || edit.place === true);
 }
 
 export function parts(entry: string) {
@@ -36,19 +38,19 @@ export function linkFor(edit: CastEdit): string {
     return '[[' + edit.target + (display === edit.target ? '' : '|' + display) + ']]';
 }
 
-export function castField(fields: Record<string, unknown>, mapping: Mapping, draft = false): CastField | null {
-    const mapped = authorKeyFromMappings('Character', mapping);
-    let keys = Object.keys(fields).filter(k => canonicalizeFrontmatterKey(k, mapping) === 'Character');
+export function castField(fields: Record<string, unknown>, mapping: Mapping, draft = false, kind: LinkKind = 'Character'): CastField | null {
+    const mapped = authorKeyFromMappings(kind, mapping);
+    let keys = Object.keys(fields).filter(k => canonicalizeFrontmatterKey(k, mapping) === kind);
     // The structure reader supplies an empty Character list even for an export with a custom column.
-    if (draft && keys.length === 2 && keys.includes('Character') && Array.isArray(fields.Character) && !fields.Character.length) {
-        keys = keys.filter(k => k !== 'Character');
+    if (draft && keys.length === 2 && keys.includes(kind) && Array.isArray(fields[kind]) && !fields[kind].length) {
+        keys = keys.filter(k => k !== kind);
     }
     const source = keys[0] ?? mapped;
-    const key = draft && source === 'Character' ? mapped : source;
+    const key = draft && source === kind ? mapped : source;
     const canonical = canonicalizeFrontmatterKey(key);
-    if (keys.length > 1 || Object.values(mapping ?? {}).filter(t => t === 'Character').length > 1 ||
-        canonicalizeFrontmatterKey(key, mapping) !== 'Character' || /[\r\n]/.test(key) ||
-        (canonical !== 'Character' && (canonical !== key || getBaseKeys('Scene', DEFAULT_SETTINGS).includes(key)))) return null;
+    if (keys.length > 1 || Object.values(mapping ?? {}).filter(t => t === kind).length > 1 ||
+        canonicalizeFrontmatterKey(key, mapping) !== kind || /[\r\n]/.test(key) ||
+        (canonical !== kind && (canonical !== key || getBaseKeys('Scene', DEFAULT_SETTINGS).includes(key)))) return null;
     const raw = fields[source];
     const entries = Array.isArray(raw) ? raw : raw == null || raw === '' ? [] : [raw];
     if (!entries.every((v): v is string => typeof v === 'string' && !!v.trim() && !/[\r\n]/.test(v))) return null;
@@ -95,7 +97,7 @@ export function revise(entries: string[], edits: CastEdit[]): string[] | null {
 interface PersonFile { file: TFile; character: boolean; aliases: string[]; dirty: boolean }
 
 /** A bare name may stay unlinked. An existing target must be one unambiguous character note. */
-export function directory(app: App, mapping: Mapping) {
+export function directory(app: App, mapping: Mapping, type: LinkKind = 'Character') {
     const files: PersonFile[] = [];
     const byName = new Map<string, PersonFile[]>();
     const byPath = new Map<string, PersonFile[]>();
@@ -115,7 +117,7 @@ export function directory(app: App, mapping: Mapping) {
         }
         const key = Object.keys(fm ?? {}).find(k => lower(k) === 'class' || mapping?.[k] === 'Class');
         const kind: unknown = key && fm?.[key];
-        const person = { file, aliases, character: (Array.isArray(kind) ? kind : [kind]).some(c => typeof c === 'string' && lower(c) === 'character'),
+        const person = { file, aliases, character: (Array.isArray(kind) ? kind : [kind]).some(c => typeof c === 'string' && lower(c) === lower(type)),
             dirty: open.has(file.path) };
         files.push(person);
         const keyName = lower(file.basename);
@@ -142,15 +144,16 @@ export function directory(app: App, mapping: Mapping) {
         if ([alias, canonical].some(id => [...(claims.get(id) ?? [])].some(owner => owner !== person))) return null;
         if (alias !== canonical && byName.get(alias)?.some(owner => owner.character && owner !== person)) return null;
         const file = person?.file;
-        return sha256Hex(JSON.stringify([field, mapping, name, target, file?.path, file?.stat.mtime, file?.stat.size, person?.aliases]));
+        const zone: unknown = type === 'Place' && file && app.metadataCache.getFileCache(file)?.frontmatter?.['Time zone'];
+        return sha256Hex(JSON.stringify([field, mapping, name, target, file?.path, file?.stat.mtime, file?.stat.size, person?.aliases, ...(type === 'Place' ? [type, zone] : [])]));
     };
     const profiles = files.filter(p => p.character).map(({ file }) => {
         const shared = byName.get(lower(file.basename))!.length > 1;
         return { path: file.path, target: shared ? file.path.slice(0, -3) : file.basename };
     });
-    return { proof, profiles };
+    return { proof, profiles, type };
 }
 
 export function verifiedCast(index: ReturnType<typeof directory>, field: CastField, path: string, edits: CastEdit[]): boolean {
-    return edits.length > 0 && edits.every(e => validCast(e) && e.proof === index.proof(e.name, e.target, field, path));
+    return edits.length > 0 && edits.every(e => validCast(e) && !!e.place === (index.type === 'Place') && e.proof === index.proof(e.name, e.target, field, path));
 }

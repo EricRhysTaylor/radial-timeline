@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { MarkdownView } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { DEFAULT_SETTINGS } from '../settings/defaults';
-import { validSpan, checkedEdit } from './duration';
+import { clockImpact } from './clockImpact';
+import { validDate, validSpan, checkedEdit } from './duration';
 import { inspect, selection, currentBook } from './inspect';
 import { commitReview, preview, restoreTarget, ReviewStore, type Target } from './journal';
 
@@ -57,6 +58,76 @@ function fixture(notes = [makeNote('Duration:\n')]) {
 }
 
 describe('Saved manuscript review', () => {
+    it('checks a mapped date against neighbours and restores exactly with a quoted comment', async () => {
+        const original = makeNote('').replace('When:', 'Date:');
+        const f = fixture([original, makeNote('', 'second')]);
+        Object.assign(f.settings.frontmatterMappings, { Date: 'When' });
+        Object.assign(f.settings.books[0], { homeTimeZone: 'UTC' });
+        const book = await f.read();
+        const row = book.rows[0];
+        const value = '1812-03-07 12:15';
+        const impact = clockImpact(f.plugin, scope.folder, book.rows, 0, { ...row.frontmatter, When: value });
+        expect(impact.warning).toBe(true);
+        const pick = { ...selection(row, value), when: true as const, impact: impact.stamp };
+        expect(preview(row, { ...pick, impact: 'stale' }, book)).toBeNull();
+        f.store.save([pick]);
+        const target = preview(row, f.state().pending[0], book)!;
+        expect((await f.commit([target])).applied).toHaveLength(1);
+        expect(f.files[0].text).toBe(original.replace('1812-03-06', value));
+        const fresh = await f.read();
+        await f.commit([restoreTarget(fresh.rows[0], f.store.history[0], fresh)!]);
+        expect(f.files[0].text).toBe(original);
+        expect(validDate('1812-02-30')).toBe(false);
+    });
+
+    it.each([['1812-03-09', 2], ['1812-03-07', 1]] as const)('applies compatible neighbours only (%s)', async (second, count) => {
+        const f = fixture([makeNote('').replace('1812-03-06', ''), makeNote('', 'second').replace('1812-03-06', '')]);
+        Object.assign(f.settings.books[0], { homeTimeZone: 'UTC' });
+        const book = await f.read();
+        const choices = book.rows.map((row, i) => {
+            const value = i ? second : '1812-03-08';
+            return { ...selection(row, value), when: true as const, impact: clockImpact(f.plugin, scope.folder,
+                book.rows, i, { ...row.frontmatter, When: value }).stamp };
+        });
+        f.store.save(choices);
+        const result = await f.commit(choices.map((pick, i) => preview(book.rows[i], pick, book)!));
+        expect(result.applied).toHaveLength(count);
+        expect(f.store.pending).toHaveLength(2 - count);
+    });
+
+    it.each([true, false])('rechecks place clocks, preserves the written date and restores links (stale %s)', async stale => {
+        const original = makeNote('').replace('1812-03-06', '2025-03-06 13:00');
+        const f = fixture([original]);
+        Object.assign(f.settings.books[0], { homeTimeZone: 'America/New_York' });
+        const place = { name: 'Park.md', basename: 'Park', path: 'Places/Park.md', stat: { mtime: 1, size: 1 }, text: '' };
+        f.files.push(place);
+        const fm = { Class: 'Place', 'Time zone': 'Europe/London' };
+        Object.assign(f.plugin.app.metadataCache, {
+            getFileCache: (file: typeof place) => file === place ? { frontmatter: fm } : null,
+            getFirstLinkpathDest: (name: string) => name === 'Park' ? place : null
+        });
+        const book = await f.read();
+        const row = book.rows[0];
+        const field = castField(row.rawFields, book.mapping, false, 'Place')!;
+        const proof = directory(f.plugin.app, book.mapping, 'Place').proof('estate', 'Park', field, row.path)!;
+        const edit = { name: 'estate', target: 'Park', place: true as const, mode: 'alias' as const, proof };
+        const effect = clockImpact(f.plugin, scope.folder, book.rows, 0, { ...row.frontmatter, Place: [linkFor(edit)] });
+        expect(effect.text).toContain('Europe/London');
+        const choice = { ...selection(row, linkFor(edit)), cast: [edit], impact: effect.stamp };
+        f.store.save([choice]);
+        if (stale) f.hooks.beforeWrite = () => { fm['Time zone'] = 'Asia/Tokyo'; };
+        const result = await f.commit([preview(row, choice, book)!]);
+        if (stale) expect(result.skipped).toEqual([row.path]);
+        else {
+            expect(f.files[0].text).toContain('[[Park|estate]]');
+            expect(f.files[0].text).toContain('2025-03-06 13:00');
+            const fresh = await f.read();
+            const undo = restoreTarget(fresh.rows[0], f.store.history[0], fresh);
+            expect(undo).not.toBeNull();
+            await f.commit([undo!]);
+        }
+        expect(f.files[0].text).toBe(original);
+    });
     it.each([
         ['Elapsed: "1 hour" # keep\n', 'Elapsed: "2 h" # keep\n'],
         ["duration: '1 h'\n", "duration: '2 h'\n"],

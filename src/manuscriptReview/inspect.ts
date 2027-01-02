@@ -12,6 +12,7 @@ import { mapSceneDataToSharedSceneNotes, type SharedSceneNote } from '../timelin
 import type { SceneData } from '../sceneAnalysis/types';
 import { extractSceneNumberLabel } from '../sceneAnalysis/data';
 import { timeEvidence } from '../oneDrop/draftTiming';
+import { formatWhenDate } from '../utils/date';
 import { durationKey, validSpan, type Selection } from './duration';
 
 export interface Scope { id: string; folder: string }
@@ -65,7 +66,7 @@ export function contextOf(plugin: RadialTimelinePlugin, file: TFile, metadata: R
 }
 
 export function needsReview(row: Row): boolean {
-    return !!(row.duplicate || row.editing || !row.key || row.earlier || row.references.length || row.timeZoneProblem ||
+    return !!((row.clue.date && (!row.clock || (!row.clock.worldWhen && formatWhenDate(row.clock.local) !== row.clue.date))) || row.duplicate || row.editing || !row.key || row.earlier || row.references.length || row.timeZoneProblem ||
         row.whenParseIssue === 'invalid_when' || (row.span ? !validSpan(row.span) : row.clue.duration));
 }
 
@@ -74,9 +75,9 @@ export function selection(row: Row, value: string): Selection {
         before: sha256Hex(row.content), value };
 }
 
-export function matches(row: Row | undefined, choice: Selection, undo = false, cast = false): row is Row {
-    return !!row && !row.editing && !row.duplicate && (cast ? row.castSafe : !!row.key) && row.identity === choice.id && row.path === choice.path &&
-        row.context === choice.context && (undo || (choice.before === sha256Hex(row.content) && choice.revision === row.revision));
+export function matches(row: Row | undefined, choice: Selection & { afterContext?: string }, undo = false, cast = false): row is Row {
+    return !!row && !row.editing && !row.duplicate && ((cast || choice.when) ? row.castSafe : !!row.key) && row.identity === choice.id && row.path === choice.path &&
+        row.context === (undo ? choice.afterContext ?? choice.context : choice.context) && (undo || (choice.before === sha256Hex(row.content) && choice.revision === row.revision));
 }
 
 export function scopedFiles(plugin: RadialTimelinePlugin, scope: Scope): TFile[] {
@@ -131,7 +132,7 @@ export async function inspect(plugin: RadialTimelinePlugin, scope: Scope) {
             context: contextOf(plugin, note.file, note.frontmatter), editing: editing(plugin, note.file, field.content),
             clue: timeEvidence(note.body) };
     });
-    return { rows, failures, versions, mapping };
+    return { rows, failures, versions, mapping, plugin, scope };
 }
 
 export type Inspection = Awaited<ReturnType<typeof inspect>>;

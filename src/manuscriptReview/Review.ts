@@ -13,10 +13,13 @@ import { frontmatterValueToText } from '../utils/frontmatter';
 import { whenTextHasClock } from '../utils/whenFormat';
 import { mapSharedSceneNoteToTimelineItem } from '../timeline/sharedSceneNotes';
 import { getSubplotNamesFromFM } from '../sceneAnalysis/data';
-import { validSpan, type Selection } from './duration';
-import { currentBook, inspect, matches, needsReview, sameBook, selection, type Inspection, type Row, type Scope } from './inspect';
-import { castField, linkFor } from './cast';
-import { CastState, inventory, renderCast, sectionPicker, words, type CastScene } from './castPanel';
+import { clockImpact, reviewText } from './clockImpact';
+import { renderTools } from './reviewTools';
+import { readFrontmatterText } from '../utils/frontmatterText';
+import { durationKey, validDate, validSpan, type Selection } from './duration';
+import { contextOf, editing, currentBook, inspect, matches, needsReview, sameBook, selection, type Inspection, type Row, type Scope } from './inspect';
+import { castField, linkFor, revise } from './cast';
+import { Sections, inventory, renderCast, sectionPicker, words, type CastScene } from './castPanel';
 import { commitReview, preview, restoreTarget, ReviewStore, type Outcome, type Target } from './journal';
 
 const label = (key: string, vars?: Record<string, string | number>) => t('ui.savedReview.' + key, vars);
@@ -48,7 +51,7 @@ class Review extends Component {
     private busy = false;
     private closed = false;
     private resume = false;
-    private cast = new CastState();
+    private cast = new Sections();
     private mode: 'read' | 'preview' | 'undo' = 'read';
     private filter: 'need' | 'all' | 'selected' = 'need';
     private opened?: string;
@@ -217,8 +220,9 @@ class Review extends Component {
                 .onClick(() => {
                     this.resume = false;
                     this.filter = 'selected';
-                    this.cast.active = !!this.store?.pending.some(p => p.cast);
-                    if (this.cast.active) this.cast.view = 'selected';
+                    const first = this.store?.pending[0];
+                    this.cast.tab = first?.cast ? first.cast[0].place ? 'places' : 'cast' : 'time';
+                    if (this.cast.tab !== 'time') this.cast[this.cast.tab].view = 'selected';
                     this.render();
                 });
             timeButton(line, label('discard'), () => {
@@ -230,24 +234,51 @@ class Review extends Component {
         this.status(head);
         const pending = this.store?.pending ?? [];
         const count = pending.length;
-        const castScenes: CastScene[] = rows.map(row => {
+        const book = this.book;
+        const scenes = (place: boolean): CastScene[] => rows.map(row => {
             const pick = pending.find(p => p.path === row.path);
             return { id: row.path, path: row.path, title: row.title, body: row.body,
-                field: castField(row.rawFields, this.book?.mapping), edits: pick?.cast ?? [],
+                field: castField(row.rawFields, book.mapping, false, place ? 'Place' : 'Character'),
+                edits: !!pick?.cast?.[0].place === place ? pick?.cast ?? [] : [],
                 locked: !this.store || !!failures.length || row.editing || row.duplicate || !row.castSafe ||
-                    (!!pick && (!pick.cast || !matches(row, pick, false, true))) };
+                    (!!pick && (!pick.cast || !!pick.cast[0].place !== place || !matches(row, pick, false, true))) };
         });
-        sectionPicker(head, this.cast, inventory(castScenes, this.plugin.app).length, () => this.render());
-        if (this.cast.active) {
-            const book = this.book;
-            renderCast(this.panel, { state: this.cast, app: this.plugin.app, scope: this.events, scenes: castScenes,
+        const castScenes = scenes(false);
+        const places = scenes(true);
+        sectionPicker(head, this.cast, inventory(castScenes, this.plugin.app).length, inventory(places, this.plugin.app).length,
+            () => { this.scroll = 0; this.render(); });
+        if (this.cast.tab === 'details' || this.cast.tab === 'ai') {
+            renderTools(this.panel, this.plugin, this.events, this.cast, rows.map(r => ({ ...r, id: r.path, flagged: needsReview(r) })),
+                id => (id !== undefined || (!this.dirty && !failures.length)) && this.matchesBook() &&
+                    rows.every(r => (id !== undefined && r.path !== id) || (!r.editing &&
+                        this.plugin.app.vault.getFileByPath(r.path) === r.file && r.file.stat.mtime === r.revision &&
+                        !editing(this.plugin, r.file, r.content) && contextOf(this.plugin, r.file, r.frontmatter) === r.context)),
+                (id, edit) => {
+                    if (edit) { void this.plugin.app.workspace.openLinkText(id, '', 'tab'); return; }
+                    this.cast.tab = 'time';
+                    this.filter = 'all';
+                    this.opened = id;
+                    this.render();
+                    this.panel.querySelector<HTMLElement>('.is-open')?.scrollIntoView({ block: 'nearest' });
+                });
+        } else if (this.cast.tab !== 'time') {
+            const place = this.cast.tab === 'places';
+            const impact = (scene: CastScene, entries: string[]) => {
+                const index = places.indexOf(scene);
+                return clockImpact(this.plugin, this.scope.folder, rows, index, { ...rows[index].frontmatter, Place: entries });
+            };
+            renderCast(this.panel, { state: this.cast[this.cast.tab], app: this.plugin.app, scope: this.events,
+                scenes: place ? places : castScenes, impact: place ? impact : undefined,
                 draft: false, settings: this.plugin.settings, mapping: book.mapping, redraw: () => this.render(),
                 show: path => { this.opened = path; this.render(); },
                 choose: (path, edits) => {
                     if (!edits.length) { this.choose(path); return; }
                     const row = rows.find(r => r.path === path);
                     if (!row) return;
-                    const pick = { ...selection(row, linkFor(edits[edits.length - 1])), cast: edits };
+                    const scene = places[rows.indexOf(row)];
+                    const entries = place && scene.field && revise(scene.field.entries, edits);
+                    const pick = { ...selection(row, linkFor(edits[edits.length - 1])), cast: edits,
+                        impact: entries ? impact(scene, entries).stamp : undefined };
                     if (!preview(row, pick, book)) { new Notice(words('readOnly')); return; }
                     this.opened = path;
                     this.choose(path, pick);
@@ -361,7 +392,13 @@ class Review extends Component {
         if (quote) detail.createEl('blockquote', { text: quote });
         if (!row.identity) detail.createDiv({ cls: 'ert-one-drop__muted', text: label('noId') });
         if (stale) detail.createDiv({ cls: 'ert-onb-warn', text: pending?.cast ? words('stale') : label('stale') });
-        if (!pending?.cast && row.key && !row.duplicate && !row.editing && this.store) {
+        if (pending) detail.createDiv({ cls: 'ert-one-drop__muted', text: reviewText('one') });
+        if ((!pending || pending.when) && !row.readsOn?.world && !row.timeZoneProblem && row.castSafe && !row.duplicate && !row.editing && this.store && this.book) {
+            const text = readFrontmatterText(row.content);
+            const key = text && durationKey(text, this.book.mapping, 'When');
+            if (key) this.dateEditor(detail, row, key, this.book, pending);
+        }
+        if (!pending?.when && !pending?.cast && row.key && !row.duplicate && !row.editing && this.store) {
             const key = row.key;
             detail.createEl('strong', { text: key });
             const line = detail.createDiv({ cls: 'ert-review-time__tools ert-review-time__field' });
@@ -394,6 +431,39 @@ class Review extends Component {
         timeButton(actions, label('open'), () => { void this.plugin.app.workspace.openLinkText(row.path, '', 'tab'); });
         if (pending) timeButton(actions, pending.cast ? words('removeAll') : label('remove'), () => this.choose(row.path));
         actions.createSpan({ cls: 'ert-one-drop__muted', text: label('dateHelp') });
+    }
+
+    private dateEditor(detail: HTMLElement, row: Row, key: string, book: Inspection, pending?: Selection): void {
+        detail.createEl('strong', { text: key });
+        if (row.clue.passage && row.clue.clue) detail.createEl('blockquote', { text: row.clue.passage });
+        const line = detail.createDiv({ cls: 'ert-review-time__tools ert-review-time__field' });
+        const input = line.createEl('input', { type: 'text', placeholder: 'YYYY-MM-DD' });
+        setAccessibleLabel(input, key);
+        input.value = pending?.value ?? (row.rawWhen || row.clue.date || '');
+        const help = detail.createDiv();
+        let choice: Selection | undefined;
+        const select = timeButton(line, pending ? label('replace') : reviewText('date'), () => {
+            if (choice && !select.disabled) this.choose(row.path, choice);
+        });
+        select.addClass('ert-saved-review__select');
+        const validate = () => {
+            const value = input.value.trim();
+            const effect = validDate(value) && clockImpact(this.plugin, this.scope.folder, book.rows, book.rows.indexOf(row),
+                { ...row.frontmatter, When: value });
+            choice = effect ? { ...selection(row, value), when: true, impact: effect.stamp } : undefined;
+            select.disabled = !choice || value === row.rawWhen || (value === pending?.value && pending.impact === choice.impact)
+                || !preview(row, choice, book);
+            help.toggleClass('ert-onb-warn', !!effect && effect.warning);
+            help.setText(effect ? effect.text : reviewText('dateHelp'));
+        };
+        if (row.clue.date && row.clue.date !== row.rawWhen) {
+            timeButton(line, t('ui.dropTime.suggestion', { value: row.clue.date }), () => {
+                input.value = row.clue.date ?? '';
+                validate();
+            });
+        }
+        validate();
+        this.events.registerDomEvent(input, 'input', validate);
     }
 
     private previewChanges(head: HTMLElement, foot: HTMLElement, book: Inspection): void {
@@ -436,8 +506,12 @@ class Review extends Component {
             values.createEl('code', { text: undo ? next : old });
             setIcon(values.createSpan(), 'arrow-right');
             values.createEl('code', { text: undo ? old : next });
-            if (c.cast && !undo && !castField(rows.get(path)?.rawFields ?? {}, book.mapping)?.entries.length) {
+            if (c.cast && !c.cast[0].place && !undo && !castField(rows.get(path)?.rawFields ?? {}, book.mapping)?.entries.length) {
                 card.createDiv({ cls: 'ert-one-drop__muted', text: words('first') });
+            }
+            if (target.impact) {
+                card.createDiv({ cls: target.impact.warning ? 'ert-onb-warn' : 'ert-one-drop__muted', text: target.impact.text });
+                return;
             }
             const date = rows.get(path)?.rawWhen;
             card.createDiv({ cls: 'ert-one-drop__muted', text: c.cast ? words('dependency') : label('dependency', { date: date || label('noDate') }) });
@@ -474,7 +548,7 @@ class Review extends Component {
                 this.results.pending = this.store.pending.map(p => p.path).filter(path => !acted.has(path));
             }
             this.restored = undo;
-            if (this.cast.active && !this.store.pending.length) this.cast.view = 'list';
+            if (!this.store.pending.length) this.cast.cast.view = this.cast.places.view = 'list';
             this.filter = this.store.pending.length ? 'selected' : 'all';
             this.scroll = 0;
             this.plugin.refreshTimelineIfNeeded(null);

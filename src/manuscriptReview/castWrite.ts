@@ -14,7 +14,9 @@ export function planCast(content: string, choice: Selection, mapping: Mapping): 
     const fields = frontmatterValues(text);
     const fm = normalizeFrontmatterKeys(fields, mapping);
     if ((readSceneId(fm) ?? null) !== choice.id || String(fm.Class).toLowerCase() !== 'scene') return null;
-    const cast = castField(fields, mapping);
+    const place = choice.cast[0].place;
+    if (choice.cast.some(e => e.place !== place)) return null;
+    const cast = castField(fields, mapping, false, place ? 'Place' : 'Character');
     if (!cast) return null;
     const { key, entries } = cast;
     const next = revise(entries, choice.cast);

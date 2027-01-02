@@ -63,6 +63,8 @@ class Review extends Component {
     private dirty = false;
     private lastFocus?: HTMLElement;
     private scroll = 0;
+    /** Notes the author unchecked in the open preview. A redraw keeps them. */
+    private readonly unchecked = new Set<string>();
 
     constructor(private plugin: RadialTimelinePlugin, readonly view: RadialTimelineView, private scope: Scope) { super(); }
     matchesBook(): boolean { return !this.closed && sameBook(this.plugin, this.scope); }
@@ -335,9 +337,9 @@ class Review extends Component {
             }
         }
         if (count) this.panel.createDiv({ cls: 'ert-one-drop__muted', text: label('selectedHint') });
-        if (this.store?.history.length) timeButton(foot, label('previewUndo'), () => { this.mode = 'undo'; this.render(); });
+        if (this.store?.history.length) timeButton(foot, label('previewUndo'), () => this.openPreview('undo'));
         new ButtonComponent(foot).setButtonText(label('preview')).setCta().setDisabled(!count)
-            .onClick(() => { this.mode = 'preview'; this.render(); });
+            .onClick(() => this.openPreview('preview'));
         this.panel.scrollTop = this.scroll;
         this.events.registerDomEvent(this.panel, 'scroll', () => { this.scroll = this.panel.scrollTop; });
     }
@@ -490,6 +492,12 @@ class Review extends Component {
         this.events.registerDomEvent(input, 'input', validate);
     }
 
+    private openPreview(mode: 'preview' | 'undo'): void {
+        this.unchecked.clear();
+        this.mode = mode;
+        this.render();
+    }
+
     private previewChanges(head: HTMLElement, foot: HTMLElement, book: Inspection): void {
         const store = this.store;
         const undo = this.mode === 'undo';
@@ -514,11 +522,11 @@ class Review extends Component {
                 return;
             }
             targets.push(target);
-            box.checked = true;
-            selected.add(target);
+            box.checked = !this.unchecked.has(path);
+            if (box.checked) selected.add(target);
             this.events.registerDomEvent(box, 'change', () => {
-                if (box.checked) selected.add(target);
-                else selected.delete(target);
+                if (box.checked) { selected.add(target); this.unchecked.delete(path); }
+                else { selected.delete(target); this.unchecked.add(path); }
                 update();
             });
             const c = target.change;

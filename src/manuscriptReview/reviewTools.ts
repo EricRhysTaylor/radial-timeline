@@ -10,7 +10,7 @@ import { timeButton } from '../oneDrop/timeReview';
 import type { Sections } from './castPanel';
 import { reviewText as copy } from './clockImpact';
 import { sha256Hex } from '../utils/sha256';
-import { checkPassages, remember, retainResults, passages, price, type Passage, type ScopeChoice } from './assistance';
+import { checkPassages, chosen, remember, retainResults, passages, price, type Passage } from './assistance';
 
 type Scene = Passage & { context?: string; frontmatter: Record<string, unknown> };
 
@@ -26,10 +26,8 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
     const content = host.createDiv({ cls: 'ert-cast-results' });
     const results = host.createDiv({ cls: 'ert-cast-results' });
     let generation = 0;
-    let choice: ScopeChoice = 'single';
-    let summary = false;
-    let portion = '';
-    const excluded = new Set<string>();
+    const { choices } = state;
+    const { excluded } = choices;
     const settings = () => JSON.stringify([plugin.settings.aiSettings, plugin.settings.activeBookId, plugin.settings.planetaryProfiles,
         plugin.settings.enableAiSceneAnalysis, plugin.getActiveBook()?.homeTimeZone]);
     const initial = settings();
@@ -81,7 +79,7 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
         invalidate = undefined;
         content.empty();
         const row = rows.find(r => r.id === picker.value) ?? rows[0];
-        picker.toggleClass('ert-review-time--hidden', ai && choice !== 'single');
+        picker.toggleClass('ert-review-time--hidden', ai && choices.scope !== 'single');
         if (!ai) {
             const fields = new Map<string, string>([[copy('title'), row.title]]);
             const raw = row.frontmatter.Character;
@@ -106,25 +104,25 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
         content.createDiv({ cls: 'ert-one-drop__muted', text: copy('guideAI') });
         const modes = content.createDiv({ cls: 'ert-review-time__tools' });
         for (const mode of [false, true]) timeButton(modes, copy(mode ? 'summary' : 'check'), () => {
-            summary = mode;
+            choices.summary = mode;
             draw();
-        }, mode === summary);
+        }, mode === choices.summary);
         content.createEl('strong', { text: copy('scope') });
         const scopes = content.createDiv({ cls: 'ert-review-time__tools' });
         for (const key of ['single', 'flagged', 'whole'] as const) {
             timeButton(scopes, copy(key, { count: key === 'flagged' ? rows.filter(r => r.flagged).length : rows.length }), () => {
-                choice = key;
-                portion = '';
-                excluded.clear();
+                choices.scope = key;
+                choices.reset();
                 draw();
-            }, choice === key);
+            }, choices.scope === key);
         }
+        const { scope: choice, summary } = choices;
+        const portion = choice === 'single' ? choices.portion?.text : undefined;
         const eligible = passages(rows, choice, row.id, new Set());
         const inScope = choice === 'single' ? 1 : choice === 'whole' ? rows.length : rows.filter(r => r.flagged).length;
         if (eligible.length < inScope) content.createDiv({ cls: 'ert-one-drop__muted',
             text: copy('noText', { count: inScope - eligible.length }) });
-        const selected = eligible.filter(s => !excluded.has(s.id)).map(s => ({ ...s }));
-        if (portion && choice === 'single' && selected.length) selected[0].text = portion;
+        const selected = chosen(rows, choices, row.id);
         const plan = available() && selected.length ? price(plugin, selected, summary) : null;
         const preview = content.createDiv({ cls: 'ert-cast-proposal' });
         if (plan) {
@@ -157,7 +155,8 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
                 timeButton(list, copy(portion ? 'allText' : 'portion'), () => {
                     const marked = area.value.slice(area.selectionStart, area.selectionEnd).trim();
                     if (!portion && !marked) return;
-                    portion = portion ? '' : marked;
+                    choices.portion = portion ? undefined : { id: input.id, text: marked };
+                    state.focus = input.id;
                     draw();
                 });
             } else {
@@ -231,8 +230,7 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
     };
     scope.registerDomEvent(picker, 'change', () => {
         state.focus = picker.value;
-        portion = '';
-        excluded.clear();
+        choices.reset();
         draw();
     });
     if (ai) {

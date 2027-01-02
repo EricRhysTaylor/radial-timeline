@@ -26,7 +26,8 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
     const content = host.createDiv({ cls: 'ert-cast-results' });
     const results = host.createDiv({ cls: 'ert-cast-results' });
     let generation = 0;
-    let choice: ScopeChoice = 'single';
+    // Nothing is chosen until the author chooses, so a redraw can't offer a scene they left out.
+    let choice: ScopeChoice | undefined = state.portion && 'single';
     let summary = false;
     const excluded = new Set<string>();
     const settings = () => JSON.stringify([plugin.settings.aiSettings, plugin.settings.activeBookId, plugin.settings.planetaryProfiles,
@@ -118,6 +119,7 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
                 draw();
             }, choice === key);
         }
+        if (!choice) return;
         const portion = state.portion?.text;
         const eligible = passages(rows, choice, row.id, new Set());
         const inScope = choice === 'single' ? 1 : choice === 'whole' ? rows.length : rows.filter(r => r.flagged).length;

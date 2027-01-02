@@ -25,7 +25,7 @@ import { setTooltip, setAccessibleLabel, withAccessibleLabel } from '../utils/do
 import { frontmatterValueToText } from '../utils/frontmatter';
 import { countWords } from '../utils/text';
 import { openSettingsTab } from '../utils/obsidianInternals';
-import { App, ButtonComponent, DropdownComponent, Notice, setIcon } from 'obsidian';
+import { App, ButtonComponent, Component, DropdownComponent, Notice, setIcon } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import {
   OnboardingService,
@@ -303,11 +303,20 @@ export class FolderReview {
   private abortController: AbortController | null = null;
 
   private readonly contentEl: HTMLElement;
+  private events = new Component();
+
+  private clearStep(): void {
+    this.events.unload();
+    this.events = new Component();
+    if (!this.closed) this.events.load();
+    this.contentEl.empty();
+  }
 
   constructor(private readonly app: App, plugin: RadialTimelinePlugin, private readonly options: FolderHost) {
     this.plugin = plugin;
     this.service = new OnboardingService(plugin);
     this.contentEl = options.contentEl;
+    this.events.load();
   }
 
   private close(): void {
@@ -422,6 +431,7 @@ export class FolderReview {
 
   onClose(): void {
     this.closed = true;
+    this.events.unload();
     this.abortController?.abort();
     this.contentEl.empty();
   }
@@ -470,7 +480,7 @@ export class FolderReview {
    */
   private showExistingBook(folder: string, registered: BookProfile | null, sceneCount: number, inside: BookProfile | null): void {
     const { contentEl } = this;
-    contentEl.empty();
+    this.clearStep();
     const header = createModalBar(contentEl, 'ert-modal-header');
     header.createSpan({ cls: 'ert-modal-badge', text: t('ui.onboardingModal.importBadge') });
     header.createDiv({ cls: 'ert-modal-title', text: basename(folder) });
@@ -688,7 +698,7 @@ export class FolderReview {
     this.service.setEngine(this.engine);
 
     const { contentEl } = this;
-    contentEl.empty();
+    this.clearStep();
     this.renderStageHeader(1, t('ui.onboardingModal.prepareTitle'), t('ui.onboardingModal.prepareSubtitle', { folder: book.sourceFolder }));
 
     const status = contentEl.createDiv({ cls: 'ert-panel ert-stack' });
@@ -865,7 +875,7 @@ export class FolderReview {
   private showSplitCheckpoint(): void {
     if (!this.model) return;
     const { contentEl } = this;
-    contentEl.empty();
+    this.clearStep();
     this.extractModel = null;
     // One split plan per source file (built once; edits persist across re-render).
     for (const scene of flattenScenes(this.fileText?.model ?? this.model)) {
@@ -1003,7 +1013,7 @@ export class FolderReview {
     const row = parent.createEl('label', { cls: 'ert-onb-check' });
     const input = row.createEl('input', { attr: { type: 'checkbox' } });
     input.checked = checked;
-    input.addEventListener('change', () => onChange(input.checked));
+    this.events.registerDomEvent(input, 'change', () => onChange(input.checked));
     row.createSpan({ text: label });
     return input;
   }
@@ -1075,7 +1085,7 @@ export class FolderReview {
         onTotalChange();
       });
     };
-    head.addEventListener('click', () => {
+    this.events.registerDomEvent(head, 'click', () => {
       if (card.hasClass('is-open')) {
         card.removeClass('is-open');
       } else {
@@ -1102,11 +1112,11 @@ export class FolderReview {
       });
     }
     const editor = body.createDiv({ cls: 'ert-onb-para-list' });
-    this.renderParagraphs(editor, plan, onChange);
+    this.renderParagraphs(editor, plan, onChange, this.events.addChild(new Component()));
   }
 
   /** Render paragraphs with break dividers; re-renders in place on toggle. */
-  private renderParagraphs(editor: HTMLElement, plan: ScenePlan, onChange: () => void): void {
+  private renderParagraphs(editor: HTMLElement, plan: ScenePlan, onChange: () => void, listeners: Component): void {
     editor.empty();
     plan.paragraphs.forEach((paragraph, i) => {
       if (i > 0) {
@@ -1115,9 +1125,10 @@ export class FolderReview {
         divider.toggleClass('is-break', isBreak);
         const btn = divider.createEl('button', { cls: 'ert-onb-break__btn', attr: { type: 'button' } });
         btn.setText(isBreak ? t('ui.onboardingModal.removeBreak') : t('ui.onboardingModal.addBreak'));
-        btn.addEventListener('click', () => {
+        listeners.registerDomEvent(btn, 'click', () => {
           plan.breaks = toggleBreak(plan, i);
-          this.renderParagraphs(editor, plan, onChange);
+          this.events.removeChild(listeners);
+          this.renderParagraphs(editor, plan, onChange, this.events.addChild(new Component()));
           onChange();
         });
       }
@@ -1146,13 +1157,14 @@ export class FolderReview {
       features: ['Onboarding'],
       stop: () => controller?.abort(),
     });
-    controller?.signal.addEventListener('abort', () => job.markStopping());
+    if (controller) controller.signal.onabort = () => job.markStopping();
     let failed = true;
     try {
       const result = await work(job);
       failed = false;
       return result;
     } finally {
+      if (controller) controller.signal.onabort = null;
       const stop = stoppedItself?.() ?? null;
       if (stop) job.end('stoppedItself', stop.message, stop.reason);
       else job.end(controller?.signal.aborted ? 'stopped' : failed ? 'failed' : 'finished');
@@ -1165,7 +1177,7 @@ export class FolderReview {
     const plans = this.plansInBook();
     this.abortController = new AbortController();
     const { contentEl } = this;
-    contentEl.empty();
+    this.clearStep();
     this.renderStageHeader(2, t('ui.onboardingModal.autoSplittingTitle'), t('ui.onboardingModal.autoSplittingSubtitle'));
 
     const progressWrap = contentEl.createDiv({ cls: 'ert-panel ert-stack' });
@@ -1219,7 +1231,7 @@ export class FolderReview {
 
     this.abortController = new AbortController();
     const { contentEl } = this;
-    contentEl.empty();
+    this.clearStep();
     this.renderStageHeader(2, t('ui.onboardingModal.readingScenesTitle'), t('ui.onboardingModal.readingScenesSubtitle'));
 
     const progressWrap = contentEl.createDiv({ cls: 'ert-panel ert-stack' });
@@ -1326,7 +1338,7 @@ export class FolderReview {
   /** Checkpoint 2 — review each scene's RT-template mapping before writing. */
   private showReviewCheckpoint(): void {
     const { contentEl } = this;
-    contentEl.empty();
+    this.clearStep();
 
     const ok = this.proposals.filter((p) => p.frontmatter);
     const failed = this.proposals.filter((p) => !p.frontmatter);
@@ -1486,7 +1498,7 @@ export class FolderReview {
       built = true;
       this.buildSceneBody(body, proposal);
     };
-    head.addEventListener('click', () => {
+    this.events.registerDomEvent(head, 'click', () => {
       if (scene.hasClass('is-open')) {
         scene.removeClass('is-open');
       } else {
@@ -1579,7 +1591,7 @@ export class FolderReview {
       // to the Review checkpoint (nothing has been written yet).
       this.abortController = new AbortController();
       const { contentEl } = this;
-      contentEl.empty();
+      this.clearStep();
       this.renderStageHeader(3, t('ui.onboardingModal.creatingProfilesTitle'), t('ui.onboardingModal.creatingProfilesSubtitle'));
       const progressWrap = contentEl.createDiv({ cls: 'ert-panel ert-stack' });
       const statusEl = progressWrap.createDiv({ cls: 'ert-section-desc', text: t('ui.onboardingModal.gatheringEntities') });
@@ -1631,7 +1643,7 @@ export class FolderReview {
   private showReport(report: MaterializeReport): void {
     activeSession = null; // the run is written — nothing left to resume
     const { contentEl } = this;
-    contentEl.empty();
+    this.clearStep();
     this.renderStageHeader(4, t('ui.onboardingModal.completeTitle'), report.bookFolder);
 
     const panel = contentEl.createDiv({ cls: 'ert-panel ert-stack' });
@@ -1947,7 +1959,7 @@ export class FolderReview {
 
   private renderMessage(title: string, body: string, showClose: boolean): void {
     const { contentEl } = this;
-    contentEl.empty();
+    this.clearStep();
     this.renderHeader(title);
     contentEl.createDiv({ cls: 'ert-section-desc', text: body });
     if (showClose) {

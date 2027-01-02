@@ -11,7 +11,7 @@ vi.mock('../../tests/mocks/obsidian', async original => ({
 }));
 
 class HeaderElement extends FakeElement {
-    innerHTML = '';
+    get innerHTML(): string { return this.text; }
 
     appendChild(child: FakeElement): FakeElement {
         if (child.parent) {
@@ -44,7 +44,6 @@ function makeHeading(desc = ''): { setting: Setting; settingEl: HeaderElement; i
 
     const descEl = new HeaderElement('div');
     descEl.addClass('setting-item-description');
-    descEl.innerHTML = desc;
     descEl.text = desc;
     descEl.parent = infoEl;
     infoEl.children.push(descEl);

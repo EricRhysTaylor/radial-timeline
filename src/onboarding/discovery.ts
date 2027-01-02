@@ -84,7 +84,10 @@ export async function discoverOnboardingCandidates(app: App, registeredFolders: 
     if (excluded(file.path) || file.extension.toLowerCase() !== 'csv') continue;
     const outline = parseOutlineSidecar(await app.vault.read(file));
     if (!outline || !hasTitleColumn(outline)) continue;
-    if (!outline.fields.some(field => /^(synopsis|word count|label|status|section type)$/i.test(field))) continue;
+    const standard = outline.fields.some(field => /^(synopsis|word count|label|status|section type)$/i.test(field));
+    // Custom outlines can omit Synopsis. Require a story column and matching files
+    // before nominating one, so unrelated tables with a Title stay out of the picker.
+    if (!standard && !outline.fields.some(field => /^(act|subplot|character|characters|place|story date|when|duration)$/i.test(field))) continue;
     const parent = parentOf(file.path);
     const atVaultRoot = !file.path.includes('/');
     const roots = atVaultRoot ? [...new Set(files.filter(f => f.path.includes('/')).map(f => f.path.split('/')[0]))] : [parent];
@@ -94,7 +97,7 @@ export async function discoverOnboardingCandidates(app: App, registeredFolders: 
       // An outline at the vault root sits beside every top-level folder; only a
       // folder whose every document it lists is that export — the same rule
       // the import uses to find an export's outline.
-      if (atVaultRoot && !outlineListsAll(outline, scenes.map(f => f.name))) continue;
+      if ((atVaultRoot || !standard) && !outlineListsAll(outline, scenes.map(f => f.name))) continue;
       candidates.set(folder, { kind: 'scrivener', folder, sceneCount: scenes.length, outline: file.name });
     }
   }

@@ -3,9 +3,9 @@ import { getLocalLlmSettings } from '../ai/localLlm/settings';
 import { validateAiSettings } from '../ai/settings/validateAiSettings';
 import { setTooltip, setAccessibleLabel, withAccessibleLabel } from '../utils/domTooltip';
 /*
- * OnboardingModal — imports an existing manuscript into a new book.
+ * FolderReview — optional vault-folder tools inside One Drop.
  *
- * Every import starts at Choose (detected exports, or any folder). Then:
+ * The shared picker has already resolved the folder.
  *
  *   Radial Timeline book (a folder of scene notes) → Add book, as it is; there
  *                      is nothing to import, and importing would only copy it
@@ -25,7 +25,7 @@ import { setTooltip, setAccessibleLabel, withAccessibleLabel } from '../utils/do
 import { frontmatterValueToText } from '../utils/frontmatter';
 import { countWords } from '../utils/text';
 import { openSettingsTab } from '../utils/obsidianInternals';
-import { App, ButtonComponent, DropdownComponent, Modal, Notice, TFolder, normalizePath, setIcon } from 'obsidian';
+import { App, ButtonComponent, DropdownComponent, Notice, setIcon } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import {
   OnboardingService,
@@ -49,8 +49,8 @@ import type { ImportFlow } from '../onboarding/importFlow';
 import { proposeScrivenerAutomap, type ScrivenerFieldTarget } from '../onboarding/adapters/scrivenerAdapter';
 import { createBookId, getOverlappingBook, normalizeBookProfile } from '../utils/books';
 import { isPathInFolderScope } from '../utils/pathScope';
-import { countSceneNotes, discoverOnboardingCandidates, type OnboardingCandidate } from '../onboarding/discovery';
-import { missingOutlineText, renderScrivenerExportHelp, renderScrivenerProblems, renderScrivenerReview, renderSourceParts, type ScrivenerReviewState } from './OnboardingScrivenerReview';
+import { countSceneNotes, type OnboardingCandidate } from '../onboarding/discovery';
+import { missingOutlineText, renderScrivenerProblems, renderScrivenerReview, renderSourceParts, type ScrivenerReviewState } from '../modals/OnboardingScrivenerReview';
 import { STAGE_ORDER, type Stage } from '../utils/constants';
 import type { AIProviderId } from '../ai/types';
 import type { AiJobHandle } from '../ai/activity/aiActivity';
@@ -75,8 +75,8 @@ import { captureSpendFields, applySpendFields } from '../onboarding/sessionSpend
 import type { EntityKind } from '../utils/entityNotes';
 import type { BookProfile } from '../types/settings';
 import { ImportCast, possibleMatches } from '../cast/castReview';
-import { renderCastReview } from './CastAuditModal';
-import { renderCheckText } from './checkText';
+import { renderCastReview } from '../modals/CastAuditModal';
+import { renderCheckText } from '../modals/checkText';
 import { t, tCount } from '../i18n';
 import { createModalBar } from '../ui/modalBar';
 
@@ -154,9 +154,7 @@ function truncateText(text: string, max: number): string {
 }
 
 /**
- * In-flight onboarding state that survives the modal being dismissed (a stray
- * click outside an Obsidian modal closes it). Module-scoped: reopening the
- * command on the same book folder resumes — including partially extracted
+ * Review state survives closing the tab. Resuming the same folder restores the work — including partially extracted
  * scenes, which are reused instead of re-run. Cleared on Apply, on an explicit
  * Cancel, or when a different book folder is onboarded. In-memory only: an
  * app relaunch starts fresh.
@@ -165,6 +163,7 @@ interface OnboardingSession {
   folder: string;
   sourceBook: BookProfile | null;
   stage: 'confirm' | 'review' | 'scrivener';
+  incompleteRead: boolean;
   aiAvailable: boolean;
   useAi: boolean;
   engine: 'local' | 'cloud';
@@ -210,6 +209,10 @@ let activeSession: OnboardingSession | null = null;
 /** How many windows have opened. One closed before the latest may still be stopping its AI work. */
 let windowsOpened = 0;
 
+// A vault write can outlive the tab. Do not start another import until it settles.
+export let pendingFolderWrite: Promise<void> | undefined;
+
+
 /** All the text of one big file, and the places of the pieces the author left out of the book. */
 interface FileText extends OneFileReading {
   leftOut: Set<number>;
@@ -217,7 +220,19 @@ interface FileText extends OneFileReading {
 
 const isTextOut = (fileText: FileText, doubt: DoubtfulText): boolean => doubt.scenes.every((place) => fileText.leftOut.has(place));
 
-export class OnboardingModal extends Modal {
+export function pausedFolder(): string | undefined {
+  return activeSession?.model ? activeSession.folder : undefined;
+}
+
+interface FolderHost {
+  contentEl: HTMLElement;
+  folder?: string;
+  existing?: boolean;
+  back: () => void;
+  onBookShown: () => void;
+}
+
+export class FolderReview {
   private readonly plugin: RadialTimelinePlugin;
   private readonly service: OnboardingService;
   private book: BookProfile | null = null;
@@ -253,6 +268,7 @@ export class OnboardingModal extends Modal {
    * Structure-only imports skip every AI stage and hide its controls.
    */
   private aiAvailable = false;
+  private incompleteRead = false;
   /** AI assistance is an explicit per-run opt-in. */
   private useAi = false;
   /** Which AI drives the run: local model (default) or the configured cloud provider. */
@@ -286,16 +302,34 @@ export class OnboardingModal extends Modal {
   private extractModel: ManuscriptModel | null = null;
   private abortController: AbortController | null = null;
 
-  /**
-   * `folder` opens straight on a source the opener already found; `onClosed`
-   * lets the opener refresh after an import (Book Manager redraws its list).
-   */
-  constructor(app: App, plugin: RadialTimelinePlugin, private readonly options: { folder?: string; onBookShown?: () => void } = {}) {
-    super(app);
+  private readonly contentEl: HTMLElement;
+
+  constructor(private readonly app: App, plugin: RadialTimelinePlugin, private readonly options: FolderHost) {
     this.plugin = plugin;
     this.service = new OnboardingService(plugin);
+    this.contentEl = options.contentEl;
   }
 
+  private close(): void {
+    if (!this.closed) this.options.back();
+  }
+
+  private writeOnce(write: () => Promise<void>): void {
+    if (pendingFolderWrite || this.closed) return;
+    pendingFolderWrite = write().catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      if (this.closed) new Notice(message);
+      else this.renderMessage(t('ui.onboardingModal.importFailed'), message, true);
+    }).finally(() => { pendingFolderWrite = undefined; });
+  }
+
+  private changeSource(): void {
+    if (this.closed) return;
+    activeSession = null;
+    this.close();
+  }
+
+  private closed = false;
   private windowNumber = 0;
 
   /** Snapshot the run into the module-scoped session so dismissal loses nothing. */
@@ -303,12 +337,12 @@ export class OnboardingModal extends Modal {
     // A window closed earlier can still be stopping. Its save must not undo a
     // later choice: text switched on or off, or the same file imported afresh.
     // The scenes AI read for it are in scenesRead either way.
-    if (this.windowNumber < windowsOpened && activeSession && activeSession.folder === this.book?.sourceFolder
-      && (activeSession.scenesRead !== this.scenesRead || activeSession.fileText !== this.fileText)) return;
+    if (this.windowNumber < windowsOpened) return;
     activeSession = {
       sourceBook: this.book,
       folder: this.book?.sourceFolder ?? '', // SAFE: no book selected yet; the empty path is the "nothing chosen" state the form renders
       stage,
+      incompleteRead: this.incompleteRead,
       aiAvailable: this.aiAvailable,
       useAi: this.useAi,
       engine: this.engine,
@@ -338,6 +372,7 @@ export class OnboardingModal extends Modal {
 
   private restoreSession(session: OnboardingSession): void {
     this.book = session.sourceBook;
+    this.incompleteRead = session.incompleteRead;
     this.aiAvailable = session.aiAvailable;
     this.useAi = session.useAi;
     this.engine = session.engine;
@@ -365,15 +400,9 @@ export class OnboardingModal extends Modal {
 
   onOpen(): void {
     this.windowNumber = ++windowsOpened;
-    const { modalEl, contentEl } = this;
-    // Sizing and top-edge placement live on .ert-modal--onboarding (onboarding.css).
-    modalEl.classList.add('ert-ui', 'ert-scope--modal', 'ert-modal-shell', 'ert-modal--onboarding');
-    contentEl.addClass('ert-modal-container', 'ert-stack');
-
-    // Resume: a dismissed modal (stray outside click, Escape) loses nothing —
-    // reopening picks up exactly where it left off.
+    this.contentEl.addClass('ert-modal-container', 'ert-stack');
     const folder = this.options.folder;
-    if (activeSession?.model && (!folder || activeSession.folder === folder)) {
+    if (!this.options.existing && activeSession?.model && (!folder || activeSession.folder === folder)) {
       this.restoreSession(activeSession);
       if (activeSession.stage === 'scrivener') {
         void this.showScrivenerReview();
@@ -388,66 +417,16 @@ export class OnboardingModal extends Modal {
       void this.selectSourceFolder(folder);
       return;
     }
-    void this.showSourceSelection();
+    this.close();
   }
 
   onClose(): void {
+    this.closed = true;
     this.abortController?.abort();
     this.contentEl.empty();
   }
 
   // ---- Views -------------------------------------------------------------
-
-  private async showSourceSelection(): Promise<void> {
-    const { contentEl } = this;
-    contentEl.empty();
-    const header = createModalBar(contentEl, 'ert-modal-header');
-    header.createSpan({ cls: 'ert-modal-badge', text: t('ui.onboardingModal.importBadge') });
-    header.createDiv({ cls: 'ert-modal-title', text: t('commands.manuscriptImport') });
-    contentEl.createDiv({ cls: 'ert-modal-subtitle', text: t('ui.onboardingModal.importSubtitle') });
-
-    const panel = contentEl.createDiv({ cls: 'ert-panel ert-stack' });
-    panel.createDiv({ cls: 'ert-section-desc', text: t('ui.onboardingModal.sceneNoteHelp') });
-    const found = panel.createDiv({ cls: 'ert-stack' });
-    found.createDiv({ cls: 'ert-section-desc', text: t('ui.onboardingModal.lookingForExports') });
-
-    const other = panel.createDiv({ cls: 'ert-onb-bookrow' });
-    const input = withAccessibleLabel(other.createEl('input', { type: 'text', cls: 'ert-input', attr: { placeholder: t('ui.onboardingModal.folderInputPlaceholder') } }), t('ui.onboardingModal.folderInputAria'));
-    const error = panel.createDiv({ cls: 'ert-section-desc ert-section-desc--alert' });
-    const selectFolder = async (path: string) => {
-      const folder = normalizePath(path.trim());
-      if (!folder || folder === '/' || !(this.app.vault.getAbstractFileByPath(folder) instanceof TFolder)) {
-        error.setText(t('ui.onboardingModal.chooseFolderInVault'));
-        return;
-      }
-      await this.selectSourceFolder(folder);
-    };
-    new ButtonComponent(other).setButtonText(t('ui.onboardingModal.openFolder')).onClick(() => void selectFolder(input.value));
-    const { ModalFolderSuggest } = await import('../settings/FolderSuggest');
-    new ModalFolderSuggest(this.app, input, () => error.setText(''));
-    renderScrivenerExportHelp(panel);
-
-    const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
-    new ButtonComponent(actions).setButtonText(t('common.cancel')).onClick(() => this.close());
-
-    try {
-      const candidates = await discoverOnboardingCandidates(this.app, (this.plugin.settings.books ?? []).map(book => book.sourceFolder)); // SAFE: new vaults have no registered books
-      if (!found.isConnected) return;
-      found.empty();
-      if (candidates.length === 0) {
-        found.createDiv({ cls: 'ert-section-desc', text: t('ui.onboardingModal.noExportsFound') });
-      }
-      for (const candidate of candidates) {
-        const row = found.createEl('button', { cls: 'ert-modal-choice', attr: { type: 'button' } });
-        const name = row.createDiv({ cls: 'ert-onb-source__name', text: basename(candidate.folder) });
-        if (candidate.folder !== basename(candidate.folder)) name.createSpan({ cls: 'ert-section-desc', text: `  ${candidate.folder}` });
-        renderSourceParts(row, candidateParts(candidate));
-        row.addEventListener('click', () => void selectFolder(candidate.folder));
-      }
-    } catch (failure) {
-      if (found.isConnected) found.setText(t('ui.onboardingModal.cannotScanVault', { message: failure instanceof Error ? failure.message : String(failure) }));
-    }
-  }
 
   /**
    * Keep the chosen source local until the author approves materialization.
@@ -507,7 +486,7 @@ export class OnboardingModal extends Modal {
       panel.createDiv({ cls: 'ert-section-desc', text: t('ui.onboardingModal.existingBookNothingToImport') });
     }
     const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
-    const another = new ButtonComponent(actions).setButtonText(t('ui.onboardingModal.chooseAnotherManuscript')).onClick(() => void this.showSourceSelection());
+    const another = new ButtonComponent(actions).setButtonText(t('ui.onboardingModal.chooseAnotherManuscript')).onClick(() => this.close());
     if (inside) {
       another.setCta();
       return;
@@ -515,17 +494,20 @@ export class OnboardingModal extends Modal {
     new ButtonComponent(actions)
       .setButtonText(registered ? t('ui.onboardingModal.showOnTimeline') : t('ui.generalSection.addBook'))
       .setCta()
-      .onClick(() => void (async () => {
+      .onClick(() => this.writeOnce(async () => {
         if (registered) {
           await this.plugin.setActiveBookId(registered.id);
+          if (this.plugin.settings.activeBookId !== registered.id) {
+            this.close();
+            return;
+          }
         } else {
           const added = await this.service.addBook({ title: basename(folder), sourceFolder: folder });
           new Notice(t('ui.onboardingModal.bookAddedNotice', { title: added.title }));
         }
-        this.close();
-        this.options.onBookShown?.();
+        this.options.onBookShown();
         await this.plugin.getTimelineService().activateView();
-      })());
+      }));
   }
 
   /**
@@ -543,7 +525,7 @@ export class OnboardingModal extends Modal {
         this.importAnyway = false;
         void this.showScrivenerReview();
       };
-      const changeSource = (): void => void this.showSourceSelection();
+      const changeSource = (): void => this.changeSource();
       if (result.kind === 'empty') {
         renderScrivenerProblems(this.contentEl, book.sourceFolder, [{ problem: result.reason, ifImported: '' }], { onRecheck: recheck, onChangeSource: changeSource });
       } else {
@@ -586,12 +568,12 @@ export class OnboardingModal extends Modal {
       destinationFor: (target) => this.service.destinationFor(target),
       destinationExists: (target) => this.service.destinationExists(target),
       onEdit: remember,
-      onChangeSource: () => void this.showSourceSelection(),
+      onChangeSource: () => this.changeSource(),
       onCancel: () => {
         activeSession = null; // explicit cancel discards the run
         this.close();
       },
-      onImport: (reviewed) => void this.importScrivener(reviewed.proposals),
+      onImport: (reviewed) => this.writeOnce(() => this.importScrivener(reviewed.proposals)),
     });
   }
 
@@ -606,6 +588,7 @@ export class OnboardingModal extends Modal {
       if (this.createCharacters) kinds.push('character');
       if (this.createPlaces) kinds.push('place');
       const entities = await this.service.enrichEntities(proposals, { kinds, generateSummaries: false });
+      if (this.closed) return;
       report = await this.service.materialize(book, proposals, entities);
     } catch (error) {
       this.renderMessage(t('ui.onboardingModal.importFailed'), error instanceof Error ? error.message : String(error), true);
@@ -616,8 +599,7 @@ export class OnboardingModal extends Modal {
       return;
     }
     activeSession = null;
-    this.close();
-    this.options.onBookShown?.();
+    this.options.onBookShown();
     new Notice(t('ui.onboardingModal.importedNotice', { count: report.notesCreated, folder: report.bookFolder }));
     await this.plugin.getTimelineService().activateView();
   }
@@ -627,7 +609,7 @@ export class OnboardingModal extends Modal {
 
     const book = this.book;
     if (!book) {
-      await this.showSourceSelection();
+      this.close();
       return;
     }
 
@@ -635,6 +617,7 @@ export class OnboardingModal extends Modal {
     // outline: it goes straight to the one-screen review, never through the
     // split editor or AI.
     const detection = await this.service.detectImportFlow(book.sourceFolder);
+    if (this.closed) return;
     const activeFlow: ImportFlow | null = this.flowOverride ?? detection?.flow ?? null;
     if (activeFlow === 'scrivener') {
       await this.showScrivenerReview();
@@ -812,7 +795,7 @@ export class OnboardingModal extends Modal {
     const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
     const chooseAnotherBtn = new ButtonComponent(actions)
       .setButtonText(t('ui.onboardingModal.chooseAnotherManuscript'))
-      .onClick(() => void this.showSourceSelection());
+      .onClick(() => this.close());
     chooseAnotherBtn.buttonEl?.addClass?.('ert-modal-settings-btn');
     new ButtonComponent(actions).setButtonText(t('ui.onboardingModal.checkAgain')).onClick(() => void this.showPreflight());
     // Show AI setup only when the author requested AI assistance.
@@ -994,6 +977,10 @@ export class OnboardingModal extends Modal {
       this.close();
     });
     const doneCount = this.proposalsReadFor(applySplitsToModel(this.model, this.splitPlans)).size;
+    if (this.aiAvailable && this.incompleteRead) {
+      actions.createDiv({ cls: 'ert-onb-warn', text: t('ui.oneDrop.incompleteRead') });
+      new ButtonComponent(actions).setButtonText(t('ui.oneDrop.keepSource')).onClick(() => this.keepSource());
+    }
     new ButtonComponent(actions)
       .setCta()
       .setButtonText(doneCount > 0
@@ -1273,7 +1260,7 @@ export class OnboardingModal extends Modal {
     }, () => batchStop.stopped);
 
     if (this.abortController.signal.aborted) {
-      // Keep the partial work — reopening the command resumes from here.
+      this.incompleteRead = true;
       this.persistSession('confirm');
       this.renderMessage(
         t('ui.onboardingModal.extractionPausedTitle'),
@@ -1284,6 +1271,7 @@ export class OnboardingModal extends Modal {
     }
 
     if (batchStop.stopped) {
+      this.incompleteRead = true;
       // The run stopped itself. Like Stop, the scenes already read are kept
       // and the command resumes from them; Review would only offer importing
       // part of the book or throwing the paid work away.
@@ -1296,6 +1284,36 @@ export class OnboardingModal extends Modal {
       return;
     }
 
+    // A rejected or missing row must never quietly shorten the imported book.
+    // Show the existing estimate and let the writer decide whether to retry.
+    const scenes = flattenScenes(model);
+    if (this.proposals.length !== scenes.length || scenes.some((scene, i) => {
+      const row = this.proposals[i];
+      return !row?.frontmatter || row.sourceRef !== scene.sourceRef || row.body !== scene.rawText;
+    })) {
+      this.incompleteRead = true;
+      this.showSplitCheckpoint();
+      return;
+    }
+
+    this.reviewProposals();
+  }
+
+  private keepSource(): void {
+    if (!this.model || this.closed) return;
+    const model = applySplitsToModel(this.model, this.splitPlans);
+    const completed = this.proposalsReadFor(model);
+    this.extractModel = model;
+    this.proposals = this.service.buildStructureOnlyProposals(model, { publishStage: this.publishStage }).proposals
+      .map(row => completed.get(row.sourceRef) ?? row);
+    this.aiAvailable = false;
+    this.useAi = false;
+    this.generateSummaries = false;
+    this.reviewProposals();
+  }
+
+  private reviewProposals(): void {
+    this.incompleteRead = false;
     // Character/Place profiles are decided at the Review checkpoint and built
     // at apply time — this stage stays about the narrative only.
     this.entityProposals = [];
@@ -1433,7 +1451,7 @@ export class OnboardingModal extends Modal {
       .setButtonText(t('ui.onboardingModal.applyWriteScenes', { count: okCount }))
       .setCta()
       .setDisabled(okCount === 0)
-      .onClick(() => void this.applyProposals());
+      .onClick(() => this.writeOnce(() => this.applyProposals()));
   }
 
   /** One accordion row: headline metadata always visible, detail lazily built on open. */
@@ -1546,6 +1564,7 @@ export class OnboardingModal extends Modal {
   }
 
   private async applyProposals(): Promise<void> {
+    if (this.closed || this.proposals.some(p => !p.frontmatter)) return;
     const proposals = this.proposals.map(scene => this.cast.resolve(scene));
     // Profiles were chosen at Review; build them now, just before writing.
     const kinds: EntityKind[] = [];
@@ -1594,7 +1613,7 @@ export class OnboardingModal extends Modal {
       });
     }
 
-    if (!this.book) return;
+    if (!this.book || this.closed) return;
     for (const entity of this.entityProposals) {
       if (entity.kind === 'character') entity.aliases = this.cast.aliasesFor(entity.name);
     }
@@ -1659,9 +1678,8 @@ export class OnboardingModal extends Modal {
     new Notice(t('ui.onboardingModal.onboardedNotice', { count: report.notesCreated, folder: report.bookFolder }));
     const actions = contentEl.createDiv({ cls: 'ert-modal-actions' });
     new ButtonComponent(actions).setButtonText(t('ui.onboardingModal.done')).setCta().onClick(() => {
-      this.close();
-      if (report.notesCreated === 0) return;
-      this.options.onBookShown?.();
+      if (report.notesCreated === 0) { this.close(); return; }
+      this.options.onBookShown();
       void this.plugin.getTimelineService().activateView();
     });
   }

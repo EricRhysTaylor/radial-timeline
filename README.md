@@ -54,6 +54,9 @@ New here? Open the three dots in the timeline pane and choose **Quick Tour** to 
 
 Already have a draft? Choose **Import a manuscript** and drop in a Word file, a folder of scenes or a Scrivener export. You see the whole book on the timeline first, set its acts and subplots, then import. Each book keeps its own acts and ring colors, and a **Theme** menu changes all the colors at once.
 
+[Import a manuscript, resume a folder review or register existing scene notes](docs/import-a-manuscript.md)
+
+
 When you import a manuscript with AI, **Review cast** lets you decide which names belong together, such as Darcy and Mr. Darcy.
 
 The mode buttons run in this order: Progress, Narrative, Chronologue, and Gossamer. Narrative and Chronologue keep subplot colors front-and-center so you can compare structure without workflow noise. When you need to see Todo/Working/Overdue status or progress stage colors, switch to Progress Mode, where the combined outer ring is replaced by a single-subplot view and scenes inherit the author-status and progress-stage palette.

@@ -118,7 +118,7 @@ describe('Onboarding AI stages and Stop', () => {
     });
 
     it('after it stops itself, the window keeps the session to resume instead of opening Review', () => {
-        const source = readFileSync(resolve(process.cwd(), 'src/modals/OnboardingModal.ts'), 'utf8');
+        const source = readFileSync(resolve(process.cwd(), 'src/oneDrop/FolderReview.ts'), 'utf8');
         // The branch that handles a stop, named by its own comment so no other check of the stop matches.
         const start = source.indexOf('// The run stopped itself. Like Stop, the scenes already read are kept');
         expect(start).toBeGreaterThan(0);

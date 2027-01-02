@@ -1,5 +1,5 @@
 /*
- * Manuscript import, the older window, on one file that holds a whole book:
+ * One Drop's advanced folder review, on one file that holds a whole book:
  * every chapter comes in, and the author decides about the rest before any of
  * it can go to AI. The window and the reader are the real ones.
  */
@@ -36,8 +36,8 @@ vi.mock('../../tests/mocks/obsidian', async original => {
 });
 vi.mock('../utils/domTooltip', () => ({ setAccessibleLabel: (el: unknown) => el, withAccessibleLabel: (el: unknown) => el, setTooltip: vi.fn() }));
 vi.mock('../settings/FolderSuggest', () => ({ ModalFolderSuggest: class {} }));
-vi.mock('./BookDesignerModal', () => ({ BookDesignerModal: class {} }));
-import { OnboardingModal } from './OnboardingModal';
+vi.mock('../modals/BookDesignerModal', () => ({ BookDesignerModal: class {} }));
+import { FolderReview } from './FolderReview';
 
 // SAFE: the window's private steps, called in the order its buttons call them.
 interface Window {
@@ -59,6 +59,7 @@ interface Window {
     showPreflight(): Promise<void>;
     showSplitCheckpoint(): void;
     runExtraction(): Promise<void>;
+    keepSource(): void;
     runSplitProposal(): Promise<void>;
     showReviewCheckpoint(): void;
     model: ManuscriptModel;
@@ -83,8 +84,8 @@ async function confirmScenes(name: string, content: string | Uint8Array<ArrayBuf
         },
         metadataCache: { getFileCache: () => null },
     } as unknown as App; // SAFE: reading one file uses only these vault methods
-    const modal = new OnboardingModal(app, { app, settings: {} } as RadialTimelinePlugin, { folder: 'another book' }) as unknown as Window; // SAFE: as above
-    Object.assign(modal, { contentEl: new FakeElement(), modalEl: new FakeElement(), selectSourceFolder: vi.fn() });
+    const modal = new FolderReview(app, { app, settings: {} } as RadialTimelinePlugin, { folder: 'another book', contentEl: new FakeElement() as unknown as HTMLElement, back: vi.fn(), onBookShown: vi.fn() }) as unknown as Window; // SAFE: as above
+    Object.assign(modal, { contentEl: new FakeElement(), selectSourceFolder: vi.fn() });
     modal.onOpen();
     Object.assign(modal, {
         book: { title: 'Draft', sourceFolder: 'Draft' },
@@ -114,8 +115,8 @@ function ai(modal: Window): void {
 /** The command again, after the window was closed. */
 function reopen(closed: Window): Window {
     switches.length = 0;
-    const modal = new OnboardingModal(closed.app, closed.plugin as unknown as RadialTimelinePlugin) as unknown as Window; // SAFE: as in confirmScenes
-    Object.assign(modal, { contentEl: new FakeElement(), modalEl: new FakeElement(), renderStageHeader: vi.fn(), refreshSpendLabel: vi.fn(), showReviewCheckpoint: vi.fn(), engineStillCurrent: () => true });
+    const modal = new FolderReview(closed.app, closed.plugin as unknown as RadialTimelinePlugin, { contentEl: new FakeElement() as unknown as HTMLElement, back: vi.fn(), onBookShown: vi.fn() }) as unknown as Window; // SAFE: as in confirmScenes
+    Object.assign(modal, { contentEl: new FakeElement(), renderStageHeader: vi.fn(), refreshSpendLabel: vi.fn(), showReviewCheckpoint: vi.fn(), engineStillCurrent: () => true });
     modal.onOpen();
     return modal;
 }
@@ -249,6 +250,48 @@ describe('one big file in Manuscript import', () => {
         expect(modal.survey).toBeNull();
         await modal.runExtraction();
         expect(surveyed).toEqual([['It was dark.', 'Ann slept.', 'Second Jo.']]);
+    });
+
+    it('resumes a partial read and keeps missing scenes without sending another request', async () => {
+        const review = await confirmScenes('Book.txt', 'Chapter One\n\nFirst.\n\nChapter Two\n\nSecond.');
+        ai(review);
+        review.survey = { subplots: [] };
+        const read = vi.fn(async (model: ManuscriptModel) => flattenScenes(model).map((scene, i) => ({
+            sourceRef: scene.sourceRef, title: 'Read scene', frontmatter: i ? null : { Synopsis: 'A beginning.' },
+            body: scene.rawText, flags: [], characters: [], places: [],
+        })));
+        review.service.extractScenes = read;
+        await review.runExtraction();
+        expect(review.showReviewCheckpoint).not.toHaveBeenCalled();
+        review.onClose();
+        const resumed = reopen(review);
+        expect(resumed.contentEl.content).toContain('Continue without more AI');
+        resumed.keepSource();
+        expect(resumed.proposals.map(row => row.body)).toEqual(['First.', 'Second.']);
+        expect(resumed.proposals[0].frontmatter?.Synopsis).toBe('A beginning.');
+        expect(resumed.proposals[1].frontmatter?.Class).toBe('Scene');
+        expect(resumed.aiAvailable).toBe(false);
+        expect(read).toHaveBeenCalledOnce();
+    });
+
+    it('retries a failed scene with the completed one available for reuse', async () => {
+        const review = await confirmScenes('Book.txt', 'Chapter One\n\nFirst.\n\nChapter Two\n\nSecond.');
+        ai(review);
+        review.survey = { subplots: [] };
+        const requests: string[] = [];
+        review.service.extractScenes = async (model, _survey, { reuse }) => flattenScenes(model).map(scene => {
+            const prior = reuse.get(scene.sourceRef);
+            if (prior) return prior;
+            requests.push(scene.rawText);
+            return { sourceRef: scene.sourceRef, title: 'Checked', frontmatter: requests.length === 2 ? null : { Class: 'Scene' },
+                body: scene.rawText, flags: [], characters: [], places: [] };
+        });
+        await review.runExtraction();
+        expect(review.showReviewCheckpoint).not.toHaveBeenCalled();
+        await review.runExtraction();
+        expect(requests).toEqual(['First.', 'Second.', 'Second.']);
+        expect(review.showReviewCheckpoint).toHaveBeenCalledOnce();
+        expect(review.proposals.every(p => p.frontmatter)).toBe(true);
     });
 
     it('reads a scene again when its break has moved, and keeps the ones that are the same', async () => {

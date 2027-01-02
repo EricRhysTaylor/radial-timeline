@@ -37,8 +37,8 @@ vi.mock('../../tests/mocks/obsidian', async (importOriginal) => {
   return { ...original, DropdownComponent: Control, ButtonComponent: Button };
 });
 vi.mock('../settings/FolderSuggest', () => ({ ModalFolderSuggest: class {} }));
-vi.mock('./BookDesignerModal', () => ({ BookDesignerModal: class {} }));
-import { OnboardingModal } from './OnboardingModal';
+vi.mock('../modals/BookDesignerModal', () => ({ BookDesignerModal: class {} }));
+import { FolderReview } from './FolderReview';
 import { AiActivity, type AiJobHandle } from '../ai/activity/aiActivity';
 import type { BatchStop } from '../ai/runtime/batchGuard';
 
@@ -75,7 +75,7 @@ function modal(app: App = vault(), settings: object = {}): PrepareHarness {
   // SAFE: Prepare uses only the stubbed book/service and these settings; no live vault is accessed.
   const plugin = { settings } as RadialTimelinePlugin;
   // SAFE: the Obsidian Modal mock does not use App beyond the vault stub; all rendering is replaced below.
-  const harness = new OnboardingModal(app, plugin) as unknown as PrepareHarness;
+  const harness = new FolderReview(app, plugin, { contentEl: new FakeElement() as unknown as HTMLElement, back: vi.fn(), onBookShown: vi.fn() }) as unknown as PrepareHarness;
   harness.book = { title: 'Book', sourceFolder: 'Book' };
   harness.contentEl = new FakeElement();
   harness.renderBusy = vi.fn();
@@ -296,7 +296,7 @@ describe('Manuscript import on the AI activity record', () => {
   function stage() {
     const activity = new AiActivity();
     const controller = new AbortController();
-    const harness = Object.assign(Object.create(OnboardingModal.prototype), {
+    const harness = Object.assign(Object.create(FolderReview.prototype), {
       plugin: { aiActivity: activity },
       abortController: controller,
     }) as { // SAFE: the private stage wrapper, with only the record and the abort control supplied

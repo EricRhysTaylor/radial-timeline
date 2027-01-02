@@ -200,6 +200,8 @@ body:not(.is-mobile) .workspace-leaf-content[data-type="radial-timeline-one-drop
   text-align: center;
 }
 
+.ert-one-drop-notice { margin-top: var(--ert-gap-sm); }
+
 .ert-one-drop__intro-icon { color: var(--text-muted); }
 
 .ert-one-drop__intro-icon .svg-icon {
@@ -666,7 +668,11 @@ body:not(.is-mobile) .workspace-leaf-content.ert-saved-review-open > .view-heade
 }
 .ert-saved-review__values code { white-space: pre-wrap; }
 .ert-saved-review__message { padding: var(--ert-gap-lg); }
+.ert-saved-review__counts { font-weight: var(--font-semibold); }
+.ert-saved-review__show-review { display: none; }
 @container one-drop (max-width: 820px) {
+  .ert-saved-review__hide-wheel { display: none; }
+  .ert-saved-review__show-review { display: inline; }
   .ert-saved-review--wheel:not(.ert-saved-review--preview) .ert-one-drop__panel { display: none; }
   .ert-saved-review--preview .ert-one-drop__stage { display: none; }
   .ert-saved-review--wheel .ert-one-drop__stage { height: 100%; }

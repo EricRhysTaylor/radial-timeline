@@ -32,13 +32,13 @@ export interface DropScreenHost {
     trouble: { message: string; showExportHelp: boolean } | null;
     advanced: boolean;
     showFolders: () => void;
-    reviewFolder: (path: string, existing: boolean) => void;
+    reviewFolder: (path: string, existing: boolean, advanced: boolean) => void;
 }
 
 function chooseFromVault(host: DropScreenHost, item: TFolder | TFile): void {
     if (item instanceof TFolder) {
         const existing = countSceneNotes(host.app, item.path) > 0;
-        if (existing || host.advanced) { host.reviewFolder(item.path, existing); return; }
+        if (existing || host.advanced) { host.reviewFolder(item.path, existing, host.advanced); return; }
     }
     host.choose(vaultChoice(host.app, item));
 }
@@ -126,7 +126,7 @@ export function renderDropPanel(host: DropScreenHost, panel: HTMLElement): void 
         intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.quickHint') });
         const paused = pausedFolder();
         if (paused) new ButtonComponent(intro).setButtonText(t('ui.oneDrop.resumeFolder', { folder: basename(paused) }))
-            .onClick(() => host.reviewFolder(paused, false));
+            .onClick(() => host.reviewFolder(paused, false, true));
     }
 
     const found = panel.createDiv({ cls: 'ert-one-drop__section' });

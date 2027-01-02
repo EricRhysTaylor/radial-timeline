@@ -35,6 +35,7 @@ import { getOverlappingBook } from '../utils/books';
 import { countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type Allowed, type PlannedImport } from './importBook';
 import { draftSubplotColors, drawImportWheel, importWheelSettings, type ImportWheel } from './importWheel';
 import { renderDropPanel, renderDropWheel } from './dropScreen';
+import { importNotice } from './importNotice';
 import { FolderReview, pendingFolderWrite } from './FolderReview';
 import { countSceneNotes } from '../onboarding/discovery';
 import { readManuscript, titleFromSource, vaultChoice, type ManuscriptChoice, type ManuscriptFiles, type ManuscriptReading } from './readManuscript';
@@ -93,7 +94,7 @@ function startWriting(plugin: RadialTimelinePlugin, plan: PlannedImport, write: 
             keptReview = null;
             onImported?.();
             const result = t(outcome.keptChanges ? 'ui.dropTime.changedSummary' : 'ui.dropTime.checked');
-            new Notice(t('ui.onboardingModal.importedNotice', { count: outcome.plan.notes.length, folder: outcome.plan.folder }) + '\n' + result);
+            importNotice(plugin, outcome.plan.folder, t('ui.onboardingModal.importedNotice', { count: outcome.plan.notes.length, folder: outcome.plan.folder }) + '\n' + result);
             await plugin.getTimelineService().activateView();
             if (plugin.getActiveBook()?.id === plan.bookId) {
                 const view = plugin.getTimelineViews()[0];
@@ -157,7 +158,7 @@ export class OneDropView extends ItemView {
         await this.started;
         const item = this.app.vault.getAbstractFileByPath(path);
         if (!this.isAtDrop) new Notice(t('ui.oneDrop.oneAtATime'));
-        else if (item instanceof TFolder && countSceneNotes(this.app, item.path)) this.showFolder(item.path, true, onImported);
+        else if (item instanceof TFolder && countSceneNotes(this.app, item.path)) this.showFolder(item.path, true, false, onImported);
         else if (item instanceof TFolder || item instanceof TFile) await this.read(vaultChoice(this.app, item), { onImported });
     }
 
@@ -265,7 +266,7 @@ export class OneDropView extends ItemView {
     }
 
     /** Registration and advanced extraction share the tab's lifetime. They never open a second importer. */
-    private showFolder(folder: string, existing: boolean, onImported?: () => void): void {
+    private showFolder(folder: string, existing: boolean, advanced: boolean, onImported?: () => void): void {
         const { body, wheel, panel, foot } = this.frame(t('ui.onboardingModal.importTitle'), t('ui.onboardingModal.importBadge'));
         const screen = this.screen;
         if (existing) {
@@ -279,7 +280,7 @@ export class OneDropView extends ItemView {
         const shell = (existing ? panel : body).createDiv({ cls: 'ert-ui ert-folder-review' });
         const review = new FolderReview(this.app, this.plugin, {
             folder, existing, contentEl: shell.createDiv(),
-            back: () => { if (this.screen === screen) this.showDrop(null); },
+            back: () => { if (this.screen === screen) this.showDrop(null, advanced); },
             onBookShown: () => {
                 if (this.screen === screen) this.leaf.detach();
                 onImported?.();
@@ -295,7 +296,7 @@ export class OneDropView extends ItemView {
             app: this.app, plugin: this.plugin, scope: this.screen, trouble, advanced,
             choose: (choice: ManuscriptChoice) => { void this.read(choice); },
             showFolders: () => this.showDrop(null, true),
-            reviewFolder: (path: string, existing: boolean) => this.showFolder(path, existing),
+            reviewFolder: (path: string, existing: boolean, fromAdvanced: boolean) => this.showFolder(path, existing, fromAdvanced),
         };
         renderDropWheel(host, wheel);
         renderDropPanel(host, panel);

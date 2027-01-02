@@ -65,9 +65,26 @@ export function contextOf(plugin: RadialTimelinePlugin, file: TFile, metadata: R
         settings.planetaryProfiles, places, placeZoneNotes(plugin.app, settings, file, metadata)]));
 }
 
+function timingIssue(row: Row): boolean {
+    return !!((row.clue.date && (!row.clock || (!row.clock.worldWhen && formatWhenDate(row.clock.local) !== row.clue.date))) ||
+        row.earlier || row.timeZoneProblem || row.whenParseIssue === 'invalid_when' || (row.span ? !validSpan(row.span) : row.clue.duration));
+}
+
+function noteIssue(row: Row): boolean {
+    return row.duplicate || row.editing || !row.key;
+}
+
 export function needsReview(row: Row): boolean {
-    return !!((row.clue.date && (!row.clock || (!row.clock.worldWhen && formatWhenDate(row.clock.local) !== row.clue.date))) || row.duplicate || row.editing || !row.key || row.earlier || row.references.length || row.timeZoneProblem ||
-        row.whenParseIssue === 'invalid_when' || (row.span ? !validSpan(row.span) : row.clue.duration));
+    return noteIssue(row) || row.references.length > 0 || timingIssue(row);
+}
+
+/** Count scenes, not individual links. A scene can need more than one kind of check. */
+export function reviewFindings(rows: Row[]) {
+    const flagged = rows.filter(needsReview);
+    const timing = flagged.filter(timingIssue).length;
+    const links = flagged.filter(row => row.references.length).length;
+    const notes = flagged.filter(noteIssue).length;
+    return { flagged, timing, links, notes, overlap: timing + links + notes > flagged.length };
 }
 
 export function selection(row: Row, value: string): Selection {

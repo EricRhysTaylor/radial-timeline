@@ -18,7 +18,7 @@ import { clockImpact, reviewText } from './clockImpact';
 import { renderTools } from './reviewTools';
 import { readFrontmatterText } from '../utils/frontmatterText';
 import { durationKey, validDate, validSpan, type Selection } from './duration';
-import { contextOf, editing, currentBook, inspect, matches, needsReview, sameBook, selection, type Inspection, type Row, type Scope } from './inspect';
+import { contextOf, editing, currentBook, inspect, matches, needsReview, reviewFindings, sameBook, selection, type Inspection, type Row, type Scope } from './inspect';
 import { castField, linkFor, revise } from './cast';
 import { Sections, inventory, renderCast, sectionPicker, words, type CastScene } from './castPanel';
 import { commitReview, preview, restoreTarget, ReviewStore, type Outcome, type Target } from './journal';
@@ -175,11 +175,17 @@ class Review extends Component {
                 this.root.querySelector<HTMLElement>('.ert-one-drop__bar [aria-pressed=true]')?.focus();
             }, this.clock === clock);
         }
-        if (this.mode === 'read' && !this.resume) timeButton(tools, t(this.hide ? 'ui.dropTime.show' : 'ui.dropTime.hide'), () => {
-            this.hide = !this.hide;
-            this.render();
-            this.root.querySelector<HTMLElement>('.ert-one-drop__bar button:last-child')?.focus();
-        });
+        if (this.mode === 'read' && !this.resume) {
+            const toggle = timeButton(tools, this.hide ? t('ui.dropTime.show') : '', () => {
+                this.hide = !this.hide;
+                this.render();
+                this.root.querySelector<HTMLElement>('.ert-one-drop__bar button:last-child')?.focus();
+            });
+            if (!this.hide) {
+                toggle.createSpan({ cls: 'ert-saved-review__hide-wheel', text: t('ui.dropTime.hide') });
+                toggle.createSpan({ cls: 'ert-saved-review__show-review', text: label('showReview') });
+            }
+        }
         bar.createDiv({ cls: 'ert-one-drop__spacer' });
         bar.createSpan({ cls: 'ert-one-drop__tag', text: label('saved') });
         const body = this.root.createDiv({ cls: 'ert-one-drop__body ert-review-time' });
@@ -293,8 +299,16 @@ class Review extends Component {
                     this.choose(path, pick);
                 } });
         } else {
+            const { flagged, timing, links, notes, overlap } = reviewFindings(rows);
+            if (links || notes) {
+                head.createDiv({ cls: 'ert-one-drop__muted', text: label('savedChecks') });
+                const counts = [label('timingCount', { count: timing })];
+                if (links) counts.push(label('linkCount', { count: links }));
+                if (notes) counts.push(label('noteCount', { count: notes }));
+                head.createDiv({ cls: 'ert-saved-review__counts', text: counts.join(' · ') });
+                if (overlap) head.createDiv({ cls: 'ert-one-drop__muted', text: label('overlap') });
+            }
             const controls = head.createDiv({ cls: 'ert-review-time__tools' });
-            const flagged = rows.filter(needsReview);
             if (this.filter === 'selected' && !count) this.filter = 'all';
             const sets = { need: flagged, all: rows, selected: rows.filter(r => pending.some(p => p.path === r.path)) };
             for (const filter of ['need', 'all', 'selected'] as const) {
@@ -371,7 +385,7 @@ class Review extends Component {
         const reason = row.duplicate ? 'duplicate' : row.editing ? 'editing' : !row.key ? 'ambiguous' :
             stale ? 'stalePick' : pending ? 'ready' : row.earlier ? 'earlier' : row.references.length ? 'reference' :
             row.timeZoneProblem || row.whenParseIssue === 'invalid_when' || (row.span && !validSpan(row.span)) ? 'issue' :
-            !row.span && row.clue.duration ? 'cue' : '';
+            needsReview(row) ? 'cue' : '';
         const item = this.panel.createDiv({ cls: 'ert-review-time__item' });
         item.toggleClass('is-open', open);
         const rowButton = timeButton(item, '', () => {

@@ -3,7 +3,7 @@ import { setAccessibleLabel } from '../utils/domTooltip';
 import { t } from '../i18n';
 import { parseDuration, parseWhenClock, formatWhenDate } from '../utils/date';
 import { editScene } from './importDraft';
-import { timeEvidence, type DraftTiming, type TimeField } from './draftTiming';
+import { draftMatches, timeEvidence, type DraftTiming, type TimeField } from './draftTiming';
 import type { ReviewHost } from './reviewScreen';
 
 export interface TimeReview {
@@ -17,6 +17,10 @@ export interface TimeReview {
 export function coverage(times: DraftTiming[]): string {
     return t('ui.dropTime.coverage', { count: times.length, dates: times.filter(r => r.when).length,
         durations: times.filter(r => parseDuration(r.Duration)).length });
+}
+
+export function showTimingGaps(header: HTMLElement, dates: number, durations: number): void {
+    if (dates || durations) header.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.timingGaps', { dates, durations }) });
 }
 
 export function timeButton(parent: HTMLElement, text: string, action: () => void, selected?: boolean): HTMLButtonElement {
@@ -37,6 +41,10 @@ export function renderChronology(host: ReviewHost, panel: HTMLElement, times: Dr
     const header = panel.createDiv({ cls: 'ert-review-time__head' });
     header.createDiv({ cls: 'ert-one-drop__heading', text: t('ui.dropTime.title') + ' · ' + host.edits.title });
     header.createDiv({ text: coverage(times) });
+    showTimingGaps(header, times.filter(r => !r.When).length, times.filter(r => !r.Duration).length);
+    if (draftMatches(host.reading.model, host.edits, host.book)) {
+        header.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.sourceChecked', { count: host.edits.leftOut.length }) });
+    }
     const interpreted = times.filter(r => r.when && /[a-z]/i.test(r.When) && !/^\d{4}-/.test(r.When) && !r.clock?.worldWhen);
     if (interpreted.length) header.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.dropTime.matched', { count: interpreted.length }) });
     header.createDiv({ cls: 'ert-one-drop__muted', text: t(times.some(r => r.when) ? 'ui.dropTime.guide' : 'ui.dropTime.undated') });

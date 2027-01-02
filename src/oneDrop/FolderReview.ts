@@ -165,6 +165,7 @@ interface OnboardingSession {
   sourceBook: BookProfile | null;
   stage: 'confirm' | 'review' | 'scrivener';
   incompleteRead: boolean;
+  recovered: Set<string>;
   aiAvailable: boolean;
   useAi: boolean;
   engine: 'local' | 'cloud';
@@ -270,6 +271,7 @@ export class FolderReview {
    */
   private aiAvailable = false;
   private incompleteRead = false;
+  private recovered = new Set<string>();
   /** AI assistance is an explicit per-run opt-in. */
   private useAi = false;
   /** Which AI drives the run: local model (default) or the configured cloud provider. */
@@ -353,6 +355,7 @@ export class FolderReview {
       folder: this.book?.sourceFolder ?? '', // SAFE: no book selected yet; the empty path is the "nothing chosen" state the form renders
       stage,
       incompleteRead: this.incompleteRead,
+      recovered: this.recovered,
       aiAvailable: this.aiAvailable,
       useAi: this.useAi,
       engine: this.engine,
@@ -383,6 +386,7 @@ export class FolderReview {
   private restoreSession(session: OnboardingSession): void {
     this.book = session.sourceBook;
     this.incompleteRead = session.incompleteRead;
+    this.recovered = session.recovered;
     this.aiAvailable = session.aiAvailable;
     this.useAi = session.useAi;
     this.engine = session.engine;
@@ -464,6 +468,8 @@ export class FolderReview {
     this.survey = null;
     this.proposals = [];
     this.scenesRead = new Map();
+    this.recovered = new Set();
+    this.incompleteRead = false;
     this.cast = new ImportCast([]);
     this.entityProposals = [];
     this.useAi = false;
@@ -1212,6 +1218,7 @@ export class FolderReview {
 
     this.extractModel = model;
     this.forecastSceneCount = flattenScenes(model).length;
+    this.recovered = new Set();
 
     // Structure-only path (no local model): everything is deterministic and
     // instant — no survey, no per-scene calls, no entity summaries.
@@ -1316,11 +1323,15 @@ export class FolderReview {
     if (!this.model || this.closed) return;
     const model = applySplitsToModel(this.model, this.splitPlans);
     const completed = this.proposalsReadFor(model);
+    this.recovered = new Set();
     this.extractModel = model;
     this.proposals = this.service.buildStructureOnlyProposals(model, { publishStage: this.publishStage }).proposals
       .map(row => {
         const read = completed.get(row.sourceRef);
-        if (!read?.frontmatter || !row.frontmatter) return row;
+        if (!read?.frontmatter || !row.frontmatter) {
+          this.recovered.add(row.sourceRef);
+          return row;
+        }
         // An interrupted run has placeholder acts. Only the whole manuscript
         // can place the completed scenes and the remaining scenes together.
         return {
@@ -1365,6 +1376,12 @@ export class FolderReview {
             ? t('ui.onboardingModal.reviewSubtitleFailed', { ready: ok.length, failed: failed.length })
             : t('ui.onboardingModal.reviewSubtitle', { ready: ok.length })
     );
+
+    if (this.recovered.size) {
+      contentEl.createDiv({ cls: 'ert-section-desc', text: t('ui.oneDrop.recoveredText', {
+        total: this.proposals.length, missing: this.recovered.size
+      }) });
+    }
 
     // An all-Main-Plot book is almost always a failed structure survey, not a
     // one-thread story — say so instead of letting the timeline look broken.
@@ -1499,6 +1516,7 @@ export class FolderReview {
     } else {
       this.pill(meta, t('ui.onboardingModal.failedPill'), 'ert-onb-pill--warn', true);
     }
+    if (this.recovered.has(proposal.sourceRef)) this.pill(meta, t('ui.oneDrop.textOnly'), 'ert-onb-pill--warn', true);
     const caret = meta.createSpan({ cls: 'ert-onb-caret' });
     setIcon(caret, 'chevron-right');
 
@@ -1534,6 +1552,11 @@ export class FolderReview {
       return;
     }
 
+    if (this.recovered.has(proposal.sourceRef)) {
+      const missing = ['Character', 'Place', 'When', 'Duration'].filter(key =>
+        Array.isArray(fm[key]) ? !asStringList(fm[key]).length : !frontmatterValueToText(fm[key]).trim());
+      if (missing.length) body.createDiv({ cls: 'ert-section-desc', text: t('ui.oneDrop.missingFields', { fields: missing.join(', ') }) });
+    }
     const grid = body.createDiv({ cls: 'ert-onb-fm' });
     this.fmScalar(grid, 'Class', frontmatterValueToText(fm.Class) || 'Scene'); // SAFE: onboarding only ever proposes Scene notes, so that is the Class being previewed
     this.fmScalar(grid, 'Act', frontmatterValueToText(fm.Act)); // SAFE: frontmatter preview — an unset Act renders as a blank field rather than a guess

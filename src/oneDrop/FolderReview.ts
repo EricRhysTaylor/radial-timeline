@@ -1317,7 +1317,17 @@ export class FolderReview {
     const completed = this.proposalsReadFor(model);
     this.extractModel = model;
     this.proposals = this.service.buildStructureOnlyProposals(model, { publishStage: this.publishStage }).proposals
-      .map(row => completed.get(row.sourceRef) ?? row);
+      .map(row => {
+        const read = completed.get(row.sourceRef);
+        if (!read?.frontmatter || !row.frontmatter) return row;
+        // An interrupted run has placeholder acts. Only the whole manuscript
+        // can place the completed scenes and the remaining scenes together.
+        return {
+          ...read,
+          frontmatter: { ...read.frontmatter, Act: row.frontmatter.Act, 'Publish Stage': this.publishStage },
+          flags: read.flags.filter(flag => flag.toLowerCase() !== 'act'),
+        };
+      });
     this.aiAvailable = false;
     this.useAi = false;
     this.generateSummaries = false;

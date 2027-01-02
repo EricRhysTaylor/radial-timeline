@@ -274,6 +274,28 @@ describe('one big file in Manuscript import', () => {
         expect(read).toHaveBeenCalledOnce();
     });
 
+    it('assigns the whole book after stopping in act three and keeps the selected stage', async () => {
+        const text = Array.from({ length: 12 }, (_, i) => 'Chapter ' + (i + 1) + '\n\nPassage ' + (i + 1) + '.').join('\n\n');
+        const review = await confirmScenes('Book.txt', text);
+        ai(review);
+        review.survey = { subplots: [] };
+        review.service.extractScenes = async model => {
+            review.onClose();
+            return flattenScenes(model).slice(0, 10).map(scene => ({
+                sourceRef: scene.sourceRef, body: scene.rawText, title: 'Read',
+                frontmatter: { Act: 1, Synopsis: 'Kept', 'Publish Stage': 'Zero' }, flags: ['Act'], characters: [], places: [],
+            }));
+        };
+        await review.runExtraction();
+        const resumed = reopen(review);
+        resumed.publishStage = 'Press';
+        resumed.keepSource();
+        expect(resumed.proposals.map(row => row.frontmatter?.Act)).toEqual([1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3]);
+        expect(resumed.proposals.every(row => row.frontmatter?.['Publish Stage'] === 'Press')).toBe(true);
+        expect(resumed.proposals.filter(row => row.frontmatter?.Synopsis === 'Kept')).toHaveLength(10);
+        expect(resumed.proposals.flatMap(row => row.flags)).not.toContain('Act');
+    });
+
     it('retries a failed scene with the completed one available for reuse', async () => {
         const review = await confirmScenes('Book.txt', 'Chapter One\n\nFirst.\n\nChapter Two\n\nSecond.');
         ai(review);

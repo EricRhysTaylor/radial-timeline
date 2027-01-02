@@ -47,6 +47,7 @@ interface Window {
     aiAvailable: boolean;
     manuscriptChars: number;
     proposals: SceneProposal[];
+    recovered: Set<string>;
     survey: object | null;
     publishStage: string;
     splitPlans: Map<string, ScenePlan>;
@@ -270,6 +271,9 @@ describe('one big file in Manuscript import', () => {
         expect(resumed.proposals.map(row => row.body)).toEqual(['First.', 'Second.']);
         expect(resumed.proposals[0].frontmatter?.Synopsis).toBe('A beginning.');
         expect(resumed.proposals[1].frontmatter?.Class).toBe('Scene');
+        expect([...resumed.recovered]).toEqual([resumed.proposals[1].sourceRef]);
+        resumed.onClose();
+        expect([...reopen(resumed).recovered]).toEqual([resumed.proposals[1].sourceRef]);
         expect(resumed.aiAvailable).toBe(false);
         expect(read).toHaveBeenCalledOnce();
     });

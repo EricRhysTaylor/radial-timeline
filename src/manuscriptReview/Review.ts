@@ -5,7 +5,7 @@ import { t } from '../i18n';
 import { TimelineAuditModal } from '../modals/TimelineAuditModal';
 import { renderSavedStructure } from '../oneDrop/structurePanel';
 import { drawImportWheel } from '../oneDrop/importWheel';
-import { timeButton } from '../oneDrop/timeReview';
+import { showTimingGaps, timeButton } from '../oneDrop/timeReview';
 import { paintPalette } from '../renderer/utils/subplotColors';
 import { timelineSetup } from '../utils/bookSetup';
 import { getBookMainPlotName } from '../utils/mainPlot';
@@ -205,7 +205,8 @@ class Review extends Component {
         if (this.mode === 'read') {
             head.createDiv({ text: label('coverage', { count: rows.length, dates: rows.filter(r => r.homeWhen).length,
                 durations: rows.filter(r => validSpan(r.span)).length }) });
-            if (!failures.length && rows.length) head.createDiv({ cls: 'ert-one-drop__muted', text: label('scope') });
+            if (this.cast.tab === 'time') showTimingGaps(head, rows.filter(r => !r.rawWhen).length, rows.filter(r => !r.span).length);
+            if (rows.length) head.createDiv({ cls: 'ert-one-drop__muted', text: label('scope') });
         }
         if (failures.length) head.createDiv({ cls: 'ert-onb-warn', text: label('partial') + ' ' + failures.join(', ') });
         if (!this.store) head.createDiv({ cls: 'ert-onb-warn', text: label('storage') });

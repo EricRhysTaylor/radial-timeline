@@ -47,11 +47,24 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
             if (!scene) continue;
             const card = results.createDiv({ cls: 'ert-review-time__item ert-cast-card' });
             card.createEl('strong', { text: scene.title });
-            if (item.answer) {
-                card.createDiv({ cls: 'ert-one-drop__muted', text: copy('preview') });
-                card.createEl('blockquote', { text: item.answer.quote });
-                card.createDiv({ text: item.answer.text });
-            } else card.createDiv({ text: copy('noEvidence') });
+            const { evidence, problem, unsupported } = item.answer;
+            const show = (entries: typeof evidence, label: string) => {
+                if (!entries.length) return;
+                card.createDiv({ cls: 'ert-one-drop__muted', text: label });
+                const grouped = new Map<string, string[]>();
+                for (const { quote, text } of entries) grouped.set(quote, [...(grouped.get(quote) ?? []), text]);
+                for (const [quote, values] of grouped) {
+                    card.createEl('blockquote', { text: quote });
+                    card.createDiv({ text: values.join(' · ') });
+                }
+            };
+            show(evidence, copy('preview'));
+            if (problem) card.createDiv({ cls: 'ert-onb-warn', text: copy(problem) });
+            else if (unsupported.length) {
+                const fields = unsupported.map(key => copy('field_' + key)).join(', ');
+                card.createDiv({ cls: 'ert-onb-warn', text: copy('unsupported', { fields }) });
+            } else if (!evidence.length) card.createDiv({ text: copy('noEvidence') });
+            if (item.earlier?.length) show(item.earlier, copy('earlierEvidence'));
             timeButton(card, copy('review'), () => open(item.id, item.summary));
         }
     };
@@ -107,6 +120,9 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
             }, choice === key);
         }
         const eligible = passages(rows, choice, row.id, new Set());
+        const inScope = choice === 'single' ? 1 : choice === 'whole' ? rows.length : rows.filter(r => r.flagged).length;
+        if (eligible.length < inScope) content.createDiv({ cls: 'ert-one-drop__muted',
+            text: copy('noText', { count: inScope - eligible.length }) });
         const selected = eligible.filter(s => !excluded.has(s.id)).map(s => ({ ...s }));
         if (portion && choice === 'single' && selected.length) selected[0].text = portion;
         const plan = available() && selected.length ? price(plugin, selected, summary) : null;
@@ -170,17 +186,32 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
             if (!valid()) { invalidate?.(); return; }
             buttons.empty();
             const completed = new Set<string>();
-            const progress = () => status.setText(copy('progress', { done: completed.size, count: selected.length }));
+            let unresolved = 0;
+            const progress = (message = '') => {
+                const remaining = selected.length - completed.size - unresolved;
+                const counts = copy('scanCounts', { checked: completed.size, unresolved, remaining });
+                status.setText(message ? message + ' ' + counts : counts);
+            };
+            const finish = (message = '') => {
+                invalidate = undefined;
+                buttons.empty();
+                progress(message);
+                if (completed.size < selected.length) {
+                    timeButton(buttons, copy('retryScope'), () => {
+                        completed.forEach(id => excluded.add(id));
+                        draw();
+                    });
+                }
+            };
             progress();
             timeButton(buttons, copy('stop'), () => {
                 stopped = true;
-                status.setText(copy('stopped'));
-                buttons.empty();
-                timeButton(buttons, copy('retry'), () => { completed.forEach(id => excluded.add(id)); draw(); });
+                finish(copy('stopped'));
             });
             try {
-                await checkPassages(plugin, selected, summary, plan, valid, (input, answer) => {
-                    completed.add(input.id);
+                const reason = await checkPassages(plugin, selected, summary, plan, valid, (input, answer) => {
+                    if (answer.problem || answer.unsupported.length) unresolved++;
+                    else completed.add(input.id);
                     progress();
                     const fingerprint = fingerprints.get(input.id);
                     if (!fingerprint) return;
@@ -189,14 +220,11 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
                 });
                 if (!active()) return;
                 if (!valid()) { invalidate?.(); return; }
-                buttons.empty();
-                invalidate = undefined;
+                finish(reason ? copy('unreadableBatch') : '');
             } catch {
                 if (!active()) return;
                 if (!valid()) { invalidate?.(); return; }
-                status.setText(copy('failed'));
-                buttons.empty();
-                timeButton(buttons, copy('retry'), () => { completed.forEach(id => excluded.add(id)); draw(); });
+                finish(copy('runStopped'));
             }
         };
         new ButtonComponent(buttons).setButtonText(copy(plan.local ? 'local' : 'run')).setCta().onClick(() => { void start(); });

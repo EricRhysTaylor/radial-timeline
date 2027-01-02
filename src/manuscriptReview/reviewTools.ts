@@ -233,7 +233,9 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
     };
     scope.registerDomEvent(picker, 'change', () => {
         state.focus = picker.value;
-        if (ai) state.portion = undefined;
+        // A highlighted passage belongs to its own scene: choosing another, on
+        // either tab, lets it go, so it never shows under a scene it isn't in.
+        if (ai || state.portion?.id !== picker.value) state.portion = undefined;
         excluded.clear();
         draw();
     });

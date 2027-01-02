@@ -3071,7 +3071,7 @@ export function sceneTextProblemMessage(problem: SceneTextProblem): string {
  * (Pause is a full outbound freeze, so even the status read stops), and Level
  * 4, the gate for scene text.
  */
-function assertSceneReleaseAllowed(settings: CommunityShareSettings): void {
+export function assertSceneReleaseAllowed(settings: CommunityShareSettings): void {
     if (!hasCommunityConnection(settings)) {
         throw new CommunityShareError('connection_required', t('ui.communityShareClient.connectBeforeSync'));
     }

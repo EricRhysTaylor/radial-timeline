@@ -24,6 +24,7 @@ import { clockImpact, reviewText } from '../manuscriptReview/clockImpact';
 import { renderTools } from '../manuscriptReview/reviewTools';
 import { placeZoneNotes } from '../utils/sceneTiming';
 import { Sections, inventory, renderCast, sectionPicker, words } from '../manuscriptReview/castPanel';
+import { renderDraftStructure } from './structurePanel';
 import { draftCast, withCast } from './draftCast';
 import { draftBook, editScene, EditHistory, startingEdits, startingMapping, type DraftBook } from './importDraft';
 import { TimelineMode } from '../modes/ModeDefinition';
@@ -33,7 +34,7 @@ import { resumeTiming, saveTiming, timingKey } from './timingCheckpoint';
 import { getOverlappingBook } from '../utils/books';
 import { countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type Allowed, type PlannedImport } from './importBook';
 import { draftSubplotColors, drawImportWheel, importWheelSettings, type ImportWheel } from './importWheel';
-import { renderDropPanel, renderDropWheel } from './dropScreen';
+import { chooseExisting, renderDropPanel, renderDropWheel } from './dropScreen';
 import { readManuscript, titleFromSource, vaultChoice, type ManuscriptChoice, type ManuscriptFiles, type ManuscriptReading } from './readManuscript';
 import { isLeftOut, refreshSceneTitles, renderReviewPanel, renderRingColors, wordsText, type ReviewFolds, type ReviewHost } from './reviewScreen';
 
@@ -152,6 +153,7 @@ export class OneDropView extends ItemView {
         await this.started;
         const item = this.app.vault.getAbstractFileByPath(path);
         if (!this.isAtDrop) new Notice(t('ui.oneDrop.oneAtATime'));
+        else if (item instanceof TFolder && chooseExisting(this.plugin, item, () => { this.leaf.detach(); onImported?.(); })) return;
         else if (item instanceof TFolder || item instanceof TFile) await this.read(vaultChoice(this.app, item), { onImported });
     }
 
@@ -329,7 +331,7 @@ export class OneDropView extends ItemView {
         const { source, reading, history, folds, time, cast } = review;
         const { head, body, wheel: wheelHost, stage, panel, foot } = this.frame(t('ui.onboardingScrivenerReview.reviewTitle'),
             reading.fromScrivener ? t('ui.onboardingScrivenerReview.badge') : t('ui.onboardingModal.importBadge'));
-        const makeBook = (): DraftBook => draftBook(reading.model, history.current, (model, options) => this.service.buildStructureOnlyProposals(model, options));
+        const makeBook = (): DraftBook => draftBook(reading.model, history.current, (model, options) => this.service.buildStructureOnlyProposals(model, options), getActiveFrontmatterMappings(this.plugin.settings));
         const bookColors = (): readonly string[] => history.current.ringColors ?? timelineSetup(this.plugin.settings).subplotColors;
         const actLabel = (act: number): string => resolveActLabel(act - 1, parseActLabels(importWheelSettings(this.plugin.settings, '', book.actCount), undefined));
         let book = makeBook();
@@ -397,7 +399,7 @@ export class OneDropView extends ItemView {
                     panel.querySelector<HTMLElement>('.ert-review-time__enter')?.focus({ preventScroll: true });
                 });
                 foot.createDiv({ cls: 'ert-one-drop__spacer' });
-                foot.createDiv({ cls: 'ert-one-drop__muted', text: t(local ? 'ui.dropTime.local' : 'ui.dropTime.session') });
+                foot.createDiv({ cls: 'ert-one-drop__muted', text: t(history.current.structure ? 'ui.reviewStructure.session' : local ? 'ui.dropTime.local' : 'ui.dropTime.session') });
                 return;
             }
             new ButtonComponent(foot).setButtonText(t('ui.onboardingModal.chooseAnotherManuscript')).onClick(() => {
@@ -483,6 +485,10 @@ export class OneDropView extends ItemView {
                 sectionPicker(section, cast, inventory(scenes, this.app).length, inventory(places, this.app).length, drawPanel);
                 if (cast.tab === 'time') return;
                 panel.createDiv({ cls: 'ert-one-drop__heading', text: history.current.title });
+                if (cast.tab === 'structure') {
+                    renderDraftStructure(panel, this.plugin, host, times);
+                    return;
+                }
                 const complete = withCast(this.app, book, history.current, mapping, destination());
                 const projected = complete ? { ...book, proposals: complete } : project();
                 const rows = places.map((scene, i) => ({ ...scene, frontmatter:
@@ -491,6 +497,7 @@ export class OneDropView extends ItemView {
                     const flags = timeRows(book, times, time);
                     const origin = history.current;
                     const context = (row: typeof rows[number]) => JSON.stringify([row.path, row.edits,
+                        origin.structure?.parts[Number(row.id)],
                         placeZoneNotes(this.app, this.plugin.settings, row, row.frontmatter)]);
                     const inputs = rows.map((row, i) => ({ ...row, flagged: flags[i].attention, context: context(row) }));
                     renderTools(panel, this.plugin, host.scope, cast, inputs,
@@ -574,10 +581,15 @@ export class OneDropView extends ItemView {
         const redraw = (): void => {
             if (this.wheelTimer !== null) { window.clearTimeout(this.wheelTimer); this.wheelTimer = null; }
             this.stopPlaying();
+            if (savedEdits.structure !== history.current.structure) {
+                time.evidence.clear();
+            }
             book = makeBook();
+            if (!book.scenes.some(scene => scene.id === review.openScene)) review.openScene = null;
             times = readTimes();
             if (savedEdits !== history.current && !review.resumePending) {
-                local = saveTiming(this.app, review.checkpoint, history.current);
+                // A source-only checkpoint must never restore a split decision against unsplit prose.
+                if (!history.current.structure) local = saveTiming(this.app, review.checkpoint, history.current);
                 savedEdits = history.current;
             }
             host.colorOf = draftSubplotColors(book, bookColors());

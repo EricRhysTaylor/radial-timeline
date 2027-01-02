@@ -710,3 +710,30 @@ body:not(.is-mobile) .workspace-leaf-content.ert-saved-review-open > .view-heade
   line-height: var(--line-height-normal);
 }
 .ert-cast-form summary { cursor: pointer; color: var(--text-accent); padding-block: var(--ert-gap-xs); }
+
+.ert-structure__picker {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--ert-gap-xs);
+}
+.ert-structure__picker button { font-size: var(--font-ui-large); }
+.ert-structure__list, .ert-structure__boundary {
+  display: grid;
+  gap: var(--ert-gap-sm);
+  grid-template-columns: minmax(0, 1fr);
+}
+.ert-structure__list button { justify-content: start; white-space: normal; height: auto; min-height: var(--input-height); text-align: start; }
+.ert-structure__list button[aria-pressed=true] { color: var(--text-accent); }
+.ert-structure__rule {
+  display: flex;
+  align-items: center;
+  gap: var(--ert-gap-md);
+  color: var(--text-accent);
+  font-size: var(--font-ui-small);
+}
+.ert-structure__rule::before, .ert-structure__rule::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--interactive-accent);
+}
+.ert-structure details > .ert-review-passage { max-height: 45vh; overflow: auto; }

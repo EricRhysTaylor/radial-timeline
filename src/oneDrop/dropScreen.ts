@@ -36,8 +36,14 @@ export interface DropScreenHost {
 }
 
 /** A folder or document in the vault. Scene notes are a book already, so today's dialog takes those. */
+export function chooseExisting(plugin: RadialTimelinePlugin, item: TFolder, done: () => void): boolean {
+    if (!countSceneNotes(plugin.app, item.path)) return false;
+    new OnboardingModal(plugin.app, plugin, { folder: item.path, onBookShown: done }).open();
+    return true;
+}
+
 function chooseFromVault(host: DropScreenHost, item: TFolder | TFile): void {
-    if (item instanceof TFolder && countSceneNotes(host.app, item.path) > 0) { new OnboardingModal(host.app, host.plugin, { folder: item.path, onBookShown: host.done }).open(); return; }
+    if (item instanceof TFolder && chooseExisting(host.plugin, item, host.done)) return;
     host.choose(vaultChoice(host.app, item));
 }
 

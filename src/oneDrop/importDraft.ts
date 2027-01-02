@@ -8,6 +8,8 @@
  * record, so Undo and Redo step between whole records.
  */
 
+import { canonicalizeFrontmatterKey } from '../utils/frontmatter';
+import { materialize, original, type Structure } from './structure';
 import type { CastEdit } from '../manuscriptReview/cast';
 import { applyMetadataMappingToModel, proposeScrivenerAutomap, type ScrivenerFieldTarget } from '../onboarding/adapters/scrivenerAdapter';
 import { flattenScenes, type ManuscriptModel } from '../onboarding/adapters/manuscriptModel';
@@ -37,6 +39,7 @@ interface SceneEdit {
 }
 
 export interface ImportEdits {
+    structure?: Structure;
     title: string;
     stage: Stage;
     /** The timeline's number of acts when the review began. The author can open another book on the timeline meanwhile. */
@@ -60,7 +63,7 @@ export interface ImportEdits {
 }
 
 export interface DraftScene {
-    /** The scene's place in the files. It never changes, wherever the scene moves. */
+    /** Stable source index or a fresh ID allocated by a draft split. */
     id: number;
     number: number;
     title: string;
@@ -153,19 +156,38 @@ function chapterTitles(chapters: Array<string | null>): string[] {
 }
 
 /** The book the import would make now. */
-export function draftBook(model: ManuscriptModel, edits: ImportEdits, propose: Propose): DraftBook {
+export function draftBook(model: ManuscriptModel, edits: ImportEdits, propose: Propose, mappings?: Record<string, string>): DraftBook {
     const mapped = applyMetadataMappingToModel(model, edits.mapping);
     const base = propose(mapped, { publishStage: edits.stage, startingActs: edits.startingActs });
-    const words = wordsOf(model);
+    const input = flattenScenes(model);
+    const words = [...wordsOf(model)];
+    const sources = [...base.proposals];
+    for (const [key, parts] of Object.entries(edits.structure?.parts ?? {})) {
+        const id = Number(key);
+        const body = materialize(parts, input);
+        const source = base.proposals[parts[0].source];
+        const frontmatter = { ...source.frontmatter };
+        if (parts[0].from > 0) {
+            // A scene start, summary or measured span belongs to the first part only.
+            for (const name of Object.keys(frontmatter)) {
+                if (['When', 'Duration', 'Synopsis', 'Summary', 'Chapter', 'ID'].includes(canonicalizeFrontmatterKey(name, mappings))) {
+                    delete frontmatter[name];
+                }
+            }
+        }
+        sources[id] = { ...source, frontmatter, body };
+        words[id] = countWords(body);
+    }
     const included = edits.order.filter(id => !edits.leftOut.includes(id));
-    const naming = scenesNamingActs(mapped, Math.max(MAX_NAMED_ACT, base.actCount, words.length));
+    const naming = scenesNamingActs(mapped, Math.max(MAX_NAMED_ACT, base.actCount, input.length));
     const fileActCount = Math.max(base.actCount, resolveImportActs(naming, base.actCount).highest);
     const actCount = edits.actCount ?? fileActCount; // SAFE: no number picked yet, so the book keeps the one it came with
     const named = resolveImportActs(naming, fileActCount);
-    let fileActs = named.acts;
+    let fileActs = [...named.acts];
+    for (const id of included) fileActs[id] = named.acts[original(edits, id)];
     if (named.source === 'position') {
-        const spread = spreadActs(included.map(id => ({ words: words[id], chapter: textOf(base.proposals[id].frontmatter?.Chapter) })), fileActCount, 'length');
-        fileActs = named.acts.map((_, id) => spread[included.indexOf(id)]);
+        const spread = spreadActs(included.map(id => ({ words: words[id], chapter: textOf(sources[id].frontmatter?.Chapter) })), fileActCount, 'length');
+        included.forEach((id, i) => { fileActs[id] = spread[i]; });
     }
     // A scene the author moved goes back beside its own act when its act comes from the file again.
     const isMoved = edits.order.some((id, index) => id !== index);
@@ -173,12 +195,12 @@ export function draftBook(model: ManuscriptModel, edits: ImportEdits, propose: P
     const order = isMoved && !hasActEdits ? [...included].sort((a, b) => fileActs[a] - fileActs[b]) : included;
     const chapters = chapterTitles(order.map(id => {
         const chapter = edits.scenes[id]?.chapter;
-        return chapter === undefined ? textOf(base.proposals[id].frontmatter?.Chapter) : chapter;
+        return chapter === undefined ? textOf(sources[id].frontmatter?.Chapter) : chapter;
     }));
     const scenes: DraftScene[] = [];
     const proposals: SceneProposal[] = [];
     order.forEach((id, index) => {
-        const source = base.proposals[id];
+        const source = sources[id];
         const edit = edits.scenes[id] ?? {}; // SAFE: a scene the author has not touched has no edits
         const fields = source.frontmatter ?? {}; // SAFE: structure-only proposals always carry properties; an empty set reads as an untouched scene
         const scene: DraftScene = {
@@ -253,6 +275,7 @@ function inOrder(edits: ImportEdits, ids: number[]): ImportEdits {
  * acts are set by hand, text that comes back joins the act of the scene beside it.
  */
 export function setIncluded(edits: ImportEdits, book: DraftBook, ids: number[], isIncluded: boolean): ImportEdits | null {
+    if (edits.structure) ids = edits.order.filter(id => ids.includes(original(edits, id)));
     const leftOut = isIncluded ? edits.leftOut.filter(id => !ids.includes(id)) : [...new Set([...edits.leftOut, ...ids])];
     if (leftOut.length >= edits.order.length) return null;
     const next = { ...edits, leftOut };

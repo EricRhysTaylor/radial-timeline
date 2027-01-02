@@ -20,7 +20,7 @@ export class CastState {
 }
 
 export class Sections {
-    tab: 'time' | 'cast' | 'places' | 'details' | 'ai' = 'time';
+    tab: 'time' | 'structure' | 'cast' | 'places' | 'details' | 'ai' = 'time';
     cast = new CastState();
     places = new CastState();
     focus?: string;
@@ -52,9 +52,9 @@ interface Options {
 
 export function sectionPicker(host: HTMLElement, state: Sections, count: number, places: number, draw: () => void): void {
     const line = host.createDiv({ cls: 'ert-review-time__tools ert-cast-sections' });
-    const titles = { time: t('ui.dropTime.title'), cast: words('cast', { count }), places: reviewText('places', { count: places }),
+    const titles = { structure: t('ui.reviewStructure.title'), time: t('ui.dropTime.title'), cast: words('cast', { count }), places: reviewText('places', { count: places }),
         details: reviewText('details'), ai: reviewText('ai') };
-    for (const tab of ['time', 'cast', 'places', 'details', 'ai'] as const) {
+    for (const tab of ['time', 'structure', 'cast', 'places', 'details', 'ai'] as const) {
         timeButton(line, titles[tab], () => {
             if (tab === state.tab) return;
             state.tab = tab;

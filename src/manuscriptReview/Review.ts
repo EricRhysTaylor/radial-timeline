@@ -3,6 +3,7 @@ import type RadialTimelinePlugin from '../main';
 import type { RadialTimelineView } from '../view/TimeLineView';
 import { t } from '../i18n';
 import { TimelineAuditModal } from '../modals/TimelineAuditModal';
+import { renderSavedStructure } from '../oneDrop/structurePanel';
 import { drawImportWheel } from '../oneDrop/importWheel';
 import { timeButton } from '../oneDrop/timeReview';
 import { paintPalette } from '../renderer/utils/subplotColors';
@@ -247,6 +248,14 @@ class Review extends Component {
         const places = scenes(true);
         sectionPicker(head, this.cast, inventory(castScenes, this.plugin.app).length, inventory(places, this.plugin.app).length,
             () => { this.scroll = 0; this.render(); });
+        if (this.cast.tab === 'structure') {
+            renderSavedStructure(this.panel, this.plugin, this.events, rows, this.opened, path => {
+                this.opened = path;
+                this.scroll = 0;
+                this.render();
+            });
+            return;
+        }
         if (this.cast.tab === 'details' || this.cast.tab === 'ai') {
             renderTools(this.panel, this.plugin, this.events, this.cast, rows.map(r => ({ ...r, id: r.path, flagged: needsReview(r) })),
                 id => (id !== undefined || (!this.dirty && !failures.length)) && this.matchesBook() &&

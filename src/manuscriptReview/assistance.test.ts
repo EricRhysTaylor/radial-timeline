@@ -57,10 +57,10 @@ describe('Optional assistance', () => {
         const data = { date: '2023-10-15', dateQuote: quote, duration: '30 min', durationQuote: quote,
             place: 'Eastport', placeQuote: quote };
         expect(suggestion(JSON.stringify(data), passage, false)).toEqual({
-            evidence: [{ quote, text: '30 min · Eastport' }], unsupported: ['date']
+            evidence: [{ field: 'duration', quote, text: '30 min' }, { field: 'place', quote, text: 'Eastport' }], unsupported: ['date']
         });
         expect(suggestion(JSON.stringify({ ...data, date: '1911-10-14', dateQuote: passage }), passage, false)).toEqual({
-            evidence: [{ quote: passage, text: '1911-10-14' }, { quote, text: '30 min · Eastport' }], unsupported: []
+            evidence: [{ field: 'date', quote: passage, text: '1911-10-14' }, { field: 'duration', quote, text: '30 min' }, { field: 'place', quote, text: 'Eastport' }], unsupported: []
         });
     });
     it('does not promote a postcard origin or a truncated place name to a scene setting', () => {
@@ -93,6 +93,32 @@ describe('Optional assistance', () => {
             { unsupported: [], evidence: [{ text: '1811-10-13' }, { text: 'Netherfield' }] }
         ]);
     });
+    it('stops after three unreadable replies, ignoring unsent size skips', async () => {
+        const ready = { ok: true, estimate: { provider: 'anthropic', model: { id: 'test' },
+            tokenEstimateInput: 12, effectiveInputCeiling: 200 } };
+        fake.prepareRunEstimate.mockResolvedValueOnce(ready).mockResolvedValueOnce({
+            ...ready, estimate: { ...ready.estimate, tokenEstimateInput: 201 }
+        });
+        fake.run.mockResolvedValueOnce({ aiStatus: 'success', content: '{}' })
+            .mockResolvedValueOnce({ aiStatus: 'rejected', aiReason: 'invalid_response' })
+            .mockResolvedValueOnce({ aiStatus: 'success', content: '' });
+        const receive = vi.fn();
+        const batch = Array.from({ length: 6 }, (_, i) => ({ id: String(i), text: rows[0].body }));
+        expect(await checkPassages(plugin, batch, false, model, () => true, receive)).toBe('repeated_failures');
+        expect(fake.run).toHaveBeenCalledTimes(3);
+        expect(receive.mock.calls.map(([, answer]) => answer.problem)).toEqual([
+            'invalidReply', 'tooLong', 'invalidReply', 'invalidReply'
+        ]);
+    });
+    it('resets the failure count after a readable reply', async () => {
+        const broken = { aiStatus: 'success', content: '{' };
+        const good = { aiStatus: 'success', content: JSON.stringify(output) };
+        fake.run.mockResolvedValueOnce(broken).mockResolvedValueOnce(broken).mockResolvedValueOnce(good)
+            .mockResolvedValueOnce(broken).mockResolvedValueOnce(broken);
+        const batch = Array.from({ length: 6 }, (_, i) => ({ id: String(i), text: rows[0].body }));
+        await checkPassages(plugin, batch, false, model, () => true, vi.fn());
+        expect(fake.run).toHaveBeenCalledTimes(6);
+    });
     it('skips oversized scenes before transport but stops on account or connection errors', async () => {
         fake.prepareRunEstimate.mockResolvedValueOnce({ ok: true, estimate: { provider: 'anthropic', model: { id: 'test' },
             tokenEstimateInput: 222, effectiveInputCeiling: 200 } });
@@ -107,10 +133,33 @@ describe('Optional assistance', () => {
             expect(fake.run).toHaveBeenCalledOnce();
         }
     });
+    it('retains verified fields through failed retries only for unchanged input and scope', () => {
+        const history = new Map<string, Completed>();
+        const input = inputs[0];
+        const save = (response: string, fingerprint = 'same', summary = false) => {
+            remember(history, input, { id: input.id, summary, fingerprint, answer: suggestion(response, input.text, summary) });
+            return [...history.values()].find(entry => entry.summary === summary)!;
+        };
+        const partial = save(JSON.stringify({ ...output, dateQuote: '' }));
+        expect(partial.answer.unsupported).toEqual(['date']);
+        const failed = save('{');
+        expect(failed.answer.problem).toBe('invalidReply');
+        expect(failed.earlier).toEqual(partial.answer.evidence);
+        expect(save('{').earlier).toHaveLength(1);
+        const reversed = save(JSON.stringify({ ...output, placeQuote: '' }));
+        expect(reversed.answer.evidence[0].field).toBe('date');
+        expect(reversed.earlier?.map(e => e.field)).toEqual(['place']);
+        expect(save(JSON.stringify(output)).earlier).toEqual([]);
+        expect(save('{').earlier).toHaveLength(2);
+        const summary = save(JSON.stringify({ quote: 'Netherfield', summary: 'A visit.' }), 'same', true);
+        expect(summary.earlier).toEqual([]);
+        expect(save('{"quote":"invented","summary":"No."}', 'same', true).earlier).toEqual(summary.answer.evidence);
+        expect(save('{', 'changed').earlier).toEqual([]);
+    });
     it('keeps completed cards across navigation and retry, discarding only changed scenes', () => {
         const history = new Map<string, Completed>();
         const save = () => inputs.forEach(input => remember(history, input, {
-            id: input.id, fingerprint: input.id, summary: true, answer: { evidence: [{ quote: input.text, text: 'A visit.' }], unsupported: [] }
+            id: input.id, fingerprint: input.id, summary: true, answer: { evidence: [{ field: 'summary', quote: input.text, text: 'A visit.' }], unsupported: [] }
         }));
         save();
         expect(retainResults(history, id => id)).toBe(false);
@@ -128,6 +177,6 @@ describe('Optional assistance', () => {
         const receive = vi.fn();
         await checkPassages(plugin, inputs.slice(0, 1), true, { ...model, provider: 'ollama', local: true }, () => true, receive);
         expect(fake.run.mock.calls[0][0].feature).toBe('SummaryRefresh');
-        expect(receive).toHaveBeenCalledWith(inputs[0], { evidence: [{ quote: 'Netherfield', text: 'A visit.' }], unsupported: [] });
+        expect(receive).toHaveBeenCalledWith(inputs[0], { evidence: [{ field: 'summary', quote: 'Netherfield', text: 'A visit.' }], unsupported: [] });
     });
 });

@@ -1,5 +1,6 @@
 import type RadialTimelinePlugin from '../main';
 import { previewRun, sceneCalls, type RunPreview } from '../ai/cost/runPreview';
+import { AiBatchGuard } from '../ai/runtime/batchGuard';
 import { getAIClient } from '../ai/runtime/aiClient';
 import { featureRequiredCapabilities } from '../ai/runtime/featureCapabilities';
 import type { AIRunRequest } from '../ai/types';
@@ -49,7 +50,7 @@ function requestFor(input: Input, summary: boolean, preview: RunPreview, valid: 
 }
 
 export interface Finding {
-    evidence: { quote: string; text: string }[];
+    evidence: { field: Property | 'summary'; quote: string; text: string }[];
     unsupported: Property[];
     problem?: 'invalidReply' | 'tooLong' | 'summaryQuote';
 }
@@ -78,10 +79,11 @@ export function suggestion(content: string, body: string, summary: boolean): Fin
     const result: Finding = { evidence: [], unsupported: [] };
     if (summary) {
         const { quote, summary: text } = fields;
+        if (typeof quote !== 'string' || typeof text !== 'string') return problem('invalidReply');
         if (quote === '' && text === '') return result;
         if (!exact(quote)) return problem('summaryQuote');
-        if (typeof text !== 'string' || !text.trim() || text.length > 800) return problem('invalidReply');
-        result.evidence.push({ quote, text });
+        if (!text.trim() || text.length > 800) return problem('invalidReply');
+        result.evidence.push({ field: 'summary', quote, text });
         return result;
     }
     for (const key of properties) {
@@ -95,10 +97,9 @@ export function suggestion(content: string, body: string, summary: boolean): Fin
             result.unsupported.push(key);
             continue;
         }
-        const shared = result.evidence.find(item => item.quote === quote);
-        if (shared) shared.text += ' · ' + value;
-        else result.evidence.push({ quote, text: value });
+        result.evidence.push({ field: key, quote, text: value });
     }
+    if (!result.evidence.length && keys.some(key => typeof fields[key] !== 'string')) return problem('invalidReply');
     return result;
 }
 
@@ -108,6 +109,7 @@ export interface Completed {
     fingerprint: string;
     summary: boolean;
     answer: Finding;
+    earlier?: Finding['evidence'];
 }
 
 export function retainResults(history: Map<string, Completed>, current: (id: string) => string | undefined): boolean {
@@ -122,26 +124,40 @@ export function retainResults(history: Map<string, Completed>, current: (id: str
 
 export function remember(history: Map<string, Completed>, input: Input, item: Completed): void {
     const key = sha256Hex(JSON.stringify([input.id, item.summary, input.text]));
-    history.set(key, item);
+    // Keep at most one verified value per field for this exact input. The new
+    // answer alone determines progress and retry eligibility.
+    const previous = history.get(key);
+    const earlier = previous && previous.fingerprint === item.fingerprint
+        ? [...previous.answer.evidence, ...(previous.earlier ?? [])]
+            .filter(old => !item.answer.evidence.some(entry => entry.field === old.field))
+        : [];
+    history.set(key, { ...item, earlier });
 }
 
 /** Nothing is scheduled until confirmation. Guard the queue, transport and result independently. */
 export async function checkPassages(plugin: RadialTimelinePlugin, selected: Input[], summary: boolean, preview: RunPreview,
     current: () => boolean, receive: (input: Input, answer: Finding) => void) {
     const valid = () => plugin.settings.enableAiSceneAnalysis === true && current();
+    const guard = new AiBatchGuard();
     for (const input of selected) {
         if (!valid()) return;
-        let content: string | undefined;
+        let answer: Finding;
         try {
-            content = await checkedCall(plugin, requestFor(input, summary, preview, valid), preview, valid);
+            const content = await checkedCall(plugin, requestFor(input, summary, preview, valid), preview, valid);
+            if (content === undefined || !valid()) return;
+            answer = suggestion(content, input.text, summary);
         } catch (error) {
             if (!valid()) return;
             if (!(error instanceof PassageError)) throw error;
-            receive(input, problem(error.reason));
-            continue;
+            answer = problem(error.reason);
         }
-        if (content === undefined || !valid()) return;
-        receive(input, suggestion(content, input.text, summary));
+        receive(input, answer);
+        // A size skip made no request. A readable reply can still lack evidence.
+        if (answer.problem === 'tooLong') continue;
+        if (answer.problem === 'invalidReply') {
+            const stop = guard.recordFailure({ aiStatus: 'rejected', aiReason: 'invalid_response' });
+            if (stop) return stop;
+        } else guard.recordSuccess();
     }
 }
 

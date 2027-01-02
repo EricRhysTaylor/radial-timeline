@@ -172,6 +172,14 @@ async function started(h: ReturnType<typeof harness>) {
 describe('Share timeline', () => {
     beforeEach(() => vi.clearAllMocks());
 
+    it('keeps the switch off and explains when Community held the first update', async () => {
+        const h = harness();
+        respondWith({ body: { ok: true, created: 0, updated: 1, projects: [] } },
+            { status: 409, body: { error: { code: 'update_held', message: 'Held.' }, held_at: '2026-11-30T21:00:00.000Z' } });
+        await expect(startTimelineSharing(h.plugin as never, h.book as never)).rejects.toMatchObject({ code: 'update_held' });
+        expect(timelineShareFor(h.plugin.settings.communityShare, h.book.id)?.enabled).not.toBe(true);
+    });
+
     it('refuses to start when duplicate IDs have no known owner', async () => {
         const h = harness();
         h.scenes.unshift({ ...h.scenes[0], title: '0 Copy', path: 'Books/Private Path/0 Copy.md' });
@@ -1350,5 +1358,53 @@ describe('A connection Community disconnected', () => {
             connection: { status: 'connected', connectionId: 'conn-2', serverDisconnect: { at: '2026-11-22T13:20:00Z', by: 'community', cause: 'disconnect' } },
         });
         expect(settings.connection.serverDisconnect).toBeUndefined();
+    });
+});
+
+vi.mock('../modals/ErtConfirmModal', () => ({ confirmWithErtModal: vi.fn() }));
+vi.mock('./sceneReleaseVault', () => ({
+    readSceneReleaseDraft: vi.fn(async () => ({ words: 2, blocks: [{ kind: 'p', runs: ['Unshared ', { em: 'words' }] }] }))
+}));
+import { confirmWithErtModal } from '../modals/ErtConfirmModal';
+import { sendPrivateManuscript } from './privateManuscript';
+
+describe('Private manuscript', () => {
+    function setup(id = 'scn_a1b2c3d4') {
+        const { plugin, book } = harness();
+        const settings = plugin.settings.communityShare;
+        settings.tier = 4;
+        settings.sceneTextLevel = true;
+        const request = respondWith(
+            { body: { ok: true, project: PROJECT_ID, request: PROJECT_ID, uses: ['editions'], ids: [id] } },
+            { body: { ok: true, project: PROJECT_ID, count: 1 } }
+        );
+        return { settings, calls: () => timelineCalls(request), send: () => sendPrivateManuscript(plugin as never, book as never, PROJECT_ID) };
+    }
+    it('sends no prose in preflight and only the approved scene content after confirmation', async () => {
+        const { send, calls } = setup();
+        vi.mocked(confirmWithErtModal).mockResolvedValueOnce(true);
+        expect(await send()).toBe(1);
+        expect(calls().map(c => c.action)).toEqual(['manuscript_check', 'manuscript_send']);
+        expect(calls()[0]).not.toHaveProperty('scenes');
+        expect(calls()[1].scenes).toEqual([{ scene_id: 'scn_a1b2c3d4', body: 'Unshared *words*', chapter: '' }]);
+    });
+    it('keeps text local after cancel or a level change during confirmation', async () => {
+        const a = setup();
+        vi.mocked(confirmWithErtModal).mockResolvedValueOnce(false);
+        expect(await a.send()).toBeNull();
+        expect(a.calls()).toHaveLength(1);
+        const b = setup();
+        vi.mocked(confirmWithErtModal).mockImplementationOnce(async () => { b.settings.sceneTextLevel = false; return true; });
+        await expect(b.send()).rejects.toMatchObject({ code: 'sharing_level_required' });
+        expect(b.calls()).toHaveLength(1);
+    });
+    it('requires Level 4 and exact scene IDs', async () => {
+        const a = setup();
+        a.settings.sceneTextLevel = false;
+        await expect(a.send()).rejects.toMatchObject({ code: 'sharing_level_required' });
+        expect(a.calls()).toHaveLength(0);
+        const b = setup('scn_00000000');
+        await expect(b.send()).rejects.toMatchObject({ code: 'scene_mismatch' });
+        expect(b.calls()).toHaveLength(1);
     });
 });

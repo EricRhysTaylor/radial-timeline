@@ -259,10 +259,10 @@ export function timelineSceneNotes(items: TimelineItem[], previous: Readonly<Rec
 }
 
 /** Scene path → its chapter title, by the one chapter resolver, in manuscript order. */
-function chapterTitles(items: TimelineItem[], book: BuildTimelineSharePayloadParams['book']): Map<string, string> {
+export function timelineChapterTitles(items: TimelineItem[], book: BuildTimelineSharePayloadParams['book']): Map<string, string> {
     const scenes = buildTimelineChapterResolverItems(items).filter((item): item is TimelineItem & { path: string } => !!item.path);
     const { chapters, chapterOf } = resolveChapters(scenes, bookChapterContext(book));
-    return new Map([...chapterOf].map(([path, index]) => [path, chapters[index].title]));
+    return new Map([...chapterOf].map(([path, index]) => [path, sharedText(chapters[index].title) ?? '']));
 }
 
 function shareItem(rows: TimelineItem[], holders: Readonly<Record<string, string>>, chapters: ReadonlyMap<string, string>): TimelineShareItem {
@@ -275,7 +275,7 @@ function shareItem(rows: TimelineItem[], holders: Readonly<Record<string, string
     const synopsis = sharedText(item.synopsis ?? item.Summary);
     const title = sharedText(item.title);
     const act = sharedText(item.act);
-    const chapter = item.path ? sharedText(chapters.get(item.path)) : undefined;
+    const chapter = item.path ? chapters.get(item.path) : undefined;
     const status = Array.isArray(item.status) ? textList(item.status) : sharedText(item.status);
     const stage = sharedText(item['Publish Stage']);
 
@@ -303,7 +303,7 @@ function shareItem(rows: TimelineItem[], holders: Readonly<Record<string, string
  */
 export function buildTimelineSharePayload(params: BuildTimelineSharePayloadParams): TimelineSharePayload {
     const holders = params.sceneIdHolders ?? sceneIdHolders(params.items);
-    const chapters = chapterTitles(params.items, params.book);
+    const chapters = timelineChapterTitles(params.items, params.book);
     const items = scenesOf(params.items).map(rows => shareItem(rows, holders, chapters));
     const title = params.labelledTitle ?? linkText(publicBookTitle(params.book, params.bookMeta?.title));
     const subtitle = sharedText(params.bookMeta?.subtitle);

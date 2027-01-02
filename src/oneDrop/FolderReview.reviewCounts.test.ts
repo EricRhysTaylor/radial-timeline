@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reviewSceneCountLabels } from './OnboardingModal';
+import { reviewSceneCountLabels } from './FolderReview';
 
 describe('Import Review counts', () => {
     const chapter = 'It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.';

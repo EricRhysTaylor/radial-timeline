@@ -24,7 +24,6 @@ import { PlanetaryTimeModal } from '../modals/PlanetaryTimeModal';
 import { openBookManager } from '../view/WelcomeScreen';
 import { BookDesignerModal } from '../modals/BookDesignerModal';
 import { CastAuditModal } from '../modals/CastAuditModal';
-import { OnboardingModal } from '../modals/OnboardingModal';
 import { TimelineScaffoldModal } from '../modals/TimelineScaffoldModal';
 import { openManuscriptReview } from '../manuscriptReview/Review';
 import { TimelineAuditModal } from '../modals/TimelineAuditModal';
@@ -221,14 +220,6 @@ export class CommandRegistrar {
             id: 'cast-audit',
             name: t('commands.castAudit'),
             callback: () => new CastAuditModal(this.app, this.plugin.settings).open()
-        });
-
-        this.plugin.addCommand({
-            id: 'onboard-manuscript',
-            name: t('commands.manuscriptImport'),
-            callback: () => {
-                new OnboardingModal(this.app, this.plugin).open();
-            }
         });
 
         this.plugin.addCommand({

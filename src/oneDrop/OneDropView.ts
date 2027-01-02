@@ -34,7 +34,9 @@ import { resumeTiming, saveTiming, timingKey } from './timingCheckpoint';
 import { getOverlappingBook } from '../utils/books';
 import { countWritten, finishImport, importBook, obsidianImportDeps, planImport, undoImport, unfinishedImport, type ImportDeps, type ImportOutcome, type Allowed, type PlannedImport } from './importBook';
 import { draftSubplotColors, drawImportWheel, importWheelSettings, type ImportWheel } from './importWheel';
-import { chooseExisting, renderDropPanel, renderDropWheel } from './dropScreen';
+import { renderDropPanel, renderDropWheel } from './dropScreen';
+import { FolderReview, pendingFolderWrite } from './FolderReview';
+import { countSceneNotes } from '../onboarding/discovery';
 import { readManuscript, titleFromSource, vaultChoice, type ManuscriptChoice, type ManuscriptFiles, type ManuscriptReading } from './readManuscript';
 import { isLeftOut, refreshSceneTitles, renderReviewPanel, renderRingColors, wordsText, type ReviewFolds, type ReviewHost } from './reviewScreen';
 
@@ -139,6 +141,8 @@ export class OneDropView extends ItemView {
         const screen = this.screen;
         try {
             await undoing;
+            await pendingFolderWrite;
+            if (screen !== this.screen) return;
             const unfinished = await unfinishedImport(this.deps);
             if (screen !== this.screen) return; // The author closed the tab.
             if (unfinished) await this.showUnfinished(unfinished, null);
@@ -153,7 +157,7 @@ export class OneDropView extends ItemView {
         await this.started;
         const item = this.app.vault.getAbstractFileByPath(path);
         if (!this.isAtDrop) new Notice(t('ui.oneDrop.oneAtATime'));
-        else if (item instanceof TFolder && chooseExisting(this.plugin, item, () => { this.leaf.detach(); onImported?.(); })) return;
+        else if (item instanceof TFolder && countSceneNotes(this.app, item.path)) this.showFolder(item.path, true, onImported);
         else if (item instanceof TFolder || item instanceof TFile) await this.read(vaultChoice(this.app, item), { onImported });
     }
 
@@ -260,12 +264,43 @@ export class OneDropView extends ItemView {
         return button;
     }
 
-    private showDrop(trouble: { message: string; showExportHelp: boolean } | null): void {
+    /** Registration and advanced extraction share the tab's lifetime. They never open a second importer. */
+    private showFolder(folder: string, existing: boolean, onImported?: () => void): void {
+        const { body, wheel, panel, foot } = this.frame(t('ui.onboardingModal.importTitle'), t('ui.onboardingModal.importBadge'));
+        const screen = this.screen;
+        if (existing) {
+            drawImportWheel(this.plugin, wheel, null, { title: '', stage: 'Zero', openScene: null, label: t('ui.oneDrop.starterLabel') })
+                .center.createDiv({ cls: 'ert-one-drop-hub__title', text: basename(folder) });
+        } else {
+            body.empty();
+            body.addClass('ert-one-drop__folder-stage');
+        }
+        foot.remove();
+        const shell = (existing ? panel : body).createDiv({ cls: 'ert-ui ert-folder-review' });
+        const review = new FolderReview(this.app, this.plugin, {
+            folder, existing, contentEl: shell.createDiv(),
+            back: () => { if (this.screen === screen) this.showDrop(null); },
+            onBookShown: () => {
+                if (this.screen === screen) this.leaf.detach();
+                onImported?.();
+            },
+        });
+        screen.register(() => review.onClose());
+        review.onOpen();
+    }
+
+    private showDrop(trouble: { message: string; showExportHelp: boolean } | null, advanced = false): void {
         const { wheel, panel, foot } = this.frame(t('ui.onboardingModal.importTitle'), t('ui.onboardingModal.importBadge'));
-        const host = { app: this.app, plugin: this.plugin, scope: this.screen, trouble, choose: (choice: ManuscriptChoice) => { void this.read(choice); }, done: () => this.leaf.detach() };
+        const host = {
+            app: this.app, plugin: this.plugin, scope: this.screen, trouble, advanced,
+            choose: (choice: ManuscriptChoice) => { void this.read(choice); },
+            showFolders: () => this.showDrop(null, true),
+            reviewFolder: (path: string, existing: boolean) => this.showFolder(path, existing),
+        };
         renderDropWheel(host, wheel);
         renderDropPanel(host, panel);
-        this.isAtDrop = true;
+        this.isAtDrop = !advanced;
+        if (advanced) new ButtonComponent(foot).setButtonText(t('ui.oneDrop.backToDrop')).onClick(() => this.showDrop(null));
         foot.createDiv({ cls: 'ert-one-drop__spacer' });
         new ButtonComponent(foot).setButtonText(t('common.cancel')).onClick(() => this.leaf.detach());
     }

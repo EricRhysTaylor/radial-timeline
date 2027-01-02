@@ -13,11 +13,10 @@ import { ONE_DROP_VIEW_TYPE, OneDropView } from './OneDropView';
 /** The one-drop tab and the command that opens it. */
 export function registerOneDrop(plugin: RadialTimelinePlugin): void {
     plugin.registerView(ONE_DROP_VIEW_TYPE, leaf => new OneDropView(leaf, plugin));
-    plugin.addCommand({
-        id: 'import-manuscript',
-        name: t('ui.onboardingModal.importTitle'),
-        callback: () => { void openOneDrop(plugin); },
-    });
+    // Obsidian stores shortcuts by ID. Both names focus the same tab, including an open draft.
+    const open = () => { void openOneDrop(plugin); };
+    plugin.addCommand({ id: 'import-manuscript', name: t('ui.onboardingModal.importTitle'), callback: open });
+    plugin.addCommand({ id: 'onboard-manuscript', name: t('commands.manuscriptImport'), callback: open });
     plugin.app.workspace.onLayoutReady(() => { void offerUnfinished(plugin); });
 }
 

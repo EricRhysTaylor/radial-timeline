@@ -4,7 +4,7 @@ import { setAccessibleLabel, setTooltip, withAccessibleLabel, withTooltip } from
 import type { App } from 'obsidian';
 import { redrawAfterTyping } from '../redrawAfterTyping';
 import { Setting as ObsidianSetting, normalizePath, Notice, ButtonComponent, ExtraButtonComponent, TextComponent, setIcon, TFile, TFolder } from 'obsidian';
-import { candidateParts } from '../../modals/OnboardingModal';
+import { candidateParts } from '../../oneDrop/FolderReview';
 import { OnboardingService } from '../../onboarding/OnboardingService';
 import { basename } from '../../onboarding/paths';
 import { closeSettings } from '../../utils/obsidianInternals';

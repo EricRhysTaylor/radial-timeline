@@ -33,6 +33,14 @@ describe('read-only onboarding discovery', () => {
     }), []);
     expect(candidates).toEqual([{ kind: 'scrivener', folder: 'Salt', sceneCount: 1, outline: 'Salt Outline.csv' }]);
   });
+  it('shows a matched custom outline without Synopsis and ignores an unrelated date sheet', async () => {
+    const candidates = await discoverOnboardingCandidates(app({
+      'Story/Outline.csv': 'Title,Act,Date,Duration,Subplot\nArrival,1,1811-10-05,2h,Home',
+      'Story/1 Arrival.txt': 'They arrived.',
+      'Tasks/Tasks.csv': 'Title,Duration\nWrite,1h',
+    }), []);
+    expect(candidates).toEqual([{ kind: 'scrivener', folder: 'Story', sceneCount: 1, outline: 'Outline.csv' }]);
+  });
   it('does not label arbitrary CSVs as Scrivener projects', async () => {
     expect(await discoverOnboardingCandidates(app({ 'Accounts/data.csv': 'Title,Price\nProduct,50' }), [])).toEqual([]);
   });

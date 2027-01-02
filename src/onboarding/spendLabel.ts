@@ -5,7 +5,7 @@
  */
 
 /**
- * Spend-label decision logic, extracted from OnboardingModal so it can be
+ * Spend-label decision logic, extracted from FolderReview so it can be
  * tested.
  *
  * It lived inside the modal, where nothing could reach it, and two rounds of

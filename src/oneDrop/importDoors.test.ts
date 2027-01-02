@@ -1,4 +1,4 @@
-/* Every import button opens one drop. Manuscript import has two doors left: its command, and one drop's own screen. */
+/* Every import button opens one drop. */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -11,7 +11,11 @@ describe('the ways into an import', () => {
         expect(holding('plugin.openImport(')).toEqual(['settings/sections/GeneralSection.ts', 'timetable/DesignerPanel.ts', 'view/TimeLineView.ts', 'view/WelcomeScreen.ts']);
     });
 
-    it('open Manuscript import from its command and from one drop alone', () => {
-        expect(holding('new OnboardingModal(')).toEqual(['oneDrop/dropScreen.ts', 'services/CommandRegistrar.ts']);
+    it('keep both commands together and mount folder review only in the One Drop tab', () => {
+        expect(holding('new OnboardingModal(')).toEqual([]);
+        expect(holding('new FolderReview(')).toEqual(['oneDrop/OneDropView.ts']);
+        for (const id of ['import-manuscript', 'onboard-manuscript']) {
+            expect(holding("id: '" + id + "'")).toEqual(['oneDrop/registerOneDrop.ts']);
+        }
     });
 });

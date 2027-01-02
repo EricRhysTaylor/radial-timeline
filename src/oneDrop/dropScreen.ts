@@ -5,13 +5,12 @@
  *
  * The drop screen: the starter timeline with "Drop your book here" in its
  * center, and beside it the other ways in. A manuscript already in the vault is
- * one click; a folder of scene notes goes to today's dialog, which adds it as
- * the book it already is.
+ * one click. The same picker serves optional folder review.
  */
 
 import { ButtonComponent, normalizePath, setIcon, TFile, TFolder, type App, type Component } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
-import { candidateParts, OnboardingModal } from '../modals/OnboardingModal';
+import { candidateParts, pausedFolder } from './FolderReview';
 import { renderScrivenerExportHelp, renderSourceParts } from '../modals/OnboardingScrivenerReview';
 import { candidatePath, countSceneNotes, discoverOnboardingCandidates } from '../onboarding/discovery';
 import { basename } from '../onboarding/paths';
@@ -31,24 +30,26 @@ export interface DropScreenHost {
     choose: (choice: ManuscriptChoice) => void;
     /** Why the last manuscript could not be read, shown above the choices. */
     trouble: { message: string; showExportHelp: boolean } | null;
-    /** The book is on the timeline without an import. */
-    done: () => void;
-}
-
-/** A folder or document in the vault. Scene notes are a book already, so today's dialog takes those. */
-export function chooseExisting(plugin: RadialTimelinePlugin, item: TFolder, done: () => void): boolean {
-    if (!countSceneNotes(plugin.app, item.path)) return false;
-    new OnboardingModal(plugin.app, plugin, { folder: item.path, onBookShown: done }).open();
-    return true;
+    advanced: boolean;
+    showFolders: () => void;
+    reviewFolder: (path: string, existing: boolean) => void;
 }
 
 function chooseFromVault(host: DropScreenHost, item: TFolder | TFile): void {
-    if (item instanceof TFolder && chooseExisting(host.plugin, item, host.done)) return;
+    if (item instanceof TFolder) {
+        const existing = countSceneNotes(host.app, item.path) > 0;
+        if (existing || host.advanced) { host.reviewFolder(item.path, existing); return; }
+    }
     host.choose(vaultChoice(host.app, item));
 }
 
 export function renderDropWheel(host: DropScreenHost, wheelHost: HTMLElement): void {
     const wheel = drawImportWheel(host.plugin, wheelHost, null, { title: '', stage: 'Zero', openScene: null, label: t('ui.oneDrop.starterLabel') });
+    if (host.advanced) {
+        setIcon(wheel.center.createDiv({ cls: 'ert-one-drop-hub__icon' }), 'folder-search');
+        wheel.center.createDiv({ cls: 'ert-one-drop-hub__title', text: t('ui.oneDrop.inThisVault') });
+        return;
+    }
     setIcon(wheel.center.createDiv({ cls: 'ert-one-drop-hub__icon' }), 'arrow-down');
     wheel.center.createDiv({ cls: 'ert-one-drop-hub__title', text: t('ui.oneDrop.dropHere') });
 
@@ -97,17 +98,27 @@ function pickFiles(host: DropScreenHost, folder: boolean): void {
 
 export function renderDropPanel(host: DropScreenHost, panel: HTMLElement): void {
     const intro = panel.createDiv({ cls: 'ert-one-drop__intro' });
-    setIcon(intro.createDiv({ cls: 'ert-one-drop__intro-icon' }), 'import');
-    intro.createDiv({ cls: 'ert-one-drop__heading', text: t('ui.oneDrop.bringIn') });
-    intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.bringInDesc') });
-    intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.onboardingModal.sceneNoteHelp') });
-    if (host.trouble) {
-        intro.createDiv({ cls: 'ert-onb-warn', text: host.trouble.message, attr: { role: 'alert' } });
-    }
-    const buttons = intro.createDiv({ cls: 'ert-one-drop__buttons' });
-    new ButtonComponent(buttons).setButtonText(t('ui.oneDrop.chooseFile')).setCta().onClick(() => pickFiles(host, false));
-    if ('webkitdirectory' in HTMLInputElement.prototype) {
-        new ButtonComponent(buttons).setButtonText(t('ui.oneDrop.chooseFolder')).onClick(() => pickFiles(host, true));
+    if (host.advanced) {
+        intro.createDiv({ cls: 'ert-one-drop__heading', text: t('ui.oneDrop.advancedFolders') });
+        intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.advancedHint') });
+        intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.advancedScope') });
+    } else {
+        setIcon(intro.createDiv({ cls: 'ert-one-drop__intro-icon' }), 'import');
+        intro.createDiv({ cls: 'ert-one-drop__heading', text: t('ui.oneDrop.bringIn') });
+        intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.bringInDesc') });
+        intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.onboardingModal.sceneNoteHelp') });
+        if (host.trouble) {
+            intro.createDiv({ cls: 'ert-onb-warn', text: host.trouble.message, attr: { role: 'alert' } });
+        }
+        const buttons = intro.createDiv({ cls: 'ert-one-drop__buttons' });
+        new ButtonComponent(buttons).setButtonText(t('ui.oneDrop.chooseFile')).setCta().onClick(() => pickFiles(host, false));
+        if ('webkitdirectory' in HTMLInputElement.prototype) {
+            new ButtonComponent(buttons).setButtonText(t('ui.oneDrop.chooseFolder')).onClick(() => pickFiles(host, true));
+        }
+        intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.quickHint') });
+        const paused = pausedFolder();
+        if (paused) new ButtonComponent(intro).setButtonText(t('ui.oneDrop.resumeFolder', { folder: basename(paused) }))
+            .onClick(() => host.reviewFolder(paused, false));
     }
 
     const found = panel.createDiv({ cls: 'ert-one-drop__section' });
@@ -126,12 +137,9 @@ export function renderDropPanel(host: DropScreenHost, panel: HTMLElement): void 
     const help = typed.querySelector('details');
     if (help && host.trouble?.showExportHelp) help.open = true;
 
-    // What only today's window does (Decision 2026-12-30, "One job for each plugin onboarding tool", step 5).
-    const more = panel.createDiv({ cls: 'ert-one-drop__section' });
-    more.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.moreInWindow', { window: t('commands.manuscriptImport') }) });
-    new ButtonComponent(more).setButtonText(t('ui.oneDrop.openWindow', { window: t('commands.manuscriptImport') })).onClick(() => {
-        new OnboardingModal(host.app, host.plugin, { onBookShown: host.done }).open();
-    });
+    if (!host.advanced && !pausedFolder()) {
+        new ButtonComponent(typed).setButtonText(t('ui.oneDrop.advancedFolders')).onClick(host.showFolders);
+    }
 
     void discoverOnboardingCandidates(host.app, (host.plugin.settings.books ?? []).map(book => book.sourceFolder)).then((candidates) => { // SAFE: a new vault has no books
         if (!found.isConnected || candidates.length === 0) return;
@@ -141,10 +149,11 @@ export function renderDropPanel(host: DropScreenHost, panel: HTMLElement): void 
             setIcon(choice.createSpan({ cls: 'ert-one-drop__found-icon' }), candidate.kind === 'word' ? 'file-text' : 'folder');
             const text = choice.createDiv({ cls: 'ert-one-drop__found-text' });
             text.createDiv({ cls: 'ert-onb-source__name', text: basename(candidate.folder) });
+            if (candidate.folder !== basename(candidate.folder)) text.createDiv({ cls: 'ert-one-drop__muted', text: candidate.folder });
             renderSourceParts(text, candidateParts(candidate));
             setIcon(choice.createSpan({ cls: 'ert-one-drop__found-icon' }), 'chevron-right');
             host.scope.registerDomEvent(choice, 'click', () => {
-                const item = host.app.vault.getAbstractFileByPath(candidatePath(candidate));
+                const item = host.app.vault.getAbstractFileByPath(host.advanced ? candidate.folder : candidatePath(candidate));
                 if (item instanceof TFolder || item instanceof TFile) chooseFromVault(host, item);
             });
         }

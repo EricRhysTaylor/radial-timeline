@@ -62,11 +62,25 @@ export function applyErtHeaderLayout(
         header.addClass(ERT_CLASSES.HEADER_NO_LEFT);
     }
 
-    // The wiki link, and a workflow video's play icon beside it when there is one.
+    // The wiki docs link stays beside the title; a workflow video's play button moves to the far right margin
+    // so the two aren't confused.
+    let hasVideoLink = false;
     nameEl.querySelectorAll('.ert-wiki-link, .ert-setting-heading-wikilink').forEach(link => {
         link.classList.add('ert-wiki-link');
-        right.appendChild(link);
+        if (link.classList.contains('ert-video-link')) {
+            hasVideoLink = true;
+            header.appendChild(link);
+        } else {
+            right.appendChild(link);
+        }
     });
+    if (hasVideoLink) {
+        header.classList.add('ert-header--has-video');
+        setting.settingEl.classList.add('ert-setting-heading--has-video');
+        if (useHeader2) {
+            headerWrapper.classList.add('ert-header2--full');
+        }
+    }
 
     nameEl.classList.add(ERT_CLASSES.SECTION_TITLE);
     main.appendChild(nameEl);

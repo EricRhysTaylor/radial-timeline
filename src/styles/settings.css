@@ -19,8 +19,8 @@
   opacity: 1;
 }
 
-/* Workflow video link: first after the title, YouTube's red play button, larger than the wiki link so it is noticed
-   (Eric, 2026-11-13). */
+/* Workflow video link: YouTube's red play button, larger than the wiki link so it is noticed
+   (Eric, 2026-11-13). On settings headings, applyErtHeaderLayout pushes it to the far right margin. */
 .ert-wiki-link.ert-video-link {
   color: var(--ert-youtube-red);
   opacity: 1;

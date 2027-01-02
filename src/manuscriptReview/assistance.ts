@@ -18,19 +18,11 @@ export function passages(rows: Passage[], choice: ScopeChoice, id: string, exclu
         .map(r => ({ id: r.id, text: cleanEvidenceBody(r.body) })).filter(r => r.text);
 }
 export type Input = ReturnType<typeof passages>[number];
-/** What the author chose to send. Kept with the review, so a redraw never widens it. */
-export class Choices {
-    scope: ScopeChoice = 'single';
-    summary = false;
-    readonly excluded = new Set<string>();
-    portion?: { id: string; text: string };
-    reset(): void { this.portion = undefined; this.excluded.clear(); }
-}
+/** The one passage the author highlighted to send. Kept with the review, so a redraw never widens it to the scene. */
+export interface Portion { id: string; text: string }
 /** The text to send. A passage no longer in its scene sends nothing until the author chooses again. */
-export function chosen(rows: Passage[], choices: Choices, id: string): Input[] {
-    const inputs = passages(rows, choices.scope, id, choices.excluded);
-    const { portion } = choices;
-    if (!portion || choices.scope !== 'single') return inputs;
+export function narrowed(inputs: Input[], portion: Portion | undefined): Input[] {
+    if (!portion) return inputs;
     return inputs.filter(input => input.id === portion.id && input.text.replace(/\r\n?/g, '\n').includes(portion.text))
         .map(input => ({ ...input, text: portion.text }));
 }

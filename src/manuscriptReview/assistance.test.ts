@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type RadialTimelinePlugin from '../main';
 import type { AIRunRequest } from '../ai/types';
-import { checkPassages, chosen, Choices, remember, retainResults, type Completed, passages, suggestion } from './assistance';
+import { checkPassages, narrowed, remember, retainResults, type Completed, passages, suggestion } from './assistance';
 
 const fake = vi.hoisted(() => ({ prepareRunEstimate: vi.fn(), run: vi.fn() }));
 vi.mock('../ai/runtime/aiClient', () => ({ getAIClient: () => fake }));
@@ -22,16 +22,13 @@ describe('Optional assistance', () => {
         fake.run.mockResolvedValue({ aiStatus: 'success', content: JSON.stringify(output) });
     });
     it('sends only the highlighted passage while it is in its scene, and nothing once it is not', () => {
-        const choices = new Choices();
-        expect(chosen(rows, choices, '0')).toEqual([{ id: '0', text: rows[0].body }]);
-        choices.portion = { id: '0', text: 'October 13' };
-        expect(chosen(rows, choices, '0')).toEqual([{ id: '0', text: 'October 13' }]);
-        expect(chosen([{ ...rows[0], body: 'At Netherfield\r\non October 13' }], Object.assign(new Choices(),
-            { portion: { id: '0', text: 'Netherfield\non' } }), '0')).toEqual([{ id: '0', text: 'Netherfield\non' }]);
-        expect(chosen([{ ...rows[0], body: 'At Netherfield in November.' }], choices, '0')).toEqual([]);
-        expect(chosen(rows, choices, '2')).toEqual([]);
-        choices.reset();
-        expect(chosen(rows, choices, '2')).toEqual([{ id: '2', text: 'Longbourn' }]);
+        const portion = { id: '0', text: 'October 13' };
+        const scene = (body: string) => passages([{ ...rows[0], body }], 'single', '0', new Set());
+        expect(narrowed(scene(rows[0].body), undefined)).toEqual([{ id: '0', text: rows[0].body }]);
+        expect(narrowed(scene(rows[0].body), portion)).toEqual([portion]);
+        expect(narrowed(scene('At Netherfield\r\non October 13'), { id: '0', text: 'Netherfield\non' })).toEqual([{ id: '0', text: 'Netherfield\non' }]);
+        expect(narrowed(scene('At Netherfield in November.'), portion)).toEqual([]);
+        expect(narrowed(passages(rows, 'single', '2', new Set()), portion)).toEqual([]);
     });
     it('sends one selected passage, no neighbour, title or excluded outline, and stops between calls', async () => {
         expect(passages(rows, 'flagged', '', new Set(['1']))).toEqual(inputs.slice(0, 1));

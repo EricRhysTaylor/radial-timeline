@@ -296,7 +296,7 @@ export async function readManuscript(source: ManuscriptFiles, options: { importA
                 const items: string[] = [];
                 const has = (pattern: RegExp) => parts.some(part => pattern.test(part));
                 if (/<w:(footnoteReference|endnoteReference)\b/.test(xml)) items.push(t('ui.dropTime.footnotes'));
-                if (has(/\/comments\.xml$/i)) items.push(t('ui.dropTime.comments'));
+                if (/<w:commentReference\b/.test(xml)) items.push(t('ui.dropTime.comments'));
                 if (/<w:txbxContent\b/.test(xml)) items.push(t('ui.dropTime.boxes'));
                 if (/<w:(ins|del|moveFrom|moveTo)\b/.test(xml)) items.push(t('ui.dropTime.revisions'));
                 if (/<w:altChunk\b/.test(xml) || has(/word\/embeddings\//)) items.push(t('ui.dropTime.other'));

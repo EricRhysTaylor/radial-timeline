@@ -81,6 +81,6 @@ export function timeEvidence(body: string) {
         date: days.size === 1 ? [...days][0] : undefined,
         passage: dates[0]?.snippet,
         duration,
-        clue: relative?.[0] ?? cue?.quote
+        clue: relative?.[0] ?? cue?.quote.trim()
     };
 }

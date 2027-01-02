@@ -104,6 +104,15 @@ describe('Saved manuscript review', () => {
         expect(validDate('1812-02-30')).toBe(false);
     });
 
+    it('names a clock only when the book or the scene has one', async () => {
+        const f = fixture([makeNote('')]);
+        const book = await f.read();
+        const impact = () => clockImpact(f.plugin, scope.folder, book.rows, 0, { ...book.rows[0].frontmatter, When: '1812-03-07' });
+        expect(impact()).toMatchObject({ text: '', warning: false });
+        Object.assign(f.settings.books[0], { homeTimeZone: 'Europe/London' });
+        expect(impact().text).toContain('Europe/London');
+    });
+
     it.each([['1812-03-09', 2], ['1812-03-07', 1]] as const)('applies compatible neighbours only (%s)', async (second, count) => {
         const f = fixture([makeNote('').replace('1812-03-06', ''), makeNote('', 'second').replace('1812-03-06', '')]);
         Object.assign(f.settings.books[0], { homeTimeZone: 'UTC' });

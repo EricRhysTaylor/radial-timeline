@@ -74,6 +74,7 @@ describe('One Drop story time', () => {
     it('offers evidence without mistaking gaps or conflicting dates for answers', () => {
         expect(timeEvidence('On October 13, 1811, the ball lasted two hours.')).toMatchObject({ date: '1811-10-13', duration: '2 h' });
         expect(timeEvidence('Two mornings later she left.')).toMatchObject({ clue: 'Two mornings later', duration: undefined });
+        expect(timeEvidence('In a few days she left.').clue).toBe('a few days');
         expect(timeEvidence('Three days later she arrived.').duration).toBeUndefined();
         expect(timeEvidence('1811-01-04 and 1811-01-05').date).toBeUndefined();
         expect(timeEvidence('1811-02-30').date).toBeUndefined();
@@ -107,13 +108,24 @@ describe('One Drop story time', () => {
 
     it('accounts for Word containers independently of paragraph extraction', async () => {
         const file = zipSync({
-            'word/document.xml': strToU8('<w:document><w:body><w:p><w:r><w:t>Writing.</w:t></w:r></w:p><w:ins/><w:del/><w:footnoteReference/><w:txbxContent/></w:body></w:document>'),
+            'word/document.xml': strToU8('<w:document><w:body><w:p><w:r><w:t>Writing.</w:t></w:r></w:p><w:ins/><w:del/><w:footnoteReference/><w:commentReference/><w:txbxContent/></w:body></w:document>'),
             'word/comments.xml': strToU8('comment'), 'word/media/image.png': new Uint8Array()
         });
         const result = await readManuscript(drop({ 'Book.docx': file }));
         if (result.kind !== 'read') throw new Error(result.kind);
         expect(result.needsConfirmation).toBe(true);
         for (const name of ['footnotes', 'comments', 'text boxes', 'tracked changes', 'images']) expect(result.warnings.join()).toContain(name);
+    });
+
+    it('asks nothing about the empty comments part that Pandoc adds to every Word file', async () => {
+        const file = zipSync({
+            'word/document.xml': strToU8('<w:document><w:body><w:p><w:r><w:t>Writing.</w:t></w:r></w:p></w:body></w:document>'),
+            'word/comments.xml': strToU8('<w:comments/>')
+        });
+        const result = await readManuscript(drop({ 'Book.docx': file }));
+        if (result.kind !== 'read') throw new Error(result.kind);
+        expect(result.needsConfirmation).toBe(false);
+        expect(result.warnings).toEqual([]);
     });
 
     it('carries supplied timing from a Markdown scene folder', async () => {

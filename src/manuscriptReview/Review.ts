@@ -63,6 +63,8 @@ class Review extends Component {
     private dirty = false;
     private lastFocus?: HTMLElement;
     private scroll = 0;
+    /** Notes the author unchecked in the open preview. A redraw keeps them. */
+    private readonly unchecked = new Set<string>();
 
     constructor(private plugin: RadialTimelinePlugin, readonly view: RadialTimelineView, private scope: Scope) { super(); }
     matchesBook(): boolean { return !this.closed && sameBook(this.plugin, this.scope); }
@@ -70,7 +72,6 @@ class Review extends Component {
 
     onload(): void {
         const { containerEl, contentEl } = this.view;
-        const win = containerEl.win;
         const focus = containerEl.ownerDocument.activeElement;
         if (focus?.instanceOf(HTMLElement)) this.lastFocus = focus;
         this.root = containerEl.createDiv({ cls: 'ert-ui ert-one-drop ert-saved-review' });
@@ -79,8 +80,9 @@ class Review extends Component {
         containerEl.addClass('ert-saved-review-open');
         this.hide = containerEl.clientWidth <= 820;
         this.events = this.addChild(new Component());
-        this.registerInterval(win.setInterval(() => {
-            if (!this.matchesBook()) {
+        // Obsidian clears these on the main window, also for a review in its own window.
+        this.registerInterval(window.setInterval(() => {
+            if (!this.closed && !this.matchesBook()) {
                 this.close();
                 new Notice(label('switched'));
             }
@@ -335,9 +337,9 @@ class Review extends Component {
             }
         }
         if (count) this.panel.createDiv({ cls: 'ert-one-drop__muted', text: label('selectedHint') });
-        if (this.store?.history.length) timeButton(foot, label('previewUndo'), () => { this.mode = 'undo'; this.render(); });
+        if (this.store?.history.length) timeButton(foot, label('previewUndo'), () => this.openPreview('undo'));
         new ButtonComponent(foot).setButtonText(label('preview')).setCta().setDisabled(!count)
-            .onClick(() => { this.mode = 'preview'; this.render(); });
+            .onClick(() => this.openPreview('preview'));
         this.panel.scrollTop = this.scroll;
         this.events.registerDomEvent(this.panel, 'scroll', () => { this.scroll = this.panel.scrollTop; });
     }
@@ -478,7 +480,7 @@ class Review extends Component {
             select.disabled = !choice || value === row.rawWhen || (value === pending?.value && pending.impact === choice.impact)
                 || !preview(row, choice, book);
             help.toggleClass('ert-onb-warn', !!effect && effect.warning);
-            help.setText(effect ? effect.text : reviewText('dateHelp'));
+            help.setText(effect && effect.text || reviewText('dateHelp'));
         };
         if (row.clue.date && row.clue.date !== row.rawWhen) {
             timeButton(line, t('ui.dropTime.suggestion', { value: row.clue.date }), () => {
@@ -488,6 +490,12 @@ class Review extends Component {
         }
         validate();
         this.events.registerDomEvent(input, 'input', validate);
+    }
+
+    private openPreview(mode: 'preview' | 'undo'): void {
+        this.unchecked.clear();
+        this.mode = mode;
+        this.render();
     }
 
     private previewChanges(head: HTMLElement, foot: HTMLElement, book: Inspection): void {
@@ -514,11 +522,11 @@ class Review extends Component {
                 return;
             }
             targets.push(target);
-            box.checked = true;
-            selected.add(target);
+            box.checked = !this.unchecked.has(path);
+            if (box.checked) selected.add(target);
             this.events.registerDomEvent(box, 'change', () => {
-                if (box.checked) selected.add(target);
-                else selected.delete(target);
+                if (box.checked) { selected.add(target); this.unchecked.delete(path); }
+                else { selected.delete(target); this.unchecked.add(path); }
                 update();
             });
             const c = target.change;
@@ -534,7 +542,8 @@ class Review extends Component {
                 card.createDiv({ cls: 'ert-one-drop__muted', text: words('first') });
             }
             if (target.impact) {
-                card.createDiv({ cls: target.impact.warning ? 'ert-onb-warn' : 'ert-one-drop__muted', text: target.impact.text });
+                const { text, warning } = target.impact;
+                if (text) card.createDiv({ cls: warning ? 'ert-onb-warn' : 'ert-one-drop__muted', text });
                 return;
             }
             const date = rows.get(path)?.rawWhen;

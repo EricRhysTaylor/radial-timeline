@@ -18,6 +18,14 @@ export function passages(rows: Passage[], choice: ScopeChoice, id: string, exclu
         .map(r => ({ id: r.id, text: cleanEvidenceBody(r.body) })).filter(r => r.text);
 }
 export type Input = ReturnType<typeof passages>[number];
+/** The one passage the author highlighted to send. Kept with the review, so a redraw never widens it to the scene. */
+export interface Portion { id: string; text: string }
+/** The text to send. A passage no longer in its scene sends nothing until the author chooses again. */
+export function narrowed(inputs: Input[], portion: Portion | undefined): Input[] {
+    if (!portion) return inputs;
+    return inputs.filter(input => input.id === portion.id && input.text.replace(/\r\n?/g, '\n').includes(portion.text))
+        .map(input => ({ ...input, text: portion.text }));
+}
 export function price(plugin: RadialTimelinePlugin, selected: Input[], summary: boolean) {
     const feature = summary ? 'SummaryRefresh' : 'TimelineAuditAI';
     return previewRun(plugin, feature, id => sceneCalls(feature, selected.map(s => s.text.length), summary ? 60 : 0, id));

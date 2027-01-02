@@ -18,10 +18,14 @@ export function clockImpact(plugin: RadialTimelinePlugin, folder: string, rows: 
         placeZoneNotes(plugin.app, plugin.settings, row, row.frontmatter), home);
     const before = read(rows[index]);
     const after = read({ ...rows[index], frontmatter: next });
-    const zone = (value: NoteTiming) => value.readsOn && zoneName(value.readsOn.zone) || reviewText('unknown');
+    const named = (value: NoteTiming) => value.readsOn && zoneName(value.readsOn.zone);
+    const zone = (value: NoteTiming) => named(value) || reviewText('unknown');
     const time = (value: NoteTiming) => value.when ? formatWhenForYaml(value.when) : t('ui.savedReview.noDate');
     const compare = (show: typeof time) => show(before) === show(after) ? show(after) : show(before) + ' → ' + show(after);
-    const lines = [reviewText('clock', { change: compare(zone), time: compare(time), home: home.text || reviewText('home') })];
+    // Without a Home time zone, name a clock only when the scene's place has one.
+    const clocks = home.text ? [reviewText('clock', { change: compare(zone), time: compare(time), home: home.text })]
+        : named(before) || named(after) ? [reviewText('sceneClock', { change: compare(zone) })] : [];
+    const lines: string[] = [];
     const evidence: unknown[] = [home.text, before, after];
     const moment = after.clock?.moment;
     if (after.problem || (next.When && !after.when)) lines.push(reviewText('checkClock'));
@@ -38,5 +42,5 @@ export function clockImpact(plugin: RadialTimelinePlugin, folder: string, rows: 
             break;
         }
     }
-    return { stamp: sha256Hex(JSON.stringify(evidence)), warning: lines.length > 1, text: lines.join(' · ') };
+    return { stamp: sha256Hex(JSON.stringify(evidence)), warning: lines.length > 0, text: [...clocks, ...lines].join(' · ') };
 }

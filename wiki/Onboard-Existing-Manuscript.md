@@ -47,71 +47,63 @@ A file with the whole book can hold text that isn't a scene: a title page, a con
 
 If Obsidian closes partway, open **Import a manuscript** again. **Finish import** writes the scenes that are missing. **Undo import** removes the notes it made, and Obsidian's **Deleted files** setting decides where they go. The folder stays, and so does a note you changed, renamed or moved.
 
-### When to use Manuscript import
+## Review in depth
 
-**Manuscript import** is the older window. Use it to change where scenes split, get help from AI, review the cast, or make character and place notes. Click **Open Manuscript import** on the new screen, or run **Radial Timeline: Manuscript import** from the Command Palette. See [Manuscript import](#manuscript-import) below.
+You can import as soon as you have looked your book over. To check it more closely first, click **Review in depth…**. It opens your draft in [Manuscript Review](Manuscript-Review). There you can:
 
-## Manuscript import
+* split a scene in two, or join two scenes;
+* link a nickname to a character, such as Lizzy to Elizabeth Bennet;
+* set each scene's date, duration and place.
 
-Manuscript import shows your draft in three steps: **Prepare**, **Confirm scenes**, then a review of the notes before they are made. On **Confirm scenes**, keep a chapter together by leaving it without breaks. Add a break where you want another note to begin.
+**Back to import** returns to your book.
 
-Every chapter comes in, also when several share a name, such as two chapters called *Jo*. If one file holds your whole book, **Confirm scenes** shows **Check this text** above the chapters when there is something to check. It works as on the new screen: turn off what isn't part of your book. Do this before you ask for AI help, because only the text that is turned on is sent.
+After the import, you can set dates, durations, names and places in the same review. Split and join scenes before you import.
 
-### Sources
+## Advanced folder review
 
-* **Scrivener export:** export one text or Markdown file per scene using **File → Export → Files**. Preserve the binder hierarchy and enable numbered filenames. Export **Outliner Contents as CSV** with Title, Synopsis, and the metadata columns you want to carry, covering the same manuscript selection. Put the CSV beside the exported files or in their parent folder, then copy the export into your vault. Raw `.scriv` projects and RTF exports are not supported.
-* **Word document:** use one `.docx` for the manuscript. Heading 1–3 and Title styles supply its chapter structure. Combine per-scene Word files before importing.
-* **One big file:** use a text, Markdown, or HTML manuscript. Its divisions and scene markers supply the starting structure. Convert PDFs before importing.
+Use this to make character and place notes, or to have AI fill in scene details. Click **Advanced folder review** on the first screen and choose a folder in your vault. Give each manuscript its own folder, because every manuscript file in the folder is read.
 
-Onboarding detects the source type; you can override it during **Prepare**.
+### A Scrivener export with an outline
 
-### Find and check a Scrivener export
+The review opens on the outline. Check where each column goes. Under **Your timeline**, turn on **Create a note for each character** or **Create a note for each place** if you want them. Then import. This needs no AI.
 
-Choose a suggested export or select its folder yourself. Suggestions are local, read-only checks for potential manuscripts, not proof that an export is complete.
+If the outline and the files don't line up, **Check this export** lists each problem. Fix it in Scrivener and click **Check again**, or click **Continue anyway**. The order comes from the outline. Without one, it comes from the numbers in the file names.
 
-When a CSV is supplied, **its row order determines narrative order**, even if filename numbering differs. Rows match scene files by document title. Without a CSV, numbered filenames supply the order.
+### A Word file, one big file or a folder of scenes
 
-Missing scene files, duplicate-title ambiguity, and scene files absent from the supplied outline appear in the export review. Inspect the scene and outline lists, correct the export in Scrivener, and choose **Recheck export**. When the review offers **Continue anyway**, you can proceed with the available material after reading the reported problems. Without a CSV, scene-only import is supported with a warning. Some unmatched outline rows may be folders or empty placeholders; check them against the binder. A Word Count column can help identify missing prose documents, but it is not required metadata to manage.
+1. **Prepare.** Keep **Structure only — no AI**, or choose **AI assisted**. AI works on computers only.
+2. **Confirm scenes.** Keep a chapter in one note, or add a break where you want another note to begin. A separator such as `***`, `---` or `⁂` on its own line is already a break. For a file with the whole book, **Check this text** lists text that may not be part of it. Turn that text off before you ask for AI help, because only the text that is turned on is sent.
+3. Click **Continue**, or **Read scenes with AI**.
+4. **Review.** Look through the scene notes. Turn on **Create Character profiles** or **Create Place profiles** to make a note for each one. You see these two when you use AI, or when your files already name characters or places.
+5. Click **Apply — write 61 scenes**. The button shows your own number. Radial Timeline makes a new `<Folder> RT` folder and adds the book.
 
-### With or without AI
+Chapters that share a name, such as two called *Jo*, each get their own note.
 
-**Structure only — no AI** is the default. No model or API key is required, and onboarding makes no AI requests in this mode. It uses document structure and scene markers, carries exported synopses and metadata, and leaves missing synopses for you to write.
+### With AI
 
-Choose **AI assisted** explicitly if you want AI splitting or generated summaries. Configure an available provider under [Settings → AI](Settings-AI) before using that mode.
+Turn on **Enable AI features** and choose a model in [Settings → AI](Settings-AI) first. Then **Run AI with** lets you pick your cloud provider or a **Local model**, and shows the estimated cost.
 
-#### Cloud or Local AI for a Single File
+**Suggest scene breaks with AI** helps with long chapters that have no breaks. **Read scenes with AI** drafts each scene's synopsis, characters, places and time.
 
-With **AI assisted** selected, choose a validated **Local model** or your configured cloud provider under **Run AI with**. The review panel shows the model and estimated cost or **Local model**.
+If the reading stops partway, the scenes it has read are kept:
 
-On **Confirm scenes**, use **Suggest scene breaks with AI** beside the chapter list if you want help splitting unmarked chapters. Review or adjust the breaks, then choose **Read scenes with AI** to draft scene notes. You can skip suggestions and read the scenes as shown.
+1. Close the review and open **Import a manuscript** again.
+2. Click **Resume review of** your folder.
+3. Click **Resume extraction** to read the remaining scenes. Or click **Continue without more AI** to keep the text of every scene and fill in the rest yourself.
 
-<img src="images/release-7-5-onboarding-cloud.png" alt="Cloud AI onboarding of a large single-file manuscript, showing Claude Opus 5.5, an estimate, and chapter review" width="440">
-
-### Review and apply
-
-1. **Prepare:** choose the source type and import mode, check export readiness, and confirm how narrative order is determined.
-2. **Confirm scenes:** review boundaries and titles, choose the book's Publish Stage, and map exported metadata. The mapping table proposes fields and shows example values. Map a column to a Radial Timeline property, keep it as a custom field, or ignore it. For a column representing a subplot, choose **Mark scenes with this subplot (column name)**. When the boundaries are ready, click **Read scenes with AI** or, for a structure-only import, **Continue**.
-3. **Review and apply:** inspect the proposed scene notes before approving their creation. Onboarding writes a separate `<Book> RT` folder and registers the imported book.
-
-Metadata mappings are applied once when the imported notes are created. They do not change the [Settings key remapper](Settings-Advanced), and you do not repeat them every time the plugin runs. ACT folders determine acts when present; otherwise the import allocates acts by position. Review the proposed acts and subplots before applying.
-
-**Scene markers:** a separator such as `***`, `---`, `⁂`, or a heading on its own line can force a scene break. Review the resulting boundaries before applying.
+The review is kept until you close Obsidian. **Cancel** discards it, and so does choosing another folder.
 
 ### Review cast
 
-Review cast is available for AI-assisted single-file and Word imports. Scrivener exports skip this step.
-
-When the scene preview contains at least two eligible character names, open **Review cast** above the proposed scenes. Select a character to see their scenes and the proposed `Character` links. A title difference such as Darcy and Mr. Darcy opens the review automatically. Each scene starts with **Keep separate**.
+When your scenes name two or more characters, **Review cast** is at the top of the **Review** step. Use it when one character has two names, such as Darcy and Mr. Darcy. Choose a character to see their scenes. Each scene starts on **Keep separate**.
 
 - **Merge into Mr. Darcy** uses `[[Mr. Darcy]]`.
-- **Alias of Mr. Darcy** uses `[[Mr. Darcy|Darcy]]` so readers see Darcy. If every occurrence uses this alias for the same person and no sibling Darcy note exists, a newly created character bio also lists Darcy under `aliases`.
+- **Alias of Mr. Darcy** uses `[[Mr. Darcy|Darcy]]`, so you still see Darcy in the scene's properties.
 
-When the same name appears in several scenes, choose a merge or alias under **All scenes**. Uncheck any scene to keep its original name. The included count and links update immediately. **Choose per scene** keeps the staged choices and lets you adjust them individually. **Keep all separate** clears the choices for this name. Review the links before Apply writes the new book. Existing aliases and folder links stay in place. You can still review the other names in the same scene.
+Under **All scenes**, choose one of these for every scene at once. Then uncheck a scene to keep its original name, or choose **Choose per scene** to set each one.
 
-Both choices count the character once per scene. When two names in one scene point to the same person, the first entry keeps its position and label. Check the preview before applying. Your manuscript text and existing bios stay unchanged.
+## After the import
 
-For an existing book, open **Cast audit** from the command palette. Choose two characters to compare their linked notes, books, aliases and possible YAML links. This read-only preview uses the active book’s scene properties. It makes no AI requests and never merges files.
+Click **Open Manuscript Review** in the notice, or open [Manuscript Review](Manuscript-Review) any time later. The new notes use the [scene properties](YAML-Frontmatter) that draw the timeline. Add dates and durations for [Chronologue](Chronologue-Mode), and beats for [Gossamer](Gossamer-Mode).
 
-You can close and resume a review while Obsidian remains open. Restarting Obsidian clears the in-memory review session.
-
-The imported notes use the [scene properties](YAML-Frontmatter) that drive the timeline. Review dates and durations for Chronologue and add beat notes for Gossamer. To explore a finished example first, open the [Pride & Prejudice sample vault](Sample-Vault).
+To compare two character notes, run **Cast audit** from the Command Palette. To explore a finished example, open the [Pride & Prejudice sample vault](Sample-Vault).

@@ -10,7 +10,7 @@ import { timeButton } from '../oneDrop/timeReview';
 import type { Sections } from './castPanel';
 import { reviewText as copy } from './clockImpact';
 import { sha256Hex } from '../utils/sha256';
-import { checkPassages, remember, retainResults, passages, price, type Passage, type ScopeChoice } from './assistance';
+import { checkPassages, narrowed, remember, retainResults, passages, price, type Passage, type ScopeChoice } from './assistance';
 
 type Scene = Passage & { context?: string; frontmatter: Record<string, unknown> };
 
@@ -26,9 +26,9 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
     const content = host.createDiv({ cls: 'ert-cast-results' });
     const results = host.createDiv({ cls: 'ert-cast-results' });
     let generation = 0;
-    let choice: ScopeChoice = 'single';
+    // Nothing is chosen until the author chooses, so a redraw can't offer a scene they left out.
+    let choice: ScopeChoice | undefined = state.portion && 'single';
     let summary = false;
-    let portion = '';
     const excluded = new Set<string>();
     const settings = () => JSON.stringify([plugin.settings.aiSettings, plugin.settings.activeBookId, plugin.settings.planetaryProfiles,
         plugin.settings.enableAiSceneAnalysis, plugin.getActiveBook()?.homeTimeZone]);
@@ -114,17 +114,18 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
         for (const key of ['single', 'flagged', 'whole'] as const) {
             timeButton(scopes, copy(key, { count: key === 'flagged' ? rows.filter(r => r.flagged).length : rows.length }), () => {
                 choice = key;
-                portion = '';
+                state.portion = undefined;
                 excluded.clear();
                 draw();
             }, choice === key);
         }
+        if (!choice) return;
+        const portion = state.portion?.text;
         const eligible = passages(rows, choice, row.id, new Set());
         const inScope = choice === 'single' ? 1 : choice === 'whole' ? rows.length : rows.filter(r => r.flagged).length;
         if (eligible.length < inScope) content.createDiv({ cls: 'ert-one-drop__muted',
             text: copy('noText', { count: inScope - eligible.length }) });
-        const selected = eligible.filter(s => !excluded.has(s.id)).map(s => ({ ...s }));
-        if (portion && choice === 'single' && selected.length) selected[0].text = portion;
+        const selected = narrowed(passages(rows, choice, row.id, excluded), state.portion);
         const plan = available() && selected.length ? price(plugin, selected, summary) : null;
         const preview = content.createDiv({ cls: 'ert-cast-proposal' });
         if (plan) {
@@ -157,7 +158,8 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
                 timeButton(list, copy(portion ? 'allText' : 'portion'), () => {
                     const marked = area.value.slice(area.selectionStart, area.selectionEnd).trim();
                     if (!portion && !marked) return;
-                    portion = portion ? '' : marked;
+                    state.portion = portion ? undefined : { id: input.id, text: marked };
+                    state.focus = input.id;
                     draw();
                 });
             } else {
@@ -231,13 +233,13 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
     };
     scope.registerDomEvent(picker, 'change', () => {
         state.focus = picker.value;
-        portion = '';
+        if (ai) state.portion = undefined;
         excluded.clear();
         draw();
     });
     if (ai) {
         refreshResults(true);
-        scope.registerInterval(panel.win.setInterval(() => {
+        scope.registerInterval(window.setInterval(() => {
             const changed = settings() !== initial || !current();
             if (changed) refreshResults();
             if (invalidate && (changed || !panel.isShown())) invalidate();

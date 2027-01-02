@@ -103,9 +103,17 @@ export function renderDropPanel(host: DropScreenHost, panel: HTMLElement): void 
         intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.advancedHint') });
         intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.advancedScope') });
     } else {
-        setIcon(intro.createDiv({ cls: 'ert-one-drop__intro-icon' }), 'import');
         intro.createDiv({ cls: 'ert-one-drop__heading', text: t('ui.oneDrop.bringIn') });
-        intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.oneDrop.bringInDesc') });
+        const formats = intro.createEl('ul', { cls: 'ert-one-drop__formats' });
+        for (const [icon, label] of [
+            ['notebook-tabs', t('ui.oneDrop.scrivenerExport')],
+            ['file-text', t('ui.oneDrop.wordFile')],
+            ['folder-open', t('ui.oneDrop.sceneFolder')],
+        ]) {
+            const item = formats.createEl('li');
+            setIcon(item.createSpan({ attr: { 'aria-hidden': 'true' } }), icon);
+            item.createSpan({ text: label });
+        }
         intro.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.onboardingModal.sceneNoteHelp') });
         if (host.trouble) {
             intro.createDiv({ cls: 'ert-onb-warn', text: host.trouble.message, attr: { role: 'alert' } });

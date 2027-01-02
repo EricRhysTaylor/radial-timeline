@@ -207,6 +207,35 @@ body:not(.is-mobile) .workspace-leaf-content[data-type="radial-timeline-one-drop
   height: 32px;
 }
 
+.ert-one-drop__formats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--ert-gap-sm);
+  width: 100%;
+  max-width: 32em;
+  list-style: none;
+  margin: var(--ert-gap-sm) 0;
+  padding: 0;
+}
+
+.ert-one-drop__formats > li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ert-gap-xs);
+  padding: 0;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.ert-one-drop__formats .svg-icon {
+  display: block;
+  width: 1.6em;
+  height: 1.6em;
+  color: var(--text-accent);
+}
+
 .ert-one-drop__heading {
   font-size: var(--font-ui-larger);
   font-weight: var(--font-semibold);

@@ -429,7 +429,8 @@ class Review extends Component {
             });
             const c = target.change;
             const old = c.absent ? label('absent') : c.original || label('empty');
-            const next = c.absent ? c.value : c.replacement.trim();
+            // A new cast property can contain several links. Its first entry may determine POV.
+            const next = c.absent && !c.cast ? c.value : c.replacement.trim();
             const values = card.createDiv({ cls: 'ert-saved-review__values' });
             values.createEl('strong', { text: c.key });
             values.createEl('code', { text: undo ? next : old });

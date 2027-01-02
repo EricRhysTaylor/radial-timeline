@@ -106,8 +106,13 @@ export function directory(app: App, mapping: Mapping) {
     });
     for (const file of app.vault.getMarkdownFiles()) {
         const fm = app.metadataCache.getFileCache(file)?.frontmatter;
-        const raw: unknown = fm?.aliases ?? fm?.Aliases ?? fm?.alias;
-        const aliases = (Array.isArray(raw) ? raw : [raw]).filter((s): s is string => typeof s === 'string');
+        const aliases: string[] = [];
+        for (const [key, raw] of Object.entries(fm ?? {})) {
+            if (!/^alias(?:es)?$/i.test(key)) continue;
+            // A legacy scalar can list several names. Preserve literal commas in list entries.
+            if (typeof raw === 'string') aliases.push(raw, ...raw.split(','));
+            else if (Array.isArray(raw)) aliases.push(...raw.filter((s): s is string => typeof s === 'string'));
+        }
         const key = Object.keys(fm ?? {}).find(k => lower(k) === 'class' || mapping?.[k] === 'Class');
         const kind: unknown = key && fm?.[key];
         const person = { file, aliases, character: (Array.isArray(kind) ? kind : [kind]).some(c => typeof c === 'string' && lower(c) === 'character'),

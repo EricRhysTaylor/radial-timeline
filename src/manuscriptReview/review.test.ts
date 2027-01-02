@@ -251,6 +251,27 @@ describe('Scene cast links', () => {
             frontmatter: { Class: 'Character', aliases: file === bio ? [] : ['Lizzy'] }
         }) });
         expect(proof()).toBeNull();
+        Object.assign(f.plugin.app.metadataCache, { getFileCache: (file: typeof bio) => ({
+            frontmatter: { Class: 'Character', aliases: file === bio ? [] : 'Jenny, LIZZY' }
+        }) });
+        expect(proof()).toBeNull();
+    });
+
+    it('keeps every approved link in order when the character property is absent', async () => {
+        const f = mockCast(makeNote(''));
+        const first = await prepare(f);
+        const book = await f.read();
+        const row = book.rows[0];
+        const field = castField(row.rawFields, book.mapping)!;
+        const proof = directory(f.plugin.app, book.mapping).proof('Jane', 'Jane Bennet', field, row.path)!;
+        const second = { name: 'Jane', target: 'Jane Bennet', mode: 'alias' as const, proof };
+        const pick = { ...selection(row, linkFor(second)), cast: [...first!.change.cast!, second] };
+        f.store.save([pick]);
+        const target = preview(row, pick, book)!;
+        expect(target.change.absent).toBe(true);
+        expect(target.change.replacement.trim()).toBe('"Players": ["[[Elizabeth Bennet|Lizzy]]","[[Jane Bennet|Jane]]"]');
+        expect((await f.commit([target])).applied).toHaveLength(1);
+        expect(f.files[0].text).toContain(target.change.replacement);
     });
 
     it('preserves linked paths and refuses conflicting identities or malformed properties', async () => {

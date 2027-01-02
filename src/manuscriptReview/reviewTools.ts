@@ -237,7 +237,7 @@ export function renderTools(panel: HTMLElement, plugin: RadialTimelinePlugin, sc
     });
     if (ai) {
         refreshResults(true);
-        scope.registerInterval(panel.win.setInterval(() => {
+        scope.registerInterval(window.setInterval(() => {
             const changed = settings() !== initial || !current();
             if (changed) refreshResults();
             if (invalidate && (changed || !panel.isShown())) invalidate();

@@ -230,7 +230,7 @@ export function renderCast(panel: HTMLElement, options: Options): void {
         if (field) card.createDiv({ cls: 'ert-one-drop__muted', text: field.key + ' · ' + (field.entries.join(', ') || copy('empty')) });
         const explain = (entries: string[]) => {
             const impact = options.impact?.(scene, entries);
-            if (impact) card.createDiv({ cls: impact.warning ? 'ert-onb-warn' : 'ert-cast-proposal', text: impact.text });
+            if (impact?.text) card.createDiv({ cls: impact.warning ? 'ert-onb-warn' : 'ert-cast-proposal', text: impact.text });
         };
         if (current && edits.length) explain(current);
         if (stale) card.createDiv({ cls: 'ert-onb-warn', text: copy('locked') });

@@ -8,6 +8,7 @@
  * record, so Undo and Redo step between whole records.
  */
 
+import type { CastEdit } from '../manuscriptReview/cast';
 import { applyMetadataMappingToModel, proposeScrivenerAutomap, type ScrivenerFieldTarget } from '../onboarding/adapters/scrivenerAdapter';
 import { flattenScenes, type ManuscriptModel } from '../onboarding/adapters/manuscriptModel';
 import type { SceneProposal, StructureOnlyImport } from '../onboarding/OnboardingService';
@@ -22,6 +23,7 @@ import { spreadActs, SPREADS, type Spread } from './spreadActs';
 
 /** What the author changed on one scene; an absent property is as the files had it. */
 interface SceneEdit {
+    cast?: CastEdit[];
     title?: string;
     synopsis?: string;
     subplots?: string[];

@@ -2,7 +2,7 @@ import { MarkdownView, type TFile } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { getOverlappingBook, getTimelineScope } from '../utils/books';
 import { isPathInExplicitFolderScope } from '../utils/pathScope';
-import { getActiveFrontmatterMappings, normalizeFrontmatterKeys, frontmatterValueToText } from '../utils/frontmatter';
+import { canonicalizeFrontmatterKey, getActiveFrontmatterMappings, normalizeFrontmatterKeys, frontmatterValueToText } from '../utils/frontmatter';
 import { readFrontmatterText, frontmatterValues } from '../utils/frontmatterText';
 import { readSceneId } from '../utils/sceneIds';
 import { homeClockForFolder, placeZoneNotes } from '../utils/sceneTiming';
@@ -23,6 +23,8 @@ export interface Row extends SharedSceneNote {
     key: string | null;
     span: string;
     duplicate: boolean;
+    castSafe: boolean;
+    rawFields: Record<string, unknown>;
     editing: boolean;
     earlier?: string;
     references: string[];
@@ -72,8 +74,8 @@ export function selection(row: Row, value: string): Selection {
         before: sha256Hex(row.content), value };
 }
 
-export function matches(row: Row | undefined, choice: Selection, undo = false): row is Row {
-    return !!row && !row.editing && !row.duplicate && !!row.key && row.identity === choice.id && row.path === choice.path &&
+export function matches(row: Row | undefined, choice: Selection, undo = false, cast = false): row is Row {
+    return !!row && !row.editing && !row.duplicate && (cast ? row.castSafe : !!row.key) && row.identity === choice.id && row.path === choice.path &&
         row.context === choice.context && (undo || (choice.before === sha256Hex(row.content) && choice.revision === row.revision));
 }
 
@@ -88,7 +90,7 @@ export async function inspect(plugin: RadialTimelinePlugin, scope: Scope) {
     const files = scopedFiles(plugin, scope);
     const failures: string[] = [];
     const copies = new Map<string, number>();
-    const fields = new Map<TFile, { content: string; revision: number; key: string | null }>();
+    const fields = new Map<TFile, Pick<Row, 'content' | 'revision' | 'key' | 'rawFields' | 'castSafe'>>();
     const records: SceneData[] = [];
     const versions = new Map(files.map(file => [file.path, file.stat.mtime + '/' + file.stat.size]));
     await Promise.all(files.map(async file => {
@@ -103,7 +105,9 @@ export async function inspect(plugin: RadialTimelinePlugin, scope: Scope) {
             if (String(fm.Class).toLowerCase() !== 'scene') return;
             const id = readSceneId(fm);
             if (id) copies.set(id, (copies.get(id) ?? 0) + 1);
-            fields.set(file, { content, revision, key: durationKey(text, mapping) });
+            const castSafe = text.fields.filter(f => canonicalizeFrontmatterKey(f.key, mapping) === 'Class').length === 1 &&
+                text.fields.filter(f => /^(?:id|scene[ _-]?id)$/i.test(f.key) || canonicalizeFrontmatterKey(f.key, mapping) === 'ID').length <= 1;
+            fields.set(file, { content, revision, key: durationKey(text, mapping), rawFields: frontmatterValues(text), castSafe });
             const label = extractSceneNumberLabel(file.name);
             records.push({ file, frontmatter: fm, sceneNumber: label ? Number(label) : null, sceneNumberLabel: label,
                 body: text.tail.replace(/^---[ \t]*\r?\n?/, '').trim() });

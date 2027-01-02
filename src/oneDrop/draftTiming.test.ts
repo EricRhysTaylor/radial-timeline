@@ -1,3 +1,5 @@
+import { draftCast, withCast } from './draftCast';
+import { directory, excerpt } from '../manuscriptReview/cast';
 import { describe, expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
 import type { App } from 'obsidian';
@@ -164,5 +166,48 @@ describe('One Drop story time', () => {
         expect(result.warnings.join()).toContain('2 Field Notes.md');
         expect(result.model.chapters.flatMap(c => c.scenes.map(s => s.rawText))).toEqual(['Hello.', 'Goodbye.']);
         expect(await readManuscript(drop({ ...files, 'Book/4 Broken.txt': 'a\0b' }))).toMatchObject({ kind: 'stopped', omit: 'Book/4 Broken.txt' });
+    });
+});
+
+describe('Named aliases in the import draft', () => {
+    it('keeps selections on the source scene, excludes other mentions and restores only approved links', async () => {
+        const { edits, build } = await fixture();
+        const history = new EditHistory(edits);
+        const book = build(edits);
+        const mapping = { Players: 'Character' };
+        const first = draftCast(book, edits, mapping, 'Novel RT')[0];
+        let storage: unknown;
+        const app = { vault: { getMarkdownFiles: () => [] }, workspace: { iterateAllLeaves: () => {} },
+            metadataCache: { getFirstLinkpathDest: () => null },
+            saveLocalStorage: (_: string, value: unknown) => { storage = value; }, loadLocalStorage: () => storage
+        } as unknown as App; // SAFE: local draft fixture
+        const proof = directory(app, mapping).proof('Lizzy', 'Elizabeth Bennet', first.field!, first.path)!;
+        const cast = [{ name: 'Lizzy', target: 'Elizabeth Bennet', proof, mode: 'alias' as const }];
+        history.commit(editScene(edits, 0, { cast }));
+        history.undo();
+        expect(history.current.scenes[0]).toBeUndefined();
+        history.redo();
+        saveTiming(app, 'fixture', history.current);
+        expect(JSON.stringify(storage)).not.toContain('lasted two hours');
+        const resumed = resumeTiming(app, 'fixture', edits, draftTimings(plugin, book, 'Novel RT'))!;
+        expect(resumed.scenes[0].cast).toEqual(cast);
+        const proposals = withCast(app, book, resumed, mapping, 'Novel RT')!;
+        expect(proposals[0].frontmatter?.Players).toEqual(['[[Elizabeth Bennet|Lizzy]]']);
+        expect(proposals[0].frontmatter?.Character).toBeUndefined();
+        expect(proposals[1]).toBe(book.proposals[1]);
+        expect(withCast(app, book, resumed, undefined, 'Novel RT')).toBeNull();
+        const plan = planImport({ ...book, proposals, title: 'Novel', folder: 'Novel RT' },
+            { ...plugin.settings, enableCustomMetadataMapping: true, frontmatterMappings: mapping }, 'test');
+        expect(plan.notes[0].content).toContain('[[Elizabeth Bennet|Lizzy]]');
+        expect(plan.notes[0].content).not.toContain('Character:');
+        expect(plan.notes[1].content).not.toContain('Lizzy');
+        expect(plan.notes[0].content).toContain('The ball lasted two hours.');
+    });
+
+    it('recognizes whole mentions, never assigning a sister from a title or dialogue', () => {
+        expect(excerpt('“We ought to tell Lizzy,” Jane said.', 'Lizzy')).toContain('Lizzy');
+        expect(excerpt('Miss Bennet', 'Elizabeth Bennet')).toBeUndefined();
+        expect(excerpt('Lizzyann', 'Lizzy')).toBeUndefined();
+        expect(excerpt('Ask Mrs. Darcy.', 'Mrs. Darcy')).toContain('Darcy');
     });
 });

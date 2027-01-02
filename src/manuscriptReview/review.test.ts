@@ -1,3 +1,4 @@
+import { directory, castField, linkFor, revise } from './cast';
 import { describe, expect, it } from 'vitest';
 import { MarkdownView } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
@@ -174,5 +175,113 @@ describe('Saved manuscript review', () => {
         expect(resumed.pending.map(p => p.path)).toEqual([f.files[1].path]);
         expect(restoreTarget(fresh.rows[0], resumed.history[0], fresh)).not.toBeNull();
         expect(checkedEdit(f.files[0].text, { ...resumed.history[0], original: 'foreign' }, fresh.mapping, true)).toBeNull();
+    });
+});
+
+describe('Scene cast links', () => {
+    function mockCast(body: string) {
+        const f = fixture([body]);
+        Object.assign(f.settings, { frontmatterMappings: { Players: 'Character' } });
+        Object.assign(f.plugin.app.metadataCache, { getFileCache: () => null });
+        return f;
+    }
+    async function prepare(f: ReturnType<typeof mockCast>) {
+        const book = await f.read();
+        const row = book.rows[0];
+        const field = castField(row.rawFields, book.mapping)!;
+        const proof = directory(f.plugin.app, book.mapping).proof('Lizzy', 'Elizabeth Bennet', field, row.path)!;
+        const choice = { name: 'Lizzy', target: 'Elizabeth Bennet', mode: 'alias' as const, proof };
+        const pick = { ...selection(row, linkFor(choice)), cast: [choice] };
+        f.store.save([pick]);
+        return preview(row, pick, book);
+    }
+
+    it.each([
+        ['', '"Players": ["[[Elizabeth Bennet|Lizzy]]"]'],
+        ['Players: []\n', 'Players: ["[[Elizabeth Bennet|Lizzy]]"]'],
+        ['Character: # empty\n', 'Character: ["[[Elizabeth Bennet|Lizzy]]"] # empty'],
+        ['Players: Lizzy\n', 'Players: ["[[Elizabeth Bennet|Lizzy]]"]'],
+        ['Players: ["[[Darcy]]", "Lizzy"] # keep\n', 'Players: ["[[Darcy]]", "[[Elizabeth Bennet|Lizzy]]"] # keep'],
+        ['Players:\n  - "[[People/Jane|Jane]]" # keep\n  - "[[Lizzy]]" # her\n',
+            'Players:\n  - "[[People/Jane|Jane]]" # keep\n  - "[[Elizabeth Bennet|Lizzy]]" # her'],
+        ['Players:\n  - "[[People/Jane|Jane]]" # keep\n', 'Players:\n  - "[[People/Jane|Jane]]" # keep\n  - "[[Elizabeth Bennet|Lizzy]]"']
+    ])('round-trips character links without reformatting neighboring values (%s)', async (field, expected) => {
+        const original = makeNote(field).replace('The ball', 'Lizzy said the ball').replaceAll('\n', '\r\n');
+        const f = mockCast(original);
+        const target = await prepare(f);
+        expect(target).not.toBeNull();
+        expect(f.files[0].text).toBe(original);
+        expect((await f.commit([target!])).applied).toHaveLength(1);
+        expect(f.files[0].text).toContain(expected.replaceAll('\n', '\r\n'));
+        expect(f.files[0].text).toContain('Lizzy said the ball');
+        expect(f.stored()).not.toContain('said the ball');
+        const reopened = f.state();
+        const book = await f.read();
+        const undo = restoreTarget(book.rows[0], reopened.history[0], book);
+        expect(undo).not.toBeNull();
+        expect((await f.commit([undo!], reopened)).applied).toHaveLength(1);
+        expect(f.files[0].text).toBe(original);
+    });
+
+    it('skips a changed profile, claimed alias, ambiguous links, and a later edit on undo', async () => {
+        const f = mockCast(makeNote('Players: []\n'));
+        const target = await prepare(f);
+        const bio = { ...f.files[0], basename: 'Elizabeth Bennet', path: 'Profiles/Elizabeth Bennet.md' };
+        Object.assign(f.plugin.app.metadataCache, { getFileCache: () => ({ frontmatter: { Class: 'Character' } }),
+            getFirstLinkpathDest: () => bio });
+        f.files.push(bio);
+        expect((await f.commit([target!])).skipped).toHaveLength(1);
+        const linked = await prepare(f);
+        f.hooks.beforeWrite = () => { bio.stat.mtime++; };
+        expect((await f.commit([linked!])).skipped).toHaveLength(1);
+        f.hooks.beforeWrite = () => {};
+        const fresh = await prepare(f);
+        expect((await f.commit([fresh!])).applied).toHaveLength(1);
+        const book = await f.read();
+        const undo = restoreTarget(book.rows[0], f.store.history[0], book)!;
+        f.files[0].text += 'Later';
+        expect((await f.commit([undo])).skipped).toHaveLength(1);
+        expect(f.files[0].text).toContain('Later');
+        const field = castField({}, undefined)!;
+        const proof = () => directory(f.plugin.app, undefined).proof('Lizzy', 'Elizabeth Bennet', field, 'Novel/Ball.md');
+        f.files.push({ ...bio, path: 'Other/Elizabeth Bennet.md' });
+        expect(proof()).toBeNull();
+        f.files.pop();
+        Object.assign(f.plugin.app.metadataCache, { getFileCache: (file: typeof bio) => ({
+            frontmatter: { Class: 'Character', aliases: file === bio ? [] : ['Lizzy'] }
+        }) });
+        expect(proof()).toBeNull();
+        Object.assign(f.plugin.app.metadataCache, { getFileCache: (file: typeof bio) => ({
+            frontmatter: { Class: 'Character', aliases: file === bio ? [] : 'Jenny, LIZZY' }
+        }) });
+        expect(proof()).toBeNull();
+    });
+
+    it('keeps every approved link in order when the character property is absent', async () => {
+        const f = mockCast(makeNote(''));
+        const first = await prepare(f);
+        const book = await f.read();
+        const row = book.rows[0];
+        const field = castField(row.rawFields, book.mapping)!;
+        const proof = directory(f.plugin.app, book.mapping).proof('Jane', 'Jane Bennet', field, row.path)!;
+        const second = { name: 'Jane', target: 'Jane Bennet', mode: 'alias' as const, proof };
+        const pick = { ...selection(row, linkFor(second)), cast: [...first!.change.cast!, second] };
+        f.store.save([pick]);
+        const target = preview(row, pick, book)!;
+        expect(target.change.absent).toBe(true);
+        expect(target.change.replacement.trim()).toBe('"Players": ["[[Elizabeth Bennet|Lizzy]]","[[Jane Bennet|Jane]]"]');
+        expect((await f.commit([target])).applied).toHaveLength(1);
+        expect(f.files[0].text).toContain(target.change.replacement);
+    });
+
+    it('preserves linked paths and refuses conflicting identities or malformed properties', async () => {
+        const edit = { name: 'Lizzy', target: 'Elizabeth Bennet', mode: 'merge' as const, proof: 'test' };
+        expect(revise(['[[Lizzy]]'], [edit])).toEqual(['[[Elizabeth Bennet]]']);
+        expect(revise(['[[Sisters/Jane|Lizzy]]'], [edit])).toBeNull();
+        expect(revise([], [{ ...edit, target: 'X]]\nWhen: 1' }])).toBeNull();
+        expect(castField({ Character: [], Players: ['Jane'] }, { Players: 'Character' })).toBeNull();
+        for (const bad of ['Players: &cast ["Lizzy"]\n', 'Players: ["[[Other|Lizzy]]"]\n']) {
+            expect(await prepare(mockCast(makeNote(bad)))).toBeNull();
+        }
     });
 });

@@ -90,15 +90,22 @@ export async function checkPassages(plugin: RadialTimelinePlugin, selected: Inpu
     const valid = () => plugin.settings.enableAiSceneAnalysis === true && current();
     for (const input of selected) {
         if (!valid()) return;
-        const client = getAIClient(plugin);
-        const request = requestFor(input, summary, preview, valid);
-        const prepared = await client.prepareRunEstimate(request);
-        if (!valid()) return;
-        if (!prepared.ok || prepared.estimate.provider !== preview.provider || prepared.estimate.model.id !== preview.modelId ||
-            prepared.estimate.tokenEstimateInput > prepared.estimate.effectiveInputCeiling) throw new Error('Check model and size');
-        const run = await client.run({ ...request, preparedEstimate: prepared.estimate });
-        if (!valid()) return;
-        if (run.aiStatus !== 'success' || !run.content) throw new Error('Check failed');
-        receive(input, suggestion(run.content, input.text, summary));
+        const content = await checkedCall(plugin, requestFor(input, summary, preview, valid), preview, valid);
+        if (!content || !valid()) return;
+        receive(input, suggestion(content, input.text, summary));
     }
+}
+
+/** A single explicitly confirmed request, on the exact route shown in the preview. */
+export async function checkedCall(plugin: RadialTimelinePlugin, request: AIRunRequest, preview: RunPreview, valid: () => boolean) {
+    if (!valid()) return;
+    const client = getAIClient(plugin);
+    const prepared = await client.prepareRunEstimate(request);
+    if (!valid()) return;
+    if (!prepared.ok || prepared.estimate.provider !== preview.provider || prepared.estimate.model.id !== preview.modelId ||
+        prepared.estimate.tokenEstimateInput > prepared.estimate.effectiveInputCeiling) throw new Error('Check model and size');
+    const run = await client.run({ ...request, preparedEstimate: prepared.estimate });
+    if (!valid()) return;
+    if (run.aiStatus !== 'success' || !run.content) throw new Error('Check failed');
+    return run.content;
 }

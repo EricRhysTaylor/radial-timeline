@@ -5,6 +5,7 @@ import { homeClockForFolder, placeZoneNotes, readNoteTiming, type NoteTiming } f
 import { thisComputerZoneName } from '../utils/timeZones';
 import { findWrittenDates } from '../timelineAudit/AuditPipeline';
 import { scanSceneTime } from '../sceneTime/model';
+import { verifiedStructure } from './structure';
 import { flattenScenes, type ManuscriptModel } from '../onboarding/adapters/manuscriptModel';
 import type { DraftBook, ImportEdits } from './importDraft';
 
@@ -20,10 +21,7 @@ export interface DraftTiming extends NoteTiming {
 /** Compare each included passage by position. Identical passages at different positions are valid. */
 export function draftMatches(model: ManuscriptModel, edits: ImportEdits, book: DraftBook): boolean {
     const input = flattenScenes(model);
-    const included = new Set(input.map((_, id) => id));
-    for (const id of edits.leftOut) if (!included.delete(id)) return false;
-    return included.size > 0 && book.proposals.length === included.size && book.scenes.length === included.size &&
-        book.scenes.every(({ id }, i) => included.delete(id) && input[id].sourceRef === book.proposals[i].sourceRef && input[id].rawText === book.proposals[i].body);
+    return verifiedStructure(input, edits, book);
 }
 
 export function draftTimings(plugin: RadialTimelinePlugin, book: DraftBook, destination: string): DraftTiming[] {

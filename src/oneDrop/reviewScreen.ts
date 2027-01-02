@@ -8,6 +8,7 @@
  * Drawing only. Each control hands its change to `commit`; the view redraws.
  */
 
+import { original } from './structure';
 import { ButtonComponent, DropdownComponent, setIcon, TextComponent, type Component } from 'obsidian';
 import { isTitleCut } from '../communityShare/bookTransferPlan';
 import { missingOutlineText, renderTargetSelect, truncate } from '../modals/OnboardingScrivenerReview';
@@ -103,7 +104,7 @@ function warnLongTitles(place: HTMLElement, book: DraftBook): void {
     if (count > 0) place.createDiv({ cls: 'ert-onb-warn', text: t('ui.oneDrop.longTitles', { scenes: tCount('scene', count) }) });
 }
 
-export const isLeftOut = (edits: ImportEdits, doubt: DoubtfulText): boolean => doubt.scenes.every(id => edits.leftOut.includes(id));
+export const isLeftOut = (edits: ImportEdits, doubt: DoubtfulText): boolean => edits.order.every(id => !doubt.scenes.includes(original(edits, id)) || edits.leftOut.includes(id));
 
 /** Text that may not be part of the book, each with a switch. */
 export function renderDoubts(host: ReviewHost, panel: HTMLElement): void {

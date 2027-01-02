@@ -1,4 +1,5 @@
 import { ButtonComponent, type App, type Component } from 'obsidian';
+import { setAccessibleLabel } from '../utils/domTooltip';
 import { getBookIdForPath } from '../utils/books';
 import type { RadialTimelineSettings } from '../types';
 import { t, tCount } from '../i18n';
@@ -117,7 +118,8 @@ export function renderCast(panel: HTMLElement, options: Options): void {
     });
     const known = new Set([...cast.map(c => c.target), ...profiles.map(p => p.target)]);
     if (known.size) {
-        const picker = top.createEl('select', { cls: 'dropdown ert-cast-picker', attr: { 'aria-label': words('known') } });
+        const picker = top.createEl('select', { cls: 'dropdown ert-cast-picker' });
+        setAccessibleLabel(picker, words('known'));
         picker.createEl('option', { text: words('known'), value: '' });
         for (const target of known) picker.createEl('option', { text: target, value: target });
         scope.registerDomEvent(picker, 'change', () => {

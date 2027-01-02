@@ -15,6 +15,8 @@ import { mapSharedSceneNoteToTimelineItem } from '../timeline/sharedSceneNotes';
 import { getSubplotNamesFromFM } from '../sceneAnalysis/data';
 import { validSpan, type Selection } from './duration';
 import { currentBook, inspect, matches, needsReview, sameBook, selection, type Inspection, type Row, type Scope } from './inspect';
+import { castField, linkFor } from './cast';
+import { CastState, inventory, renderCast, sectionPicker, words, type CastScene } from './castPanel';
 import { commitReview, preview, restoreTarget, ReviewStore, type Outcome, type Target } from './journal';
 
 const label = (key: string, vars?: Record<string, string | number>) => t('ui.savedReview.' + key, vars);
@@ -46,6 +48,7 @@ class Review extends Component {
     private busy = false;
     private closed = false;
     private resume = false;
+    private cast = new CastState();
     private mode: 'read' | 'preview' | 'undo' = 'read';
     private filter: 'need' | 'all' | 'selected' = 'need';
     private opened?: string;
@@ -186,7 +189,8 @@ class Review extends Component {
         if (!this.hide && rows.length) this.draw(stage, body, rows);
         const head = this.panel.createDiv({ cls: 'ert-review-time__head' });
         head.createDiv({ cls: 'ert-one-drop__muted', text: this.scope.folder });
-        const title = this.mode === 'read' ? this.plugin.getActiveBook()?.title : label(this.mode === 'undo' ? 'history' : 'preview');
+        const title = this.mode === 'read' ? this.plugin.getActiveBook()?.title :
+            this.mode === 'undo' ? words('history') : label('preview');
         head.createDiv({ cls: 'ert-saved-review__book', text: title });
         if (this.mode === 'read') {
             head.createDiv({ text: label('coverage', { count: rows.length, dates: rows.filter(r => r.homeWhen).length,
@@ -206,11 +210,17 @@ class Review extends Component {
         foot.createDiv({ cls: 'ert-one-drop__spacer' });
         timeButton(foot, label('check'), () => { this.results = undefined; void this.reload(); });
         if (this.resume && this.store) {
-            head.createEl('strong', { text: label('pendingTitle') });
+            head.createEl('strong', { text: this.store.pending.some(p => p.cast) ? words('resume') : label('pendingTitle') });
             head.createDiv({ cls: 'ert-one-drop__muted', text: label('changes', { count: this.store.pending.length }) });
             const line = head.createDiv({ cls: 'ert-review-time__tools' });
             new ButtonComponent(line).setButtonText(label('resume')).setCta()
-                .onClick(() => { this.resume = false; this.filter = 'selected'; this.render(); });
+                .onClick(() => {
+                    this.resume = false;
+                    this.filter = 'selected';
+                    this.cast.active = !!this.store?.pending.some(p => p.cast);
+                    if (this.cast.active) this.cast.view = 'selected';
+                    this.render();
+                });
             timeButton(line, label('discard'), () => {
                 try { this.store?.save([]); this.resume = false; this.render(); }
                 catch { new Notice(label('storage')); }
@@ -220,29 +230,53 @@ class Review extends Component {
         this.status(head);
         const pending = this.store?.pending ?? [];
         const count = pending.length;
-        const controls = head.createDiv({ cls: 'ert-review-time__tools' });
-        const flagged = rows.filter(needsReview);
-        if (this.filter === 'selected' && !count) this.filter = 'all';
-        const sets = { need: flagged, all: rows, selected: rows.filter(r => pending.some(p => p.path === r.path)) };
-        for (const filter of ['need', 'all', 'selected'] as const) {
-            if (filter === 'selected' && !count) continue;
-            timeButton(controls, label(filter, { count: filter === 'selected' ? count : sets[filter].length }), () => {
-                this.filter = filter;
-                this.opened = undefined;
-                this.scroll = 0;
-                this.render();
-                this.panel.querySelector<HTMLElement>('button[aria-pressed=true]')?.focus();
-            }, filter === this.filter);
-        }
-        timeButton(controls, label('date'), () => this.audit());
+        const castScenes: CastScene[] = rows.map(row => {
+            const pick = pending.find(p => p.path === row.path);
+            return { id: row.path, path: row.path, title: row.title, body: row.body,
+                field: castField(row.rawFields, this.book?.mapping), edits: pick?.cast ?? [],
+                locked: !this.store || !!failures.length || row.editing || row.duplicate || !row.castSafe ||
+                    (!!pick && (!pick.cast || !matches(row, pick, false, true))) };
+        });
+        sectionPicker(head, this.cast, inventory(castScenes, this.plugin.app).length, () => this.render());
+        if (this.cast.active) {
+            const book = this.book;
+            renderCast(this.panel, { state: this.cast, app: this.plugin.app, scope: this.events, scenes: castScenes,
+                draft: false, settings: this.plugin.settings, mapping: book.mapping, redraw: () => this.render(),
+                show: path => { this.opened = path; this.render(); },
+                choose: (path, edits) => {
+                    if (!edits.length) { this.choose(path); return; }
+                    const row = rows.find(r => r.path === path);
+                    if (!row) return;
+                    const pick = { ...selection(row, linkFor(edits[edits.length - 1])), cast: edits };
+                    if (!preview(row, pick, book)) { new Notice(words('readOnly')); return; }
+                    this.opened = path;
+                    this.choose(path, pick);
+                } });
+        } else {
+            const controls = head.createDiv({ cls: 'ert-review-time__tools' });
+            const flagged = rows.filter(needsReview);
+            if (this.filter === 'selected' && !count) this.filter = 'all';
+            const sets = { need: flagged, all: rows, selected: rows.filter(r => pending.some(p => p.path === r.path)) };
+            for (const filter of ['need', 'all', 'selected'] as const) {
+                if (filter === 'selected' && !count) continue;
+                timeButton(controls, label(filter, { count: filter === 'selected' ? count : sets[filter].length }), () => {
+                    this.filter = filter;
+                    this.opened = undefined;
+                    this.scroll = 0;
+                    this.render();
+                    this.panel.querySelector<HTMLElement>('button[aria-pressed=true]')?.focus();
+                }, filter === this.filter);
+            }
+            timeButton(controls, label('date'), () => this.audit());
 
-        if (!rows.length) this.panel.createDiv({ text: label('noScenes') });
-        else if (this.filter === 'need' && !flagged.length) this.panel.createDiv({ text: label('noFindings') });
-        for (const row of sets[this.filter]) this.card(row, pending.find(p => p.path === row.path));
-        if (this.filter === 'selected') {
-            for (const pick of pending.filter(p => !rows.some(row => row.path === p.path))) {
-                this.panel.createDiv({ text: pick.path + ' · ' + label('noteUnknown') });
-                timeButton(this.panel, label('remove'), () => this.choose(pick.path));
+            if (!rows.length) this.panel.createDiv({ text: label('noScenes') });
+            else if (this.filter === 'need' && !flagged.length) this.panel.createDiv({ text: label('noFindings') });
+            for (const row of sets[this.filter]) this.card(row, pending.find(p => p.path === row.path));
+            if (this.filter === 'selected') {
+                for (const pick of pending.filter(p => !rows.some(row => row.path === p.path))) {
+                    this.panel.createDiv({ text: pick.path + ' · ' + label('noteUnknown') });
+                    timeButton(this.panel, label('remove'), () => this.choose(pick.path));
+                }
             }
         }
         if (count) this.panel.createDiv({ cls: 'ert-one-drop__muted', text: label('selectedHint') });
@@ -284,6 +318,7 @@ class Review extends Component {
             const id = wheel.sceneAt(event);
             if (id === null || !rows[id]) return;
             this.opened = rows[id].path;
+            if (body.clientWidth <= 820) this.hide = true;
             this.filter = 'all';
             this.render();
             this.panel.querySelector<HTMLElement>('.is-open button')?.focus();
@@ -292,7 +327,7 @@ class Review extends Component {
 
     private card(row: Row, pending?: Selection): void {
         const open = this.opened === row.path;
-        const stale = !!pending && !matches(row, pending);
+        const stale = !!pending && !matches(row, pending, false, !!pending.cast);
         const reason = row.duplicate ? 'duplicate' : row.editing ? 'editing' : !row.key ? 'ambiguous' :
             stale ? 'stalePick' : pending ? 'ready' : row.earlier ? 'earlier' : row.references.length ? 'reference' :
             row.timeZoneProblem || row.whenParseIssue === 'invalid_when' || (row.span && !validSpan(row.span)) ? 'issue' :
@@ -310,11 +345,12 @@ class Review extends Component {
         const title = rowButton.createSpan();
         title.createEl('strong', { text: row.title });
         title.createEl('small', { text: [row.rawWhen || label('noDate'), row.span || label('noSpan')].join(' · ') +
-            (pending ? ' → ' + pending.value : '') });
+            (pending && !pending.cast ? ' → ' + pending.value : '') });
         if (reason) rowButton.createSpan({ cls: 'ert-review-time__flag', text: label(reason) });
         setIcon(rowButton.createSpan(), open ? 'chevron-down' : 'chevron-right');
         if (!open) return;
         const detail = item.createDiv({ cls: 'ert-review-time__detail' });
+        if (pending?.cast) detail.createDiv({ text: pending.cast.map(linkFor).join(', ') });
         if (row.earlier) detail.createDiv({ cls: 'ert-onb-warn', text: t('ui.dropTime.before', { scene: row.earlier }) });
         if (row.references.length) detail.createDiv({ text: label('reference') + ' · ' + row.references.join(', ') });
         if (row.clue.clue) detail.createDiv({ cls: 'ert-one-drop__muted', text: t('ui.dropTime.clue', { clue: row.clue.clue }) });
@@ -324,8 +360,8 @@ class Review extends Component {
             (start > 0 ? '…' : '') + row.body.slice(start, start + 200) + (row.body.length > start + 200 ? '…' : '');
         if (quote) detail.createEl('blockquote', { text: quote });
         if (!row.identity) detail.createDiv({ cls: 'ert-one-drop__muted', text: label('noId') });
-        if (stale) detail.createDiv({ cls: 'ert-onb-warn', text: label('stale') });
-        if (row.key && !row.duplicate && !row.editing && this.store) {
+        if (stale) detail.createDiv({ cls: 'ert-onb-warn', text: pending?.cast ? words('stale') : label('stale') });
+        if (!pending?.cast && row.key && !row.duplicate && !row.editing && this.store) {
             const key = row.key;
             detail.createEl('strong', { text: key });
             const line = detail.createDiv({ cls: 'ert-review-time__tools ert-review-time__field' });
@@ -356,7 +392,7 @@ class Review extends Component {
         }
         const actions = detail.createDiv({ cls: 'ert-review-time__tools' });
         timeButton(actions, label('open'), () => { void this.plugin.app.workspace.openLinkText(row.path, '', 'tab'); });
-        if (pending) timeButton(actions, label('remove'), () => this.choose(row.path));
+        if (pending) timeButton(actions, pending.cast ? words('removeAll') : label('remove'), () => this.choose(row.path));
         actions.createSpan({ cls: 'ert-one-drop__muted', text: label('dateHelp') });
     }
 
@@ -366,7 +402,7 @@ class Review extends Component {
         timeButton(foot, label('edit'), () => { this.mode = 'read'; this.render(); });
         timeButton(foot, label('check'), () => { void this.reload(); });
         if (!store) return;
-        head.createDiv({ text: label('same') });
+        head.createDiv({ text: words('preview') });
         head.createDiv({ cls: 'ert-one-drop__muted', text: label(undo ? 'undoNote' : 'applyNote') });
         const targets: Target[] = [];
         const selected = new Set<Target>();
@@ -380,7 +416,7 @@ class Review extends Component {
             if (!target) {
                 box.disabled = true;
                 skipped.push(path);
-                card.createDiv({ cls: 'ert-onb-warn', text: label(undo ? 'later' : 'stale') });
+                card.createDiv({ cls: 'ert-onb-warn', text: undo ? label('later') : words('stale') });
                 return;
             }
             targets.push(target);
@@ -399,8 +435,11 @@ class Review extends Component {
             values.createEl('code', { text: undo ? next : old });
             setIcon(values.createSpan(), 'arrow-right');
             values.createEl('code', { text: undo ? old : next });
+            if (c.cast && !undo && !castField(rows.get(path)?.rawFields ?? {}, book.mapping)?.entries.length) {
+                card.createDiv({ cls: 'ert-one-drop__muted', text: words('first') });
+            }
             const date = rows.get(path)?.rawWhen;
-            card.createDiv({ cls: 'ert-one-drop__muted', text: label('dependency', { date: date || label('noDate') }) });
+            card.createDiv({ cls: 'ert-one-drop__muted', text: c.cast ? words('dependency') : label('dependency', { date: date || label('noDate') }) });
         };
         if (undo) {
             const seen = new Set<string>();
@@ -411,7 +450,7 @@ class Review extends Component {
         } else for (const pick of store.pending) show(pick.path, preview(rows.get(pick.path), pick, book));
         foot.createDiv({ cls: 'ert-one-drop__spacer' });
         const counter = foot.createDiv({ cls: 'ert-one-drop__muted' });
-        const apply = new ButtonComponent(foot).setButtonText(label(undo ? 'restore' : 'apply')).setCta()
+        const apply = new ButtonComponent(foot).setButtonText(undo ? words('restore') : label('apply')).setCta()
             .onClick(() => { void this.write(targets.filter(target => selected.has(target)), skipped, undo); });
         const update = () => {
             counter.setText(label('changes', { count: selected.size }));
@@ -425,7 +464,7 @@ class Review extends Component {
         saving.add(this.plugin);
         this.busy = true;
         this.root.empty();
-        this.root.createDiv({ cls: 'ert-saved-review__message', text: label(undo ? 'restoring' : 'applying') });
+        this.root.createDiv({ cls: 'ert-saved-review__message', text: undo ? words('restoreWait') : label('applying') });
         try {
             this.results = await commitReview(this.plugin, this.scope, this.store, targets, () => this.matchesBook());
             this.results.skipped.push(...excluded);
@@ -434,6 +473,7 @@ class Review extends Component {
                 this.results.pending = this.store.pending.map(p => p.path).filter(path => !acted.has(path));
             }
             this.restored = undo;
+            if (this.cast.active && !this.store.pending.length) this.cast.view = 'list';
             this.filter = this.store.pending.length ? 'selected' : 'all';
             this.scroll = 0;
             this.plugin.refreshTimelineIfNeeded(null);

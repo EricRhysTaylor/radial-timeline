@@ -1,3 +1,5 @@
+import type { CastEdit } from './cast';
+import { planCast } from './castWrite';
 import { canonicalizeFrontmatterKey, authorKeyFromMappings, normalizeFrontmatterKeys } from '../utils/frontmatter';
 import { readFrontmatterText, frontmatterValues, applyFrontmatterEdits, type FrontmatterText } from '../utils/frontmatterText';
 import { getBaseKeys } from '../utils/yamlTemplateNormalize';
@@ -41,6 +43,7 @@ export interface Selection {
     revision: number;
     context: string;
     value: string;
+    cast?: CastEdit[];
 }
 
 /** A reversible edit. No scene body or copy of the note is persisted. */
@@ -51,6 +54,12 @@ export interface Change extends Selection {
     replacement: string;
     after: string;
     absent: boolean;
+}
+
+export function planProperty(content: string, choice: Selection, mapping: Mapping): Change | null {
+    if (!choice.cast) return planDuration(content, choice, mapping);
+    try { return planCast(content, choice, mapping); }
+    catch { return null; } // SAFE: unsupported YAML must never produce an edit
 }
 
 export function planDuration(content: string, choice: Selection, mapping: Mapping): Change | null {
@@ -88,7 +97,7 @@ export function checkedEdit(current: string, change: Change, mapping: Mapping, u
     const { offset, original, replacement, before, after } = change;
     if (sha256Hex(current) !== (undo ? after : before)) return null;
     const initial = undo ? current.slice(0, offset) + original + current.slice(offset + replacement.length) : current;
-    const verified = planDuration(initial, change, mapping);
+    const verified = planProperty(initial, change, mapping);
     if (!verified || verified.after !== after || verified.key !== change.key || verified.offset !== offset ||
         verified.original !== original || verified.replacement !== replacement || verified.absent !== change.absent) return null;
     return undo ? initial : initial.slice(0, offset) + replacement + initial.slice(offset + original.length);

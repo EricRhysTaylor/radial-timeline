@@ -1,7 +1,9 @@
 import type { App } from 'obsidian';
 import type RadialTimelinePlugin from '../main';
 import { sha256Hex } from '../utils/sha256';
-import { checkedEdit, planDuration, validSpan, type Change, type Selection } from './duration';
+import { castField, directory, validCast, verifiedCast } from './cast';
+import { readFrontmatterText, frontmatterValues } from '../utils/frontmatterText';
+import { checkedEdit, planProperty, validSpan, type Change, type Selection } from './duration';
 import { contextOf, editing, inspect, matches, sameBook, scopedFiles, type Inspection, type Row, type Scope } from './inspect';
 
 interface SavedEdit extends Change { writtenAt?: number }
@@ -26,9 +28,9 @@ export class ReviewStore {
         if (raw != null && (raw.schemaVersion !== 1 || raw.book?.folder !== book.folder || raw.book?.id !== book.id ||
             !Array.isArray(raw.pending) || !Array.isArray(raw.history) ||
             ![...raw.history, ...raw.pending].every(item => item && typeof item.path === 'string' &&
-                typeof item.value === 'string' && validSpan(item.value) && typeof item.before === 'string' && typeof item.context === 'string') ||
+                typeof item.value === 'string' && (item.cast ? Array.isArray(item.cast) && item.cast.length && item.cast.every(validCast) : validSpan(item.value)) && typeof item.before === 'string' && typeof item.context === 'string') ||
             !raw.history.every(item => typeof item.original === 'string' && typeof item.replacement === 'string' &&
-                typeof item.after === 'string' && Number.isInteger(item.offset)))) throw new Error('Invalid duration history');
+                typeof item.after === 'string' && Number.isInteger(item.offset)))) throw new Error('Invalid review history');
         this.data = raw ?? { schemaVersion: 1, book, pending: [], history: [] };
     }
 
@@ -64,13 +66,13 @@ export class ReviewStore {
 
 export interface Target { change: SavedEdit; undo: boolean; revision: number }
 export function preview(row: Row | undefined, pick: Selection, book: Inspection): Target | null {
-    if (book.failures.length || !matches(row, pick)) return null;
-    const change = planDuration(row.content, pick, book.mapping);
+    if (book.failures.length || !matches(row, pick, false, !!pick.cast)) return null;
+    const change = planProperty(row.content, pick, book.mapping);
     return change ? { change, undo: false, revision: row.revision } : null;
 }
 
 export function restoreTarget(row: Row | undefined, item: SavedEdit, book: Inspection): Target | null {
-    if (book.failures.length || !matches(row, item, true) || (item.writtenAt !== undefined && item.writtenAt !== row.revision)) return null;
+    if (book.failures.length || !matches(row, item, true, !!item.cast) || (item.writtenAt !== undefined && item.writtenAt !== row.revision)) return null;
     return checkedEdit(row.content, item, book.mapping, true) ? { change: item, undo: true, revision: row.revision } : null;
 }
 
@@ -92,13 +94,20 @@ export async function commitReview(plugin: RadialTimelinePlugin, scope: Scope, s
     for (const { change, undo, revision } of targets) {
         const path = change.path;
         const row = fresh.rows.find(scene => scene.path === path);
+        const safeLinks = () => {
+            if (!change.cast || undo || !row) return true;
+            const text = readFrontmatterText(row.content);
+            const field = text && castField(frontmatterValues(text), fresh.mapping);
+            return field && verifiedCast(directory(plugin.app, fresh.mapping), field, path, change.cast);
+        };
         const guard = () => alive() && stable(plugin, scope, fresh) && store.current() &&
             row && vault.getFileByPath(path) === row.file && row.file.stat.mtime === revision &&
-            contextOf(plugin, row.file, row.frontmatter) === change.context && !editing(plugin, row.file, row.content);
+            contextOf(plugin, row.file, row.frontmatter) === change.context && !editing(plugin, row.file, row.content) && safeLinks();
         try {
             const tracked = undo ? store.history.includes(change) :
-                store.pending.some(p => p.path === path && p.value === change.value && p.before === change.before);
-            if (!tracked || !matches(row, change, undo) || !guard() ||
+                store.pending.some(p => p.path === path && p.value === change.value && p.before === change.before &&
+                    JSON.stringify(p.cast) === JSON.stringify(change.cast));
+            if (!tracked || !matches(row, change, undo, !!change.cast) || !guard() ||
                 !checkedEdit(row.content, change, fresh.mapping, undo)) {
                 result.skipped.push(path);
                 continue;

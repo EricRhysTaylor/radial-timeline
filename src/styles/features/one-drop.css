@@ -643,3 +643,59 @@ body:not(.is-mobile) .workspace-leaf-content.ert-saved-review-open > .view-heade
   .ert-saved-review--wheel .ert-one-drop__stage { height: 100%; }
   .ert-saved-review .ert-one-drop__bar { gap: var(--ert-gap-sm); }
 }
+
+/* Manuscript Review shares the same cast controls in the draft and saved book. */
+.ert-cast-sections {
+  padding-block: var(--ert-gap-md) var(--ert-gap-xs);
+  border-bottom: 1px solid var(--background-modifier-border);
+}
+.ert-cast-form, .ert-cast-results, .ert-cast-card, .ert-cast-proposal {
+  display: grid;
+  gap: var(--ert-gap-sm);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.ert-cast-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+  gap: var(--ert-gap-sm);
+}
+.ert-cast-fields label { font-weight: var(--font-semibold); min-width: 0; }
+.ert-cast-fields .ert-review-time__field input, .ert-cast-form .ert-cast-picker {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  font-weight: var(--font-normal);
+}
+.ert-cast-results { padding-block: var(--ert-gap-sm) var(--ert-gap-lg); }
+.ert-cast-card, .ert-cast-proposal { padding: var(--ert-gap-md); }
+.ert-cast-card blockquote {
+  margin: 0;
+  padding-inline-start: var(--ert-gap-md);
+  border-inline-start: 2px solid var(--background-modifier-border);
+  font-family: var(--font-text);
+  line-height: var(--line-height-normal);
+}
+.ert-cast-card button, .ert-cast-hints button {
+  white-space: normal;
+  height: auto;
+  min-height: var(--input-height);
+  max-width: 100%;
+}
+.ert-cast-card > .ert-review-time__tools:first-child button {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  font-weight: var(--font-semibold);
+  text-align: start;
+}
+.ert-cast-card > .ert-review-time__tools:first-child button:hover { color: var(--text-accent); }
+.ert-cast-proposal {
+  border-radius: var(--radius-m);
+  background: var(--background-modifier-hover);
+  border-inline-start: 3px solid var(--interactive-accent);
+  font-size: var(--font-ui-small);
+}
+.ert-cast-proposal code, .ert-cast-card code { white-space: pre-wrap; font-size: var(--font-ui-medium); color: var(--text-normal); }
+.ert-cast-card .ert-saved-review__select { font-weight: var(--font-semibold); }
